@@ -6066,7 +6066,7 @@ ${langRule}
       res = localReply(who, '');
     }
 
-    // 核心净化：若处于纯中文模式，强力剥离所有英文字段与双语残留
+        // 核心净化：若处于纯中文模式，强力剥离所有英文字段与双语残留
     let cleaned = cleanSlur(String(res || '')).replace(/\*/g, '').trim();
     if (isZh) {
       // 1. 如果模型输出了：英文段落\n中文段落，智能提取中文部分
@@ -6082,7 +6082,6 @@ ${langRule}
     }
 
     // ===== 三层兜底解析，保证至少有一条非空消息入库 =====
-    const cleaned = cleanSlur(String(res || '')).replace(/\*/g, '').trim();
     let msgs = cleaned.split('||').map(x => x.trim()).filter(Boolean);
     if (!msgs.length) {
       msgs = cleaned.split(/\r?\n/).map(x => x.replace(/^[\-·•\d\.\)\s]+/, '').trim()).filter(Boolean);
