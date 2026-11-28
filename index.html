@@ -7510,13 +7510,13 @@ const MCU_DETAILED_ANCHORS = {
 };
 
 /* ============================================================
-   蜘蛛侠式双层节奏控制 & 弹性 3~5 回合锚点推进引擎
-   - MIN_BEAT_TURNS = 3（最少演满 3 回合才可收束）
+   蜘蛛侠式双层节奏控制 & 弹性 2~5 回合锚点推进引擎
+   - MIN_BEAT_TURNS = 2（最少演满 2 回合收束）
    - MAX_BEAT_TURNS = 5（最多 5 个选项回合，第 5 回合玩家做出的选择必顺延触发下一锚点）
    - AI 回报【锚点完成: xxx】+ 本地三重校验（回合门槛 + 关键词命中 + 防重复）
    - 尾回合玩家选项自然作为下一锚点第一回合的直接诱因，彻底消除割裂感
    ============================================================ */
-const MIN_BEAT_TURNS = 3;
+const MIN_BEAT_TURNS = 2;
 const MAX_BEAT_TURNS = 5;
 
 function wlAnchorFallbackId(a){
@@ -7542,8 +7542,8 @@ function normalizeAnchorList(list, persist) {
       a.maxTurns = (typeof a.turns === 'number' && a.turns >= MIN_BEAT_TURNS) ? Math.min(MAX_BEAT_TURNS, Math.max(MIN_BEAT_TURNS, a.turns)) : 4;
       changed = true;
     }
-    if (typeof a.curTurns !== 'number' || a.curTurns < 0) {
-      a.curTurns = a.done ? a.maxTurns : 1;
+        if (typeof a.curTurns !== 'number' || isNaN(a.curTurns) || a.curTurns < 1) {
+      a.curTurns = a.done ? (a.maxTurns || 4) : 1;
       changed = true;
     }
   });
@@ -7835,23 +7835,22 @@ function advanceCurrentAnchorTurn(forceComplete = false) {
     const currentTurn = Math.max(1, cur.curTurns || 1);
     const shortCur = String(cur.title || '').length > 18 ? String(cur.title || '').slice(0, 18) + '…' : cur.title;
 
-    // 满足以下任一条件则顺延进入下一锚点：① 已达最大回合上限(3~5)；② 满3回合且上一轮正文已触发自然收束标记
-    const shouldMoveNext = (currentTurn >= max) || (currentTurn >= MIN_BEAT_TURNS && (forceComplete || s._anchorReadyToComplete));
+    // 只要点击了强制推进(forceComplete)，或者满足自然收束条件(满2回合且AI标记完成，或达到上限)
+    const shouldMoveNext = forceComplete || (currentTurn >= max) || (currentTurn >= MIN_BEAT_TURNS && s._anchorReadyToComplete);
 
     if (shouldMoveNext) {
       cur.curTurns = currentTurn;
       cur.done = true;
 
-      // 记录到 pastEvents 结构化摘要中，供后续回合常数级引用
       s.pastEvents = Array.isArray(s.pastEvents) ? s.pastEvents : [];
       if (!s.pastEvents.includes(cur.title)) {
         s.pastEvents.push(cur.title);
         if (s.pastEvents.length > 24) s.pastEvents = s.pastEvents.slice(-24);
       }
-      // 标记刚刚完成的锚点名，供下一锚点第 1 回合无缝承接玩家的选择！
+      
+      // 记录平滑过渡标记
       s._justFinishedAnchorTitle = cur.title;
       delete s._anchorReadyToComplete;
-      store.setState(s);
 
       let nextAnchor = null;
       for (let i = curIndex + 1; i < anchors.length; i++) {
@@ -7859,11 +7858,11 @@ function advanceCurrentAnchorTurn(forceComplete = false) {
       }
       if (!nextAnchor) nextAnchor = anchors.find(a => !a.done && a.id !== cur.id);
 
-            if (nextAnchor) {
+      if (nextAnchor) {
         nextAnchor.curTurns = 1;
         wlSetPinned(nextAnchor.id);
 
-        // 🌟 核心修复：检测是否跨越大阶段或年份，自动跃迁世界线时间！
+        // 跨越时代/年份自动跃迁时间
         const oldYear = s.curYear || s.customYear || (cur && cur.phaseYear);
         const newYear = nextAnchor.phaseYear || (nextAnchor.phaseTitle && parseInt(nextAnchor.phaseTitle.match(/\d{4}/)?.[0]));
         const startMonth = nextAnchor.phaseMonthStart || 1;
@@ -7875,22 +7874,16 @@ function advanceCurrentAnchorTurn(forceComplete = false) {
           s.curMonth = startMonth;
           s.curDay = 1;
 
-          // 自动匹配漫威正史对应纪元（如 2007 -> T1, 2008 -> T2, 2010 -> T3...）
           const matchedEra = WORLD.eras.filter(e => e.year <= newYear).pop();
-          if (matchedEra) {
-            s.era = matchedEra.id;
-          }
+          if (matchedEra) s.era = matchedEra.id;
 
-          // 玩家年龄根据跨越年份自动累加
           const p = store.profile();
           if (p && p.startAge && s.startYear) {
             p.currentAge = p.startAge + (newYear - s.startYear);
             store.setProfile(p);
           }
-
           toast(`⏳ 时空跃迁：正式跨入 ${newYear} 年（${nextAnchor.phaseTitle || '新阶段'}）！`);
         } else if (nextAnchor.phaseTitle !== cur.phaseTitle && nextAnchor.phaseMonthStart) {
-          // 同年份但跨月份阶段（如 2008年上半年 -> 下半年）
           s.curMonth = nextAnchor.phaseMonthStart;
           s.curDay = 1;
         }
@@ -7898,9 +7891,10 @@ function advanceCurrentAnchorTurn(forceComplete = false) {
         store.setState(s);
 
         const shortNext = String(nextAnchor.title || '').length > 18 ? String(nextAnchor.title || '').slice(0, 18) + '…' : nextAnchor.title;
-        toast(`🎯【${shortCur}】自然收束，你的选择正引发下一事件：【${shortNext}】`);
+        toast(`🎯【${shortCur}】已收官，平滑过渡至下一事件：【${shortNext}】`);
       } else {
         wlSetPinned(cur.id);
+        store.setState(s);
         toast(`🏆 全部阶段的所有事件已推演完成！`);
       }
     } else {
@@ -7909,7 +7903,7 @@ function advanceCurrentAnchorTurn(forceComplete = false) {
       delete s._anchorReadyToComplete;
       store.setState(s);
       wlSetPinned(cur.id);
-      toast(`⏳ 事件推进：【${shortCur}】(第 ${cur.curTurns}/${max} 回合)`);
+      toast(`⏳ 事件深入：【${shortCur}】(第 ${cur.curTurns} 回合)`);
     }
 
     store.set('wl_anchors', anchors);
@@ -8082,7 +8076,7 @@ function openAnchorManagerModal(onRefresh) {
                 </span>
                 <span>${esc(p.name)}</span>
                 <span style="font-size:10px; color:${hasCurrent ? 'var(--gold)' : 'var(--muted)'}; font-weight:normal">
-                  (${doneCount}/${totalCount}达成${hasCurrent ? ' · 进行中' : ''}${!isExpanded ? ' · 点击展开' : ''})
+                  (${doneCount}/${totalCount}已达成${hasCurrent ? ' · 进行中' : ''})
                 </span>
               </div>
             </div>
@@ -8119,11 +8113,10 @@ function openAnchorManagerModal(onRefresh) {
                     </div>
                   </div>
 
-                  <div class="a-row-sub">
-                    <!-- ✅ 修复后代码（彻底杜绝用户乱填，纯只读徽标）： -->
-                 <div class="tag ${isDone ? 'green' : isCur ? 'gold' : ''}" style="margin:0;font-size:10px;padding:2px 7px;flex-shrink:0" title="当前推进进度">
-                    第 ${curT} / ${a.minTurns || 3}~${maxT} 回合
-                       </div>
+                                    <div class="a-row-sub">
+                    <div style="font-size:10px;color:var(--muted)">
+                      ${isDone ? '<span style="color:var(--cyan)">● 已达成</span>' : isCur ? '<span style="color:var(--gold);font-weight:bold">▶ 正在推进中</span>' : '○ 待发生'}
+                    </div>
 
                     <div class="a-ctrls">
                       <span data-open-big-editor="${a.id}" title="弹出大输入框编辑剧情" style="color:var(--cyan)">✎编辑</span>
@@ -8685,14 +8678,19 @@ apps.worldline = {
       el.innerHTML = bars + EXIT_HTML;
       const r = el.querySelector('#wl_retry'), nx = el.querySelector('#wl_next_anc'), h = el.querySelector('#wl_home'), g = el.querySelector('#wl_go_cfg');
       if (r) { r.disabled = off; r.onclick = () => retryWorldline(); }
-      if (nx) {
+            if (nx) {
         nx.disabled = off;
         nx.onclick = () => {
-          if (!confirm('手动完成当前事件锚点并切入下一锚点？')) return;
+          if (!confirm('收束当前事件，并自然过渡至下一个锚点？')) return;
+          // 强制完成当前锚点流转
           advanceCurrentAnchorTurn(true);
           const st = store.state() || {};
-          st.story = ''; st.options = '';
+          // 将上一回合的末尾场景作为承接起因，清空当前输入，准备推演新锚点开篇
+          st.story = '';
+          st.options = '';
+          delete st.localOnly;
           store.setState(st);
+          toast('正在平滑铺设通往下一事件的剧情转折…');
           safeRender('worldline', document.getElementById('appBody'));
         };
       }
@@ -9285,8 +9283,19 @@ ${userDirectRule}
         delete s.localOnly;
         delete s._justFinishedAnchorTitle;
         
-        if (h._anchorsSnap) {
-          wlRestoreAnchors(h._anchorsSnap, h._anchorId);
+               if (h._anchorsSnap && Array.isArray(h._anchorsSnap)) {
+          // 精准恢复快照里的每项回合数与完成状态
+          const curList = store.get('wl_anchors', []);
+          const snapMap = new Map(h._anchorsSnap.map(x => [x.id, x]));
+          curList.forEach(a => {
+            const sn = snapMap.get(a.id);
+            if (sn) {
+              a.curTurns = sn.curTurns;
+              a.done = sn.done;
+            }
+          });
+          store.set('wl_anchors', curList);
+          if (h._anchorId) wlSetPinned(h._anchorId);
         } else if (h._anchorId) {
           wlSetPinned(h._anchorId);
         }
