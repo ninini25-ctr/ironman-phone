@@ -3301,8 +3301,9 @@ async function callAI(messages, system, kind, onProgress) {
 
   const _wlR = wlWordRange();
 // 保守自适应：上限控制在 4096 内，兼顾长篇输出与绝大多数中转站/开源模型的 4K 硬上限
-const calculatedTokens = Math.min(4096, Math.max(1500, Math.round(_wlR.max * 1.5) + 300));
-const safeTokens = isLong ? calculatedTokens : 1200;
+  // 留出充足的缓冲 Token，确保长文正文与最后的 4 个选项全部完整输出，绝不截断
+  const calculatedTokens = Math.min(4096, Math.max(2200, Math.round(_wlR.max * 1.8) + 600));
+  const safeTokens = isLong ? calculatedTokens : 1200;
 
   const safeMessages = messages
     .filter(m => m.content && String(m.content).trim())
@@ -5823,11 +5824,23 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%">
         contentHtml = fmt(safeContent);
       }
 
-      // 中文模式下，万一后台依然返回了双语括号，前端做最后一道纯中文提取防护
+            // 中文模式下双保险清洗：杜绝任何形式的英汉并排或换行重复
       let finalContent = contentHtml;
       if (self.langMode === 'zh') {
+        // ① 清理成对的 *"English"*(中文)
         finalContent = finalContent.replace(/\*"[^"]+"\*[（(]([^）)]+)[）)]/g, '$1')
                                    .replace(/"[A-Za-z0-9 ,.'!?\-:]{2,}"\s*[（(]([^）)]+)[）)]/g, '$1');
+
+        // ② 清理截图中的典型 Bug：先来一段纯英文，换行又来一段纯中文
+        // 按换行拆分，只要有包含中文的行，就把纯英文段落彻底剔除！
+        const rawLines = finalContent.split(/<br\s*\/?>|\r?\n/);
+        const hasZhLine = rawLines.some(l => /[\u4e00-\u9fa5]/.test(l));
+        if (hasZhLine) {
+          finalContent = rawLines
+            .filter(l => /[\u4e00-\u9fa5]/.test(l) || !/^[A-Za-z\s,.'!?\-:;]+$/.test(l.trim()))
+            .join('<br>')
+            .trim();
+        }
       }
 
      return `<div class="bubwrap ${m.role==='me'?'me':'them'}">
@@ -6011,7 +6024,7 @@ if (isProactiveEnabled && apiCfg('story').apiKey) {
   }
 }
 },
-  async autoHello(v, elapsedMinutes) {
+    async autoHello(v, elapsedMinutes) {
     const self = this, f = flags();
     let who = self.cur;
     if (self.cur === '贾维斯' && f.ultronAfter) who = '幻视';
@@ -6026,10 +6039,16 @@ if (isProactiveEnabled && apiCfg('story').apiKey) {
       timeGapPrompt = `【现实时间感知】：距离上次发消息已经过去了 ${elapsedMinutes} 分钟。`;
     }
 
+    const isZh = self.langMode === 'zh';
+    const langRule = isZh 
+      ? `【绝对语言禁令 · 纯中文模式】：绝对严禁输出任何英文字符、英文原句或英文段落！必须 100% 输出纯正、地道、口语化的纯中文短信！不要在前面写一遍英文再在后面写一遍中文！`
+      : `【语言要求】：输出地道英文短句并在下方换行给出中文翻译。`;
+
     const sys = buildSystem('chat', `你现在扮演【${who}】。${castText(who)}\n${isAI(who) ? '严守保密铁律。' : ''}
 ${timeGapPrompt}
-【反重复】最近说过：${lastLines}。本次开场必须用【完全不同】的话题切入，禁止再提实验室/工作台/咖啡/焊点/参数之类已用意象。
-用 1~2 条短消息自然地主动起话头（每条 15~35 字，多条用 || 分隔，不要解释为什么主动发消息，严禁动作神态描写）。`);
+${langRule}
+【反重复】最近说过：${lastLines}。本次开场必须用【完全不同】的话题切入，禁止再提已用意象。
+用 1~2 条短消息自然地主动起话头（每条 15~35 字，多条用 || 分隔，严禁动作神态描写，直接输出消息正文）。`);
 
     let res = '';
     try {
@@ -6045,6 +6064,21 @@ ${timeGapPrompt}
     } catch (e) {
       console.error('[autoHello AI fail]', e);
       res = localReply(who, '');
+    }
+
+    // 核心净化：若处于纯中文模式，强力剥离所有英文字段与双语残留
+    let cleaned = cleanSlur(String(res || '')).replace(/\*/g, '').trim();
+    if (isZh) {
+      // 1. 如果模型输出了：英文段落\n中文段落，智能提取中文部分
+      const paragraphs = cleaned.split(/\r?\n+/);
+      const zhParagraphs = paragraphs.filter(p => /[\u4e00-\u9fa5]/.test(p));
+      if (zhParagraphs.length > 0) {
+        cleaned = zhParagraphs.join('\n');
+      }
+      // 2. 清理括号内的英文残留与无序英文单词
+      cleaned = cleaned.replace(/\([A-Za-z\s,.'!?\-]+\)/g, '')
+                       .replace(/^[A-Za-z\s,.'!?\-:;]{10,}\r?\n+/gm, '')
+                       .trim();
     }
 
     // ===== 三层兜底解析，保证至少有一条非空消息入库 =====
