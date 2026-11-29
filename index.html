@@ -2652,23 +2652,23 @@ function showHeartPopup(name, text) {
   d.className = 'so-heart-banner';
   // 🌟 自适应主题：吸附于顶栏下方，采用当前主题面板色，绝不遮挡气泡
   d.style.cssText = `
-    position: fixed;
-    top: calc(50px + env(safe-area-inset-top, 0px));
-    left: 12px;
-    right: 12px;
-    max-width: 380px;
-    margin: 0 auto;
-    z-index: 1050;
-    background: var(--panel, #ffffff);
-    color: var(--text, #17202c);
-    border: 1px solid rgba(245, 185, 66, 0.45);
-    border-left: 3px solid var(--gold, #f5b942);
-    border-radius: 12px;
-    padding: 8px 12px;
-    box-shadow: 0 4px 18px rgba(0,0,0,0.12), 0 1px 3px rgba(0,0,0,0.06);
-    cursor: pointer;
-    animation: heartSlideDown 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
-  `;
+  position: fixed;
+  top: calc(50px + env(safe-area-inset-top, 0px));
+  left: 12px;
+  right: 12px;
+  max-width: 380px;
+  margin: 0 auto;
+  z-index: 1050;
+  background: var(--panel);
+  color: var(--text);
+  border: 1px solid var(--line);
+  border-left: 3px solid var(--gold);
+  border-radius: 12px;
+  padding: 8px 12px;
+  box-shadow: 0 4px 18px rgba(0,0,0,0.25), 0 0 0 1px var(--line);
+  cursor: pointer;
+  animation: heartSlideDown 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+`;
 
   const cleanHeartText = String(text || '').replace(/^["“”'‘]+|["“”'’]+$/g, '').trim();
 
@@ -5767,6 +5767,8 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
       padding: calc(var(--chat-fs) * 0.45) calc(var(--chat-fs) * 0.8) !important;
       border-radius: 12px !important;
     }
+#thread .bub > div { margin: 0 !important; }
+#thread .bub > div + div { margin-top: 2px !important; }
     #thread .bubwrap { max-width: 82% !important; }
     #thread .bubwrap .who {
       font-size: calc(var(--chat-fs) * 0.82) !important;
@@ -5919,13 +5921,11 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
       const showTranslation = self.showInBubbleTrans && isEnglish && cachedTrans;
 
       if (showTranslation) {
-        // 🌟 严格还原截图：上层英文，中间 1px 浅灰色虚线，下层纯中文译文（零多余空白）
-        finalContent = `
-          <div style="font-family:var(--font-en);font-style:italic;font-size:1.02em;line-height:1.4;color:var(--text)">${esc(safeContent)}</div>
-          <div style="margin:6px 0;border-top:1px dashed var(--line);opacity:0.65"></div>
-          <div style="font-size:0.92em;line-height:1.45;color:var(--text);opacity:0.88;font-style:normal">${esc(cachedTrans)}</div>
-        `;
-      } else {
+  // 紧凑版翻译气泡：零外边距、极细分隔、行高压缩，不撑大气泡
+  finalContent = `<div style="font-family:var(--font-en);font-style:italic;font-size:0.96em;line-height:1.35;color:var(--text);margin:0">${esc(safeContent)}</div>`
+    + `<div style="height:0;border-top:1px dashed var(--line);opacity:0.5;margin:3px 0"></div>`
+    + `<div style="font-size:0.86em;line-height:1.4;color:var(--text);opacity:0.82;margin:0">${esc(cachedTrans)}</div>`;
+}else {
         finalContent = fmt(safeContent);
       }
 
@@ -5950,10 +5950,19 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
 
         // 1. 切换语言：彻底告别含糊，严格切换
     v.querySelector('#m_lang').onclick = () => {
-      self.langMode = self.langMode === 'zh' ? 'en' : 'zh';
-      toast(self.langMode === 'en' ? '🇺🇸 已开启【纯英文对话模式】（强制角色100%纯英文回复）' : '🇨🇳 已切换为【纯中文模式】');
-      self.render(v);
-    };
+  self.langMode = self.langMode === 'zh' ? 'en' : 'zh';
+  toast(self.langMode === 'en'
+    ? '🇺🇸 已开启【纯英文对话模式】（下一次 AI 回复将按英文生成，历史记录保持不变）'
+    : '🇨🇳 已切换为【纯中文模式】（下一次 AI 回复将按中文生成，历史记录保持不变）');
+
+  // 只刷新顶栏按钮的状态文字，不重新渲染整个聊天流，避免触发 autoHello 与历史翻译状态丢失
+  const btn = v.querySelector('#m_lang');
+  if (btn) {
+    btn.textContent = self.langMode === 'en' ? '🇺🇸 英文' : '🇨🇳 中文';
+    btn.classList.toggle('gold', self.langMode === 'en');
+    btn.classList.toggle('ghost', self.langMode !== 'en');
+  }
+};
 
     // 2. 调节聊天字号与全局气泡紧凑度弹窗
     v.querySelector('#m_font_scaler').onclick = () => {
@@ -6008,9 +6017,10 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
       };
     };
 
-         // 🌟 原位全屏翻译触发器（精确逐条解析）
+        // 🌟 原位全屏翻译核心逻辑：扫描气泡、AI并发/批量翻译、气泡内部插入译文
     const transBtn = v.querySelector('#m_transall');
     if (transBtn) transBtn.onclick = async () => {
+      // 1. 如果当前已经处于开启翻译状态，点击则一键收起翻译
       if (self.showInBubbleTrans) {
         self.showInBubbleTrans = false;
         self.render(v);
@@ -6018,42 +6028,46 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
       }
 
       self._translations = self._translations || {};
+      const threadMsgs = arr;
       const needTransList = [];
 
-      arr.forEach((m, idx) => {
+      // 提取所有尚未翻译过的英文气泡
+      threadMsgs.forEach((m, idx) => {
         if (m.recalled || m.isGift || m.isPay || m.isRedPacket) return;
         const text = String(m.content || '').trim();
-        if (m.translation) {
-          self._translations[idx] = m.translation;
+        // 如果自身带双语括号，优先提取已有译文
+        const mMatch = text.match(/\*"([^"]+)"\*[（(]([^）)]+)[）)]/) || text.match(/"([^"]+)"\s*[（(]([^）)]+)[）)]/);
+        if (mMatch) {
+          self._translations[idx] = mMatch[2].trim();
         } else if (/^[A-Za-z0-9\s,.'!?\-:;"'’‘“”]{4,}$/.test(text) && !self._translations[idx]) {
           needTransList.push({ idx, text });
         }
       });
 
+      // 如果有尚未翻译的纯英文句子，调用模型批量翻译
       if (needTransList.length > 0) {
-        toast(`正在翻译 ${needTransList.length} 条对话…`);
+        toast(`正在翻译 ${needTransList.length} 条英文消息…`);
         try {
-          const sys = `你是一名高水平影视同人翻译。将给出的英文对话逐条翻译成自然的中文口语。
-请严格按照 JSON 字典格式输出：{"0":"中文翻译","1":"中文翻译"}，键为对应的消息索引，不要添加任何 Markdown 或其他废话！`;
-          const dictPrompt = {};
-          needTransList.forEach(item => { dictPrompt[item.idx] = item.text; });
+          const sys = `你是高级漫威影视对白翻译官。请将用户给出的英文对话逐条翻译成地道、口语化、符合角色语境的中文。
+严格按每行一条输出，格式为：序号 ||| 中文译文
+禁止输出任何解释说明！`;
+          const userPrompt = needTransList.map(item => `${item.idx} ||| ${item.text}`).join('\n');
+          const transResult = await callAI([{ role: 'user', content: userPrompt }], sys, 'summary');
           
-          const rawRes = await callAI([{ role: 'user', content: JSON.stringify(dictPrompt) }], sys, 'summary');
-          const cleanJson = String(rawRes || '').replace(/^```json|```$/g, '').trim();
-          const parsedDict = JSON.parse(cleanJson);
-          
-          Object.keys(parsedDict).forEach(k => {
-            const idx = parseInt(k);
-            if (!isNaN(idx)) {
-              self._translations[idx] = String(parsedDict[k]).trim();
-              if (arr[idx]) arr[idx].translation = self._translations[idx];
+          String(transResult || '').split(/\r?\n/).forEach(line => {
+            const parts = line.split('|||').map(s => s.trim());
+            if (parts.length >= 2) {
+              const msgIdx = parseInt(parts[0]);
+              const transText = parts[1].replace(/^[0-9A-Za-z\.\s、]+/, '').trim();
+              if (!isNaN(msgIdx) && transText) {
+                self._translations[msgIdx] = transText;
+              }
             }
           });
-          store.setChats(store.chats());
         } catch (e) {
-          // JSON 失败时平滑回退
+          // 弱网或无API时简单本地规则兜底
           needTransList.forEach(item => {
-            self._translations[item.idx] = '（翻译未成功）';
+            self._translations[item.idx] = '（翻译失败，请检查网络）';
           });
         }
       }
@@ -6061,37 +6075,38 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
       self.showInBubbleTrans = true;
       self.render(v);
 
-      // 弹出「已翻译 N 条」悬浮胶囊
-      const count = arr.filter(m => m.translation || self._translations[arr.indexOf(m)]).length;
+      // 🌟 1:1 复刻截图：在屏幕底端弹出「✅ 已翻译 N 条」悬浮胶囊
+      const count = Object.keys(self._translations).length;
       document.querySelectorAll('.so-trans-pill').forEach(el => el.remove());
       const pill = document.createElement('div');
       pill.className = 'so-trans-pill';
       pill.style.cssText = `
         position: fixed;
-        bottom: calc(65px + env(safe-area-inset-bottom, 16px));
+        bottom: calc(70px + var(--safe, 16px));
         left: 50%;
         transform: translateX(-50%);
-        background: rgba(255, 255, 255, 0.95);
-        border: 1px solid rgba(0, 0, 0, 0.08);
+        background: rgba(255, 255, 255, 0.94);
+        border: 1px solid rgba(0, 0, 0, 0.1);
         color: #17202c;
-        padding: 4px 12px;
+        padding: 5px 14px;
         border-radius: 20px;
-        font-size: 11px;
+        font-size: 11.5px;
         font-weight: 600;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.12);
+        box-shadow: 0 4px 16px rgba(0,0,0,0.15);
         display: flex;
         align-items: center;
         gap: 5px;
         z-index: 1000;
         pointer-events: none;
+        animation: heartIn 0.25s ease both;
       `;
       pill.innerHTML = `<span>✅</span> <span>已翻译 ${count} 条</span>`;
       document.body.appendChild(pill);
       setTimeout(() => {
-        pill.style.transition = 'opacity 0.35s';
+        pill.style.transition = 'opacity 0.4s';
         pill.style.opacity = '0';
-        setTimeout(() => pill.remove(), 350);
-      }, 2000);
+        setTimeout(() => pill.remove(), 400);
+      }, 2500);
     };
 
     v.querySelector('#m_bl').onclick=()=>{self.view='list';self.render(v);};
