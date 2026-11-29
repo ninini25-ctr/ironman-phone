@@ -2154,6 +2154,21 @@ function getVirtualDate() {
   return new Date(Date.now() + (+offset));
 }
 
+// ====== 全局唯一世界时间源：所有 App 共用，杜绝各自读现实日期导致不同步 ======
+function worldClock(){
+  const s = store.state() || {};
+  const f = flags();
+  const vd = getVirtualDate(); // 带时钟偏移的时分
+  return {
+    y: f.year,                               // 年份：全局权威（customYear / era）
+    m: s.curMonth || (vd.getMonth() + 1),    // 月：优先世界线设定
+    d: s.curDay   || vd.getDate(),           // 日：优先世界线设定
+    hh: vd.getHours(),                       // 时：跟随自定义时钟偏移
+    min: vd.getMinutes(),                    // 分：跟随自定义时钟偏移
+    _vd: vd
+  };
+}
+
 function isCustomClock() {
   const offset = store.get('clock_offset', null);
   return offset !== null && !isNaN(+offset);
@@ -2260,37 +2275,22 @@ function openClockTimeModal(onDone) {
     if (onDone) onDone();
   };
 }
-
 function nowTime(){
-  const f = flags();
-  const d = getVirtualDate();
-  const mm = String(d.getMonth()+1).padStart(2,'0');
-  const dd = String(d.getDate()).padStart(2,'0');
-  const hh = String(d.getHours()).padStart(2,'0');
-  const min = String(d.getMinutes()).padStart(2,'0');
-  return `${f.year}/${mm}/${dd} ${hh}:${min}`;
+  const w = worldClock();
+  return `${w.y}/${String(w.m).padStart(2,'0')}/${String(w.d).padStart(2,'0')} ${String(w.hh).padStart(2,'0')}:${String(w.min).padStart(2,'0')}`;
 }
-// 短信专用的剧情时间戳：严格带上设定年份与时钟时间
+// 短信专用剧情时间戳：统一走世界时间源
 function storyMsgTime(){
-  const f = flags();
-  const d = getVirtualDate();
-  const yr = f.year;
-  const mm = String(d.getMonth() + 1).padStart(2, '0');
-  const dd = String(d.getDate()).padStart(2, '0');
-  const hh = String(d.getHours()).padStart(2, '0');
-  const min = String(d.getMinutes()).padStart(2, '0');
-  return `${yr}/${mm}/${dd} ${hh}:${min}`;
+  return nowTime();
 }
-function todayStr(){const d=getVirtualDate();return d.getFullYear()+'年'+(d.getMonth()+1)+'月'+d.getDate()+'日';}
+function todayStr(){
+  const w = worldClock();
+  return w.y + '年' + w.m + '月' + w.d + '日';
+}
 // 世界线当前专属日期：优先读取世界线保存的年月日，无则平滑回退
 function worldDateObj() {
-  const s = store.state() || {};
-  const f = flags();
-  const d = getVirtualDate();
-  const y = s.curYear || s.customYear || f.year;
-  const m = s.curMonth || (d.getMonth() + 1);
-  const day = s.curDay || d.getDate();
-  return { y, m, d: day };
+  const w = worldClock();
+  return { y: w.y, m: w.m, d: w.d };
 }
 
 function worldDate() {
@@ -2751,7 +2751,7 @@ async function genHeartVoice(name,context){
   const aff=c.affinity||0;
   const pn=userPronoun();
   const p=store.profile()||{};
-  const hour=new Date().getHours();
+  const hour=worldClock().hh;
   const period=hour<6?'凌晨':hour<11?'上午':hour<14?'中午':hour<18?'下午':hour<23?'晚间':'深夜';
   const recent=(store.chats()[name]||[]).slice(-4)
     .map(m=>(m.role==='me'?((p.name||'对方')+'：'):(name+'：'))+String(m.content||'').slice(0,60))
@@ -5777,36 +5777,44 @@ renderCircuit(v){
     const d = document.querySelector('.so-modal:last-child') || document;
     const refresh = () => { const el = document.querySelector('#ex_coins'); if(el) el.textContent = '⚡ ' + getArcCoins(); };
 
-    document.querySelectorAll('[data-ex]').forEach(btn => {
+        document.querySelectorAll('[data-ex]').forEach(btn => {
       btn.onclick = () => {
         const kind = btn.dataset.ex;
-        let cost = 0;
+
         if(kind === 'cash'){
-          cost = 5;
-          if(getArcCoins() < cost) return toast('能量币不足');
+          const cost = 5;
+          if(getArcCoins() < cost){ toast(`❌ 兑换失败 · 能量币不足（需 ${cost} 枚，当前 ${getArcCoins()} 枚）`); return; }
           setArcCoins(getArcCoins() - cost);
           const w = emUserWallet(); emSetUserWallet({ total: (w.total || 0) + 500 });
-          toast('✅ 已兑换 $500 存入方舟钱包');
+          toast('✅ 兑换成功 · $500 已存入方舟钱包');
+
         } else if(kind === 'armor'){
-          cost = 8;
-          if(getArcCoins() < cost) return toast('能量币不足');
-          setArcCoins(getArcCoins() - cost);
+          const cost = 8;
+          if(getArcCoins() < cost){ toast(`❌ 兑换失败 · 能量币不足（需 ${cost} 枚，当前 ${getArcCoins()} 枚）`); return; }
           const aa = armorData();
-          Object.keys(aa.integrity || {}).forEach(k => { aa.integrity[k] = Math.min(100, (aa.integrity[k] || 80) + 8); });
+          const keys = Object.keys(aa.integrity || {});
+          if(!keys.length){ toast('❌ 兑换失败 · 当前没有在役战甲可修复'); return; }
+          // 若全部战甲均已满格，拒绝扣币
+          const allFull = keys.every(k => (aa.integrity[k] || 0) >= 100);
+          if(allFull){ toast('❌ 兑换失败 · 全体战甲完整度已满，无需修复'); return; }
+          setArcCoins(getArcCoins() - cost);
+          keys.forEach(k => { aa.integrity[k] = Math.min(100, (aa.integrity[k] || 80) + 8); });
           store.set('armor', aa);
-          toast('⚡ 战甲完整度 +8% · 已同步至战甲工坊');
+          toast('✅ 兑换成功 · 战甲完整度 +8%（已同步战甲工坊）');
+
         } else if(kind === 'recipe'){
-          cost = 12;
-          if(getArcCoins() < cost) return toast('能量币不足');
+          const cost = 12;
           const unlocked = getKitchenUnlockedIds();
           const locked = KITCHEN_RECIPES_108.filter(r => !unlocked.includes(r.id));
-          if(!locked.length) return toast('全部美食图鉴已解锁，无需兑换');
+          if(!locked.length){ toast('❌ 兑换失败 · 全部美食图鉴已解锁，无需兑换'); return; }
+          if(getArcCoins() < cost){ toast(`❌ 兑换失败 · 能量币不足（需 ${cost} 枚，当前 ${getArcCoins()} 枚）`); return; }
           setArcCoins(getArcCoins() - cost);
           const pick = locked[Math.floor(Math.random() * locked.length)];
           unlocked.push(pick.id);
           saveKitchenUnlockedIds(unlocked);
-          toast(`📖 线索券生效！已点亮「${pick.name}」`);
+          toast(`✅ 兑换成功 · 线索券已点亮「${pick.name}」`);
         }
+
         refresh();
       };
     });
@@ -5995,10 +6003,22 @@ renderBalance(v){
   self._cleanup = () => cancelAnimationFrame(rafId);
 
   const bl = v.querySelector('#b_left'), br = v.querySelector('#b_right');
-  bl.onpointerdown = () => { holdDir = -1; };
-  br.onpointerdown = () => { holdDir = 1; };
-  const release = () => { holdDir = 0; };
-  bl.onpointerup = bl.onpointerleave = br.onpointerup = br.onpointerleave = release;
+// 禁用移动端双击缩放与长按选中等默认手势
+[bl, br].forEach(btn => {
+  btn.style.touchAction = 'manipulation';
+  btn.style.userSelect = 'none';
+  btn.style.webkitUserSelect = 'none';
+  btn.style.webkitTouchCallout = 'none';
+  // 阻止 touchstart 默认行为（防缩放/防滚动），并手动触发按压
+  btn.addEventListener('touchstart', e => { e.preventDefault(); }, { passive: false });
+  // 彻底拦截双击放大
+  btn.addEventListener('dblclick', e => { e.preventDefault(); });
+});
+bl.onpointerdown = (e) => { e.preventDefault(); holdDir = -1; };
+br.onpointerdown = (e) => { e.preventDefault(); holdDir = 1; };
+const release = () => { holdDir = 0; };
+bl.onpointerup = bl.onpointerleave = bl.onpointercancel = release;
+br.onpointerup = br.onpointerleave = br.onpointercancel = release;
 
   v.querySelector('#b_restart').onclick = () => {
     angle = 0; vel = 0; score = 0; wind = 0; items = ['🧯','☕','🍩']; alive = true;
@@ -7063,6 +7083,17 @@ apps.settings = {
           </div>
         </div>
 
+        <div class="card" style="padding:14px;margin-bottom:10px">
+          <h3 style="margin:0 0 6px;font-size:13.5px">◉ 世界线剧情主动短信</h3>
+          <div class="srow" style="border:none;padding:4px 0">
+            <div>
+              <div class="t" style="color:var(--text)">剧情后主动短信弹窗</div>
+              <div class="d">开启：剧情里出场的联系人就刚才的事发来短信时弹横幅提醒；<b>关闭：不弹窗，仅在信息列表头像右上角显示未读数字，点进对话后清除。</b></div>
+            </div>
+            <label class="switch"><input type="checkbox" id="s_wlsms" ${wlSmsNotifyOn() ? 'checked' : ''}><span class="slider"></span></label>
+          </div>
+        </div>
+
         <div class="card" style="padding:14px">
           <h3 style="margin:0 0 6px;font-size:13.5px">◉ 世界事件引擎 (带防扣费护盾)</h3>
           <div class="srow">
@@ -7099,6 +7130,11 @@ apps.settings = {
       host.querySelector('#sl_t').oninput = (e) => {
         setSocialLinkCfg({ postToDmThreshold: +e.target.value });
         host.querySelector('#sl_t_v').textContent = e.target.value;
+      };
+      const wlsmsEl = host.querySelector('#s_wlsms');
+      if(wlsmsEl) wlsmsEl.onchange = (e) => {
+        setWlSmsNotify(e.target.checked);
+        toast(e.target.checked ? '剧情主动短信弹窗已开启' : '已关闭 · 仅在信息列表显示未读角标');
       };
       host.querySelector('#s_eveng').onchange = (e) => {
         store.set('eventEngineActive', e.target.checked);
@@ -7745,6 +7781,133 @@ function localReply(name,text){
 }
 
 /* ============================================================
+   世界线剧情联动：刚过完的剧情里出场的联系人，发来与剧情挂钩的主动短信
+   - 扫描刚结束的这一幕剧情正文 + 玩家选择，命中出场的联系人
+   - 由该联系人按人设、就刚才发生的事发来主动短信
+   - 弹窗开关关闭时：不弹 banner，但在短信列表头像角标累计未读数
+   ============================================================ */
+async function triggerWorldlineSMS(storyText, choiceText){
+  try{
+    if(!apiCfg('social').apiKey) return;              // 无 Key 不触发，避免空洞兜底
+    const plot = String(storyText || '').replace(/【[^】]*】/g,'').trim();
+    if(plot.length < 30) return;
+
+    const f = flags();
+    const p = store.profile() || {};
+    const pn = userPronoun();
+
+    // 1. 找出这一幕剧情里真正出场 / 被提及的联系人（排除玩家本人、AI 管家可选）
+    const contacts = store.contacts().filter(c => {
+      if(c.cond==='pepper' && !f.pepperExists) return false;
+      if(c.cond==='friday' && !f.fridayExists) return false;
+      if(c.cond==='vision' && !f.visionExists) return false;
+      return true;
+    });
+
+    const appeared = contacts.filter(c => {
+      const names = [c.name];
+      // 别名命中：姓氏 / 名字片段
+      const parts = c.name.split(/[·\s]/).filter(x => x.length >= 1);
+      parts.forEach(x => { if(x.length >= 1) names.push(x); });
+      const cast = WORLD.cast[c.name];
+      if(cast && cast.en) names.push(cast.en);
+      return names.some(n => plot.includes(n));
+    });
+    if(!appeared.length) return;
+
+       // 2. 剧情里出场/被提及的联系人全部触发，无数量上限（仅打乱顺序错开发送）
+    const pickList = appeared.sort(() => Math.random() - 0.5);
+
+        for(const c of pickList){
+      // 全员必发；好感度不再影响是否触发，只影响语气亲昵程度
+      const aff = c.affinity || 0;
+      let toneRule;
+      if(aff <= 30){
+        toneRule = '语气普通、正常、平静——保持礼貌而克制的距离感，像对待尚不熟悉的合作对象，就事论事，不带私人情绪与亲昵。';
+      } else if(aff <= 70){
+        toneRule = '语气自然、略带熟稔——可以有一点玩笑或调侃，但仍保持分寸，像渐渐熟络起来的搭档。';
+      } else if(aff <= 110){
+        toneRule = '语气熟络随意——会主动分享感受、流露关心，像可以说点真心话的老友。';
+      } else if(aff <= 150){
+        toneRule = '语气温和亲近——明显在意对方的安危与情绪，字里行间有藏不住的偏袒与牵挂。';
+      } else {
+        toneRule = '语气亲昵、专属——毫不掩饰的依恋与独占欲，软化、放低姿态，只对这个人才有的温柔与私密感。';
+      }
+
+      const who = (c.name === '贾维斯' && f.ultronAfter) ? '幻视' : c.name;
+      const sys = buildSystem('chat', `你现在扮演【${who}】。${castText(who)}
+【情境】：你刚刚和玩家（${p.name||'对方'}）一起经历了下面这段剧情（这是刚发生、你亲历或得知的事）：
+"""
+${plot.slice(-500)}
+"""
+玩家在剧情里的选择 / 行动是：${(choiceText||'').replace(/【系统纠偏指令：.*?】\n?/s,'').slice(0,80) || '（顺着气氛回应）'}
+
+【当前关系与语气铁律】：你与玩家的好感度为 ${aff}/200。${toneRule}
+语气亲昵度必须严格贴合上述档位，好感低就普通平静、好感高才亲昵，绝不能对一个刚认识的人表现出亲密。
+
+【任务】：剧情告一段落后，你主动给玩家发 1~2 条短信（每条 15~40 字，多条用 || 分隔）。
+内容必须【紧扣刚才这段剧情里真实发生的事】——可以是后续追问、吐槽、关心、确认、或别有深意的一句话。
+严禁复述旁白、严禁动作神态描写、严禁出现当前时间点（${f.year}年）之后才知道的事。
+指代玩家时用姓名「${p.name||'对方'}」或与玩家性别一致的「${pn}」。${isAI(who)?'严守保密铁律。':''}
+直接输出短信正文。`);
+
+      let res = '';
+      try{
+        res = await callAI([{role:'user',content:'（刚才那段剧情结束了，请按人设就这件事主动给玩家发条短信）'}], sys, 'social');
+      }catch(e){ continue; }
+
+      let msgs = cleanSlur(String(res||'')).replace(/[*"（）()]/g,'').split('||').map(x=>x.trim()).filter(Boolean);
+      if(!msgs.length) msgs = cleanSlur(String(res||'')).split(/\r?\n/).map(x=>x.trim()).filter(Boolean);
+      if(!msgs.length) continue;
+
+      const ch = store.chats();
+      ch[c.name] = ch[c.name] || [];
+      msgs.forEach((m, i) => {
+        ch[c.name].push({
+          role:'them', who, content:m,
+          time:storyMsgTime(), timestamp:Date.now()+i,
+          worldEvent:true,
+          unread:true          // 关键：标记未读，供列表角标统计
+        });
+      });
+      store.setChats(ch);
+
+      // 若正开着该联系人的对话，立即渲染并视为已读
+      if(currentApp==='messages' && apps.messages.view==='chat' && apps.messages.cur===c.name){
+        clearChatUnread(c.name);
+        try{ apps.messages.render($('#appBody')); }catch(e){}
+      } else if(wlSmsNotifyOn()){
+        // 弹窗开启：弹 banner
+        banner('💬 '+who+' · 剧情后续', msgs[0], ()=>{
+          openApp('messages'); apps.messages.cur=c.name; apps.messages.view='chat'; safeRender('messages', $('#appBody'));
+        });
+      }
+      // 弹窗关闭时：静默入库，仅靠列表角标提示
+
+      // 若当前正在短信列表页，刷新角标
+      if(currentApp==='messages' && apps.messages.view==='list'){
+        try{ apps.messages.render($('#appBody')); }catch(e){}
+      }
+    }
+
+    // 刷新桌面红点
+    try{ renderGrid(); }catch(e){}
+  }catch(e){ console.warn('triggerWorldlineSMS', e); }
+}
+
+/* 统计某联系人未读数 / 清零 */
+function chatUnreadCount(name){
+  return (store.chats()[name] || []).filter(m => m.role==='them' && m.unread).length;
+}
+function clearChatUnread(name){
+  const ch = store.chats();
+  if(!ch[name]) return;
+  let changed = false;
+  ch[name].forEach(m => { if(m.role==='them' && m.unread){ m.unread = false; changed = true; } });
+  if(changed) store.setChats(ch);
+}
+
+/* ============================================================
    信息 / 短信（保留全部按钮 + 引用转发 + 删除单条 + 保密与幻视代回）
    ============================================================ */
 apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:'zh',
@@ -7766,10 +7929,11 @@ apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:'zh',
         ${cs.map(c=>{const last=(chats[c.name]||[]).slice(-1)[0];
           const previewText = last ? (last.content || (last.isGift ? '［礼物］' + (last.giftName||'') : (last.isPay ? '［转账］' : (last.isRedPacket ? '［红包］' : '')))) : (c.desc || '');
           const displayName = c.remark ? `${c.remark} (${c.name})` : c.name;
-          return `<div class="chatrow" data-n="${esc(c.name)}"><div class="av">${esc(c.name[0])}</div>
+          const unread = chatUnreadCount(c.name);
+          return `<div class="chatrow" data-n="${esc(c.name)}"><div class="av" style="position:relative">${esc(c.name[0])}${unread>0?`<span style="position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--red,#e23636);color:#fff;font-size:9.5px;line-height:16px;text-align:center;font-weight:700;border:1.5px solid var(--bg);box-shadow:0 1px 4px rgba(0,0,0,.35)">${unread>99?'99+':unread}</span>`:''}</div>
           <div style="flex:1;min-width:0"><div class="nm">${esc(displayName)}${c.isTony?' <span class="tag">核心</span>':''}${isAI(c.name)?' <span class="tag gold">保密权限</span>':''}${c.cond==='jarvis'&&f.ultronAfter?' <span class="tag red">幻视代回</span>':''}</div>
           <div class="ds">${esc(String(previewText).slice(0,42))}</div></div><span style="color:var(--muted)">好感 ${c.affinity||0} ›</span></div>`;}).join('')}`;
-      v.querySelectorAll('.chatrow').forEach(r=>r.onclick=()=>{self.cur=r.dataset.n;self.view='chat';self.render(v);});
+      v.querySelectorAll('.chatrow').forEach(r=>r.onclick=()=>{self.cur=r.dataset.n;self.view='chat';clearChatUnread(r.dataset.n);self.render(v);});
       v.querySelector('#m_add').onclick=()=>self.addFlow(v);
       v.querySelector('#m_group').onclick=()=>openApp('avengers');
       v.querySelector('#m_fts').onclick=()=>{ftIndexAll();openFTSearch();};
@@ -7777,6 +7941,8 @@ apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:'zh',
       setTimeout(() => paintContactAvatars(v), 40);
       return;
     }
+
+    clearChatUnread(self.cur);
 
     const cs=store.contacts();const c=cs.find(x=>x.name===self.cur)||{name:self.cur,affinity:0};
     const chats=store.chats();const arr=chats[self.cur]||[];
@@ -8298,7 +8464,9 @@ if (isProactiveEnabled && apiCfg('story').apiKey) {
       }
     }, 600);
   }
-}
+// ★ 修复4：对话页渲染完成后，重新为顶栏与对方气泡挂载自定义头像
+  setTimeout(() => paintContactAvatars(v), 40);
+ }
 },
     async autoHello(v, elapsedMinutes) {
     const self = this, f = flags();
@@ -11811,6 +11979,13 @@ ${userDirectRule}
       updatedState.turn = (s.turn || 1) + 1;
       store.setState(updatedState);
 
+// 剧情告一段落：让刚出场的联系人发来与剧情挂钩的主动短信
+      const _finishedStory = (s.history[s.history.length - 1] || {}).story || '';
+      const _finishedChoice = choice;
+      setTimeout(() => { triggerWorldlineSMS(_finishedStory, _finishedChoice); }, 1800 + Math.random() * 2200);
+
+      self.render(v).catch(e => showErr('E-RENDER-001', { err: e }));
+
       // 阶段记忆压缩
       if (updatedState.turn % (memSettings().freqTurns || 5) === 0) {
         (async () => {
@@ -13332,11 +13507,18 @@ async function paintContactAvatars(root){
     // 涵盖：FaceTime画中画、群聊我的消息、短信我的气泡、推特/IG我发的动态与评论、关系网雷达中心圆
     scope.querySelectorAll('#ft_user_pip, .av-msg.me .av-av, .bubwrap.me .user-av, [data-user-av="me"]').forEach(applyUser);
     
-    // 针对发帖人为玩家名字的动态头像
-    scope.querySelectorAll('.post, .chatrow, .rel-card').forEach(card => {
-      const nmEl = card.querySelector('.nm, .who');
-      if (nmEl && (nmEl.textContent.trim() === meName || nmEl.textContent.trim().startsWith(meName))) {
-        card.querySelectorAll('.av, .av-av').forEach(applyUser);
+        // 仅给「发帖人/联系人姓名完全等于玩家名」的卡片挂玩家头像
+    scope.querySelectorAll('.post').forEach(card => {
+      const headEl = card.querySelector(':scope > .h');
+      const nmEl = headEl ? headEl.querySelector('.nm') : null;
+      if (nmEl && nmEl.textContent.trim() === meName) {
+        headEl.querySelectorAll('.av').forEach(applyUser);
+      }
+    });
+    scope.querySelectorAll('.chatrow, .rel-card').forEach(card => {
+      const nmEl = card.querySelector('.nm');
+      if (nmEl && nmEl.textContent.trim() === meName) {
+        card.querySelectorAll('.av').forEach(applyUser);
       }
     });
 
@@ -13374,10 +13556,17 @@ async function paintContactAvatars(root){
       el._avatarApplied = data;
     };
 
-    // ① 短信列表与对话页
+        // ① 短信列表
     scope.querySelectorAll(`.chatrow[data-n="${CSS.escape(c.name)}"] .av`).forEach(setAvatar);
+    // 短信对话页：仅当正打开此人对话时，给顶栏头像 + 对方气泡头像挂图
     if(apps.messages && apps.messages.view === 'chat' && apps.messages.cur === c.name){
-      scope.querySelectorAll('#view .appbar .av, #view #m_bl ~ .av, .bubwrap.them .them-av').forEach(setAvatar);
+      // 顶栏小头像（对话页标题栏里那个 24px 的 .av）
+      scope.querySelectorAll('#view .body .av, #view .body #m_bl + .av').forEach(el => {
+        // 排除玩家自己气泡里的头像
+        if(!el.classList.contains('user-av')) setAvatar(el);
+      });
+      // 对方（them）气泡左侧头像
+      scope.querySelectorAll('.bubwrap.them .av.them-av, .bubwrap.them .them-av').forEach(setAvatar);
     }
 
     // ② 关系网联系人卡片
@@ -13402,12 +13591,16 @@ async function paintContactAvatars(root){
       }
     });
 
-    // ⑤ 推特 (Twitter) 与 Instagram 动态卡片及评论区
+        // ⑤ 推特 / Instagram 动态卡片：仅给「发帖人姓名完全等于此联系人」的那张卡挂头像
     scope.querySelectorAll('.post').forEach(post => {
-      const pNm = post.querySelector('.nm');
-      if (pNm && pNm.textContent.trim() === c.name) {
-        post.querySelectorAll('.h .av').forEach(setAvatar);
-      }
+      const headEl = post.querySelector(':scope > .h');
+      if(!headEl) return;
+      const nmEl = headEl.querySelector('.nm');
+      if(!nmEl) return;
+      const posterName = nmEl.textContent.trim();
+      if(posterName !== c.name) return;          // 必须精确相等，否则不动
+      // 只给帖子头部那个头像挂图，不碰评论区任何头像
+      headEl.querySelectorAll('.av').forEach(setAvatar);
     });
 
     // ⑥ 关系网雷达图 SVG 节点挂载圆形头像
@@ -14470,6 +14663,10 @@ const BriefData={
 function briefNotifyOn(){return store.get('briefNotify',true)!==false;}
 /* 受通知开关控制的 banner：关时静默，事件仍记录到简报 */
 function notifyBanner(t,s,cb){if(briefNotifyOn())banner(t,s,cb);}
+
+// 世界线剧情主动短信 · 弹窗开关（默认开启）
+function wlSmsNotifyOn(){ return store.get('wlSmsNotify', true) !== false; }
+function setWlSmsNotify(on){ store.set('wlSmsNotify', !!on); }
 
 /* 开机 banner：今日简报的聚合入口（老玩家 / 新用户看完说明 / 校时完成后共用） */
 function showBriefingBanner(){
@@ -19074,47 +19271,77 @@ apps.diary={title:'双人日记',tab:'write',paper:0,fs:14,mood:'calm',filtAutho
     }
   },
 
-  /* ---------- 核心增强：扩充托尼日记篇幅至 200~450 字，富有生活细节与情绪暗涌 ---------- */
-  async genTheirs(v,myText,silent){
-    const self=this,f=flags();
-    if(!silent)toast('托尼正在实验室桌角写下日记…');
-    const recent=self._safeList().filter(x=>x.author!=='我').slice(0,2).map(x=>x.text).join(' ║ ');
-    
-    // 检查玩家今天是否写了日记，若是，将其作为托尼撰写的直接情绪诱因
-    const contextPrompt = myText && myText.trim() 
-      ? `【玩家今天刚刚在对侧日记里写了】：\n“${myText.slice(0, 300)}”\n你必须在你的日记里隐晦地、傲娇地对此作出回应或产生联想（例如对方抱怨忙，你吐槽对方作息；对方提到某个细节，你口是心非地找理由反驳）。` 
-      : '玩家今天还没动笔，你在深夜一个人在工作台边留下了随笔。';
+  /* ---------- 核心增强：扩充托尼日记篇幅，并每次随机心情、注入语境 ---------- */
+async genTheirs(v,myText,silent){
+  const self=this,f=flags();
+  if(!silent)toast('托尼正在实验室桌角写下日记…');
 
-    const sys=buildSystem('general',`你现在替【托尼·斯塔克】写双人日记里的另一侧信纸。${castText('托尼·斯塔克')}
-【字数与篇幅硬性铁律 · 极其严格】：
-字数必须充实饱满，篇幅在 350 字左右（250~500 字之间），必须写完完整句子与收尾，严禁半途截断！
+  // 1. 随机抽取本次心情（排除上一篇用过的，避免连续重复）
+  const lastTonyMood=(self._safeList().find(x=>x.author!=='我')||{}).mood||'';
+  let moodPool=DY_MOODS.filter(m=>m[0]!==lastTonyMood);
+  if(!moodPool.length)moodPool=DY_MOODS.slice();
+  const picked=moodPool[Math.floor(Math.random()*moodPool.length)];
+  const moodKey=picked[0], moodLabel=picked[1];
 
-【人物质感与写作风格】：
-1. 真实生活质感：写出真实的深夜感官——机油味、冷却液的低鸣、全息屏的光斑、被调温了半度的中央空调、被随手搁在角落的冷咖啡、某份签了一半的避责文件；
-2. 掩饰性自大与嘴硬：表面上在挑剔参数、抱怨大厦里的人添乱，实际上满纸都是在掩饰被触动的心思；
-3. 对玩家日记的暗涌回应：
+  // 2. 各心情对应的写作基调指引，确保内容真正随情绪变化
+  const MOOD_GUIDE={
+    calm:'心境平和放松。语气松弛，带一点难得的闲适与自嘲，像是难得没有警报的一夜。',
+    miss:'严重失眠、思绪纷乱。凌晨三点后独白，疲惫、焦灼、脑子里的危机推演停不下来，字句短而密。',
+    warm:'心头泛起隐秘的默契与暖意。因为某个人的存在，杂音小了一些，掩饰不住的温柔从挑剔的字缝里漏出来。',
+    tired:'身心俱疲。刚结束一场硬仗或一整天的会议，只想瘫着，连刻薄都提不起劲，流露出罕见的脆弱。',
+    spark:'灵感爆发、极度亢奋。某个技术难题突然被攻克，语速飞快、思维跳跃，恨不得立刻冲回工作台。',
+    rain:'情绪低落、阴郁。被某件旧事或某种无力感笼罩，窗外的雨砸在玻璃上，他写得很慢，欲言又止。'
+  };
+  const moodRule=MOOD_GUIDE[moodKey]||MOOD_GUIDE.calm;
+
+  // 3. 当前语境
+  const d=getVirtualDate?getVirtualDate():new Date();
+  const hour=d.getHours();
+  const period=hour<6?'凌晨':hour<11?'上午':hour<14?'中午':hour<18?'下午':hour<23?'晚间':'深夜';
+  const aff=(store.state()||{}).affinity||0;
+  const p=store.profile()||{};
+  const pn=userPronoun();
+
+  const recent=self._safeList().filter(x=>x.author!=='我').slice(0,2).map(x=>x.text).join(' ║ ');
+  const contextPrompt = myText && myText.trim()
+    ? `【玩家今天刚刚在对侧日记里写了】：\n"${myText.slice(0, 300)}"\n请在你的日记里隐晦地、傲娇地对此作出回应或产生联想。`
+    : '玩家今天还没动笔，你在深夜一个人在工作台边留下了随笔。';
+
+  const sys=buildSystem('general',`你现在替【托尼·斯塔克】写双人日记里的另一侧信纸。${castText('托尼·斯塔克')}
+
+【本篇核心心情铁律 · 必须严格贴合】：
+今天托尼的心情是【${moodLabel}】。写作基调：${moodRule}
+整篇日记的遣词、节奏、内容方向都必须鲜明地体现这种心情，与「平静」时截然不同。
+
+【当前语境】时间：${period}（${f.year}年）；与${p.name||'对方'}的好感度：${aff}/200。
+指代玩家时用姓名「${p.name||'对方'}」或与玩家性别一致的第三人称「${pn}」，严禁用错性别代词。
+
+【字数与风格】：
+字数在 350 字左右（250~500 字之间），分 3~5 段自然流淌，写完完整句子，严禁半途截断。
+真实生活质感：机油味、冷却液低鸣、全息屏光斑、被调过的空调温度、冷掉的咖啡等。
 ${contextPrompt}
-4. 语言格式：分 3~5 个段落，自然流淌，文末留下标志性的未尽之言；
-5. 不得重复最近写过的字句：${recent||'（无）'}；
-6. 严禁任何粗俗脏话，不得剧透当前公元年（${f.year} 年）之后的历史。`);
+严禁任何粗俗脏话，不得剧透当前公元年（${f.year} 年）之后的历史。
+不得重复最近写过的字句：${recent||'（无）'}。文末留下标志性的未尽之言。`);
 
-    const r=cleanSlur(await ai([{role:'user',content:'请写今天托尼·斯塔克的这一面日记。字数要求 200~450 字。'}],sys,
-      ()=>{
-        return `04:17。
-Mark 7 的右侧矢量喷嘴热膨胀参数需要修正，偏差 0.03 毫米。那群拿着高薪的装配工程师大概把眼睛落在了昨晚的派对上。
-
-顶楼的中央空调昨天被某人抱怨冷得像停尸房。我顺手把主控室的恒温曲线上调了半度，贾维斯居然在日志里特意标红——明天我一定要把它的警报权限降级。
-
-某人在对侧写着“工作好忙”。说得好像整个大厦每天只有一个人在赶工期似的。明明半小时前还有人偷偷在休息室翻找低糖燕麦奶，连柜门都没关严。冰箱里的冷萃咖啡我贴了标签，别假装看不见。
-
-焊枪的高温等离子发生器该换电极了。天亮前大概还能再跑一组气动模拟。仅此而已。`;
-      },'story'));
+  const r=cleanSlur(await ai([{role:'user',content:`请写今天托尼·斯塔克的这一面日记，心情是【${moodLabel}】，字数 250~500 字。`}],sys,
+    ()=>{
+      // 本地兜底：按心情给不同的文本
+      const fb={
+        calm:`今天难得没有警报。\n\n四号台的谐振参数调到第三版就稳住了，我甚至有空喝完了一整杯没凉透的咖啡。贾维斯说这是本周我第一次在凌晨之前离开实验室，它的语气里有种我装作没听出来的得意。\n\n窗外的曼哈顿还是那副样子，红色车流没完没了。但今晚看着，居然没那么烦。\n\n仅此而已。`,
+        miss:`03:41。又没睡。\n\n脑子里那套防御推演停不下来，我已经把同一个边界条件算了第七遍。每次闭上眼，泰坦星的风沙就回来了。\n\n空调被我调低了两度，皮肤上的凉意能让人勉强清醒。咖啡机今晚第四次工作。别问是谁在喝。\n\n天亮之后，我会装作昨晚睡得很好。`,
+        warm:`某人今天把椅子往我这边挪了半寸，以为我没看见。\n\n我看见了。而且我把整栋大厦的暖气悄悄升了半度——别误会，只是防止精密仪器受潮，顺便而已。\n\n奇怪的是，${p.name||'那个人'}在旁边待着的时候，我脑子里的杂音小了一个档。这不科学，我回头得测一下。\n\n……算了，不测了。`,
+        tired:`今天的会开到我怀疑人生。\n\n董事会那群连齿轮比都算不明白的人，用了四个小时讨论一件我十分钟就能拍板的事。回到实验室时我连刻薄的力气都没了。\n\n靠在沙发上闭了会儿眼，呆呆端着灭火器在旁边候着，像是随时准备给我灭火。谢了，但我只是累。\n\n今天真的，有点累了。`,
+        spark:`成了！谐振频率终于对上了！\n\n我差点把扳手扔到天花板上。这个思路我昨天还觉得是死胡同，刚才却像电弧一样一下子接通了——如果把阻尼参数反向补偿，整个推力曲线会完全不一样！\n\n不睡了，今晚必须把原型跑出来。贾维斯，把咖啡机打开，全功率。\n\n这世界还有很多东西等着被造出来。`,
+        rain:`窗外在下雨。\n\n雨砸在全景天幕上，把整座城市的霓虹揉成一片碎光。我盯着看了很久，手里的焊枪一直没点着。\n\n有些事情，想起来的时候就像这场雨，没来由，也停不下来。霍华德当年……算了。\n\n我写得很慢。有些话，大概还是不写出来比较好。`
+      };
+      return fb[moodKey]||fb.calm;
+    },'story'));
 
     const a=self._safeList();
-    a.unshift({id:'d'+Date.now()+1,author:'托尼·斯塔克',text:r,paper:self.paper===2?2:1,mood:'calm',locked:false,star:false,note:'',tonyReplyNote:'',time:nowTime(),fs:13.5});
-    store.set('diary',a.slice(0,200));
-    if(!silent){self.render(v);toast('托尼写完了他的那一面');}
-  }
+  a.unshift({id:'d'+Date.now()+1,author:'托尼·斯塔克',text:r,paper:self.paper===2?2:1,mood:moodKey,locked:false,star:false,note:'',tonyReplyNote:'',time:nowTime(),fs:13.5});
+  store.set('diary',a.slice(0,200));
+  if(!silent){self.render(v);toast('托尼写完了他的那一面 · 今日心情：'+moodLabel);}
+}
 };
 
 /* ============================================================
@@ -21615,7 +21842,10 @@ function allHolidaysInRange(){
 }
 function anniversaryEntries(){return store.get('anniversaries',[]);}
 function customHolidayEntries(){return store.get('customHolidays',[]);}
-function todayYmd(){const d=new Date();const f=flags();return {y:f.year,m:d.getMonth()+1,d:d.getDate()};}
+function todayYmd(){
+  const w = worldClock();
+  return { y: w.y, m: w.m, d: w.d };
+}
 
 function todayCalendarTriggers(){
   const t=todayYmd();const key=t.y+'-'+t.m+'-'+t.d;const md=t.m+'-'+t.d;
