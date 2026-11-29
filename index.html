@@ -5983,9 +5983,11 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
       let finalContent = '';
 
       // 获取已有翻译（优先读取已分离的 m.translation，其次读取运行态缓存）
-      const transMap = self._translations || {};
+            const transMap = self._translations || {};
       const cachedTrans = m.translation || transMap[i] || '';
-      const isEnglish = /^[A-Za-z0-9\s,.'!?\-:;"'’‘“”]{4,}$/.test(safeContent.replace(/<[^>]*>/g, ''));
+      // 判定是否包含英文长句：不要求"全部"是英文字符，只要存在 4 个以上连续英文单词就算
+      const stripped = safeContent.replace(/<[^>]*>/g, '').replace(/\{[^}]*\}/g, ' ');
+      const isEnglish = /[A-Za-z]{2,}(?:[\s,.'!?\-:;"'’‘“”]+[A-Za-z]{2,}){2,}/.test(stripped) && !/[\u4e00-\u9fa5]/.test(stripped);
       const showTranslation = self.showInBubbleTrans && isEnglish && cachedTrans;
 
       if (showTranslation) {
@@ -6099,7 +6101,7 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
       const threadMsgs = arr;
       const needTransList = [];
 
-      // 提取所有尚未翻译过的英文气泡
+            // 提取所有尚未翻译过的英文气泡
       threadMsgs.forEach((m, idx) => {
         if (m.recalled || m.isGift || m.isPay || m.isRedPacket) return;
         const text = String(m.content || '').trim();
@@ -6107,8 +6109,15 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
         const mMatch = text.match(/\*"([^"]+)"\*[（(]([^）)]+)[）)]/) || text.match(/"([^"]+)"\s*[（(]([^）)]+)[）)]/);
         if (mMatch) {
           self._translations[idx] = mMatch[2].trim();
-        } else if (/^[A-Za-z0-9\s,.'!?\-:;"'’‘“”]{4,}$/.test(text) && !self._translations[idx]) {
-          needTransList.push({ idx, text });
+        } else {
+          // 兼容语音转文字、带花括号前缀、含 | 竖线等：剥离非正文标签后再判定
+          const stripped = text.replace(/\{[^}]*\}/g, ' ').trim();
+          const hasEn = /[A-Za-z]{2,}(?:[\s,.'!?\-:;"'’‘“”]+[A-Za-z]{2,}){2,}/.test(stripped);
+          const hasCn = /[\u4e00-\u9fa5]/.test(stripped);
+          if (hasEn && !hasCn && !self._translations[idx]) {
+            // 翻译时把花括号标签也传给模型，让它知道这是"语音转文字"风格
+            needTransList.push({ idx, text });
+          }
         }
       });
 
@@ -6833,7 +6842,6 @@ ABSOLUTELY DO NOT output any Chinese characters, translations, or pinyin. Not a 
     if (i < parsedMsgs.length - 1) await sleep(380);
   }
   repaintIfHere();
-  return;
 
   // ④ 偶发撤回：仅当本轮对方回复了 >= 2 条消息时才允许撤回最后一条，绝不把唯一一条回复吞掉！
   if (msgs.length >= 2 && Math.random() < 0.08) {
