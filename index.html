@@ -5806,9 +5806,9 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
       ${self.langMode==='en' ? '🇺🇸 英文' : '🇨🇳 中文'}
     </button>
     
-    <!-- 全屏对照/翻译按钮（已恢复） -->
-    <button class="btn ghost sm" id="m_transall" style="padding:2px 5px;font-size:9.5px;flex-shrink:0" title="全屏查看双语对照">
-      📜 对照
+        <!-- 原位全屏翻译按钮 -->
+    <button class="btn sm ${self.showInBubbleTrans ? 'gold' : 'ghost'}" id="m_transall" style="padding:2px 6px;font-size:9.5px;flex-shrink:0" title="在气泡内逐条翻译英文">
+      ${self.showInBubbleTrans ? '隐藏翻译' : '全屏翻译'}
     </button>
 
     <!-- 紧凑字号调节 -->
@@ -5911,21 +5911,36 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
         </div>`;
       }
 
-         // 常规文本气泡：原样保留历史消息语言，严禁破坏性清洗！
+               // 常规文本气泡：支持原位双层翻译展示
       const safeContent = String(m.content || '');
       let finalContent = '';
 
-      // 仅处理双语格式 *"English"*(中文)，根据当前模式选择性展示：
+      // 提取是否本身就是带括号的双语格式
       const enMatch = safeContent.match(/\*"([^"]+)"\*[（(]([^）)]+)[）)]/) || safeContent.match(/"([^"]+)"\s*[（(]([^）)]+)[）)]/);
-      if (enMatch) {
-        if (self.langMode === 'en') {
-          finalContent = `<div style="font-family:var(--font-en);font-style:italic;font-size:1.05em;letter-spacing:0.3px">${esc(enMatch[1])}</div>`;
-        } else {
-          finalContent = fmt(enMatch[2]);
-        }
+      
+      // 判断当前消息是否有动态翻译缓存
+      const transMap = self._translations || {};
+      const cachedTrans = transMap[i] || (enMatch ? enMatch[2] : null);
+      const isPureEn = /^[A-Za-z0-9\s,.'!?\-:;"'’‘“”]{5,}$/.test(safeContent.trim()) || (enMatch && !/[\u4e00-\u9fa5]/.test(enMatch[1]));
+      const shouldShowTrans = self.showInBubbleTrans && isPureEn && cachedTrans;
+
+      let mainText = enMatch ? enMatch[1] : safeContent;
+
+      if (shouldShowTrans) {
+        // 🌟 1:1 复刻截图效果：上方纯英文，中间虚线，下方中文译文
+        finalContent = `
+          <div style="font-family:var(--font-en);font-style:italic;font-size:1.02em;line-height:1.45;color:var(--text)">${esc(mainText)}</div>
+          <div style="margin:5px 0 4px;border-top:1px dashed var(--line);opacity:0.6"></div>
+          <div style="font-size:0.92em;line-height:1.5;color:var(--text);opacity:0.85">${esc(cachedTrans)}</div>
+        `;
       } else {
-        // 如果是纯文本消息（无论以前是中文还是英文），100% 原始呈现，不清洗、不抹除汉字！
-        finalContent = fmt(safeContent);
+        if (enMatch && self.langMode === 'en') {
+          finalContent = `<div style="font-family:var(--font-en);font-style:italic;font-size:1.02em;line-height:1.45">${esc(enMatch[1])}</div>`;
+        } else if (enMatch && self.langMode === 'zh') {
+          finalContent = fmt(enMatch[2]);
+        } else {
+          finalContent = fmt(safeContent);
+        }
       }
 
      return `<div class="bubwrap ${m.role==='me'?'me':'them'}">
@@ -6007,16 +6022,96 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
       };
     };
 
+        // 🌟 原位全屏翻译核心逻辑：扫描气泡、AI并发/批量翻译、气泡内部插入译文
     const transBtn = v.querySelector('#m_transall');
-    if (transBtn) transBtn.onclick=()=>{
-      const transList = arr.map(m=>`
-        <div style="margin-bottom:12px;padding:8px;background:var(--panel2);border-radius:8px">
-          <div style="font-size:11px;color:var(--cyan);font-weight:700">${m.role==='me'?'你':(m.who||self.cur)} · ${m.time||''}</div>
-          <div style="font-size:13px;line-height:1.7;margin-top:4px">${fmt(m.content)}</div>
-        </div>`).join('');
-      modal(`<h2 style="color:var(--cyan);margin-top:0;font-size:15px">📜 全屏双语对照 · ${esc(self.cur)}</h2>
-        <div class="card" style="max-height:70vh;overflow-y:auto">${transList||'<div class="hint">暂无对话</div>'}</div>
-        <button class="btn" data-close style="margin-top:8px">返回聊天</button>`);
+    if (transBtn) transBtn.onclick = async () => {
+      // 1. 如果当前已经处于开启翻译状态，点击则一键收起翻译
+      if (self.showInBubbleTrans) {
+        self.showInBubbleTrans = false;
+        self.render(v);
+        return;
+      }
+
+      self._translations = self._translations || {};
+      const threadMsgs = arr;
+      const needTransList = [];
+
+      // 提取所有尚未翻译过的英文气泡
+      threadMsgs.forEach((m, idx) => {
+        if (m.recalled || m.isGift || m.isPay || m.isRedPacket) return;
+        const text = String(m.content || '').trim();
+        // 如果自身带双语括号，优先提取已有译文
+        const mMatch = text.match(/\*"([^"]+)"\*[（(]([^）)]+)[）)]/) || text.match(/"([^"]+)"\s*[（(]([^）)]+)[）)]/);
+        if (mMatch) {
+          self._translations[idx] = mMatch[2].trim();
+        } else if (/^[A-Za-z0-9\s,.'!?\-:;"'’‘“”]{4,}$/.test(text) && !self._translations[idx]) {
+          needTransList.push({ idx, text });
+        }
+      });
+
+      // 如果有尚未翻译的纯英文句子，调用模型批量翻译
+      if (needTransList.length > 0) {
+        toast(`正在翻译 ${needTransList.length} 条英文消息…`);
+        try {
+          const sys = `你是高级漫威影视对白翻译官。请将用户给出的英文对话逐条翻译成地道、口语化、符合角色语境的中文。
+严格按每行一条输出，格式为：序号 ||| 中文译文
+禁止输出任何解释说明！`;
+          const userPrompt = needTransList.map(item => `${item.idx} ||| ${item.text}`).join('\n');
+          const transResult = await callAI([{ role: 'user', content: userPrompt }], sys, 'summary');
+          
+          String(transResult || '').split(/\r?\n/).forEach(line => {
+            const parts = line.split('|||').map(s => s.trim());
+            if (parts.length >= 2) {
+              const msgIdx = parseInt(parts[0]);
+              const transText = parts[1].replace(/^[0-9A-Za-z\.\s、]+/, '').trim();
+              if (!isNaN(msgIdx) && transText) {
+                self._translations[msgIdx] = transText;
+              }
+            }
+          });
+        } catch (e) {
+          // 弱网或无API时简单本地规则兜底
+          needTransList.forEach(item => {
+            self._translations[item.idx] = '（翻译失败，请检查网络）';
+          });
+        }
+      }
+
+      self.showInBubbleTrans = true;
+      self.render(v);
+
+      // 🌟 1:1 复刻截图：在屏幕底端弹出「✅ 已翻译 N 条」悬浮胶囊
+      const count = Object.keys(self._translations).length;
+      document.querySelectorAll('.so-trans-pill').forEach(el => el.remove());
+      const pill = document.createElement('div');
+      pill.className = 'so-trans-pill';
+      pill.style.cssText = `
+        position: fixed;
+        bottom: calc(70px + var(--safe, 16px));
+        left: 50%;
+        transform: translateX(-50%);
+        background: rgba(255, 255, 255, 0.94);
+        border: 1px solid rgba(0, 0, 0, 0.1);
+        color: #17202c;
+        padding: 5px 14px;
+        border-radius: 20px;
+        font-size: 11.5px;
+        font-weight: 600;
+        box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+        display: flex;
+        align-items: center;
+        gap: 5px;
+        z-index: 1000;
+        pointer-events: none;
+        animation: heartIn 0.25s ease both;
+      `;
+      pill.innerHTML = `<span>✅</span> <span>已翻译 ${count} 条</span>`;
+      document.body.appendChild(pill);
+      setTimeout(() => {
+        pill.style.transition = 'opacity 0.4s';
+        pill.style.opacity = '0';
+        setTimeout(() => pill.remove(), 400);
+      }, 2500);
     };
 
     v.querySelector('#m_bl').onclick=()=>{self.view='list';self.render(v);};
