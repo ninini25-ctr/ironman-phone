@@ -2646,65 +2646,62 @@ ${recent||'（刚打开对话，还没说什么）'}
 }
 /* 心声弹窗：随对话自动生成时浮层显示 */
 function showHeartPopup(name, text) {
-  // 移除可能存在的旧心声浮层
-  document.querySelectorAll('.so-heart-modal').forEach(el => el.remove());
+  document.querySelectorAll('.so-heart-banner').forEach(el => el.remove());
 
   const d = document.createElement('div');
-  d.className = 'so-heart-modal';
+  d.className = 'so-heart-banner';
+  // 🌟 自适应主题：吸附于顶栏下方，采用当前主题面板色，绝不遮挡气泡
   d.style.cssText = `
     position: fixed;
-    top: calc(52px + env(safe-area-inset-top, 0px));
-    left: 14px;
-    right: 14px;
-    max-width: 390px;
+    top: calc(50px + env(safe-area-inset-top, 0px));
+    left: 12px;
+    right: 12px;
+    max-width: 380px;
     margin: 0 auto;
-    z-index: 1200;
-    background: rgba(16, 24, 34, 0.88);
-    backdrop-filter: blur(16px);
-    -webkit-backdrop-filter: blur(16px);
+    z-index: 1050;
+    background: var(--panel, #ffffff);
+    color: var(--text, #17202c);
     border: 1px solid rgba(245, 185, 66, 0.45);
     border-left: 3px solid var(--gold, #f5b942);
-    border-radius: 14px;
-    padding: 10px 12px;
-    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 16px rgba(245, 185, 66, 0.15);
-    animation: heartIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+    border-radius: 12px;
+    padding: 8px 12px;
+    box-shadow: 0 4px 18px rgba(0,0,0,0.12), 0 1px 3px rgba(0,0,0,0.06);
     cursor: pointer;
+    animation: heartSlideDown 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
   `;
+
+  const cleanHeartText = String(text || '').replace(/^["“”'‘]+|["“”'’]+$/g, '').trim();
 
   d.innerHTML = `
     <style>
-      @keyframes heartIn { from { opacity: 0; transform: translateY(-10px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
-      @keyframes heartOut { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-8px); } }
+      @keyframes heartSlideDown { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+      @keyframes heartSlideUp { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-8px); } }
     </style>
-    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px">
-      <div style="display: flex; align-items: center; gap: 5px">
-        <span style="font-size: 13px">💭</span>
-        <span style="font-family: var(--font-serif); font-size: 11px; font-weight: 700; color: var(--gold, #f5b942); letter-spacing: 0.5px">
-          ${esc(name)} 的心声
-        </span>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:3px">
+      <div style="display:flex;align-items:center;gap:4px">
+        <span style="font-size:12px">💭</span>
+        <b style="font-size:11px;color:var(--gold, #f5b942);font-family:var(--font-serif)">${esc(name)} 的心声</b>
       </div>
-      <span style="font-size: 10px; color: var(--muted); opacity: 0.75">${esc(nowTime().slice(11))} · 点击轻触关闭</span>
+      <span style="font-size:9.5px;color:var(--muted);opacity:0.7">轻触关闭 ✕</span>
     </div>
-    <div style="font-family: var(--font-serif); font-size: 11.5px; line-height: 1.65; color: var(--text, #eaf4ff); font-style: italic; white-space: pre-wrap">
-      “${fmtStory(text)}”
+    <div style="font-family:var(--font-serif);font-size:11.5px;line-height:1.55;font-style:italic;opacity:0.92;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">
+      “${esc(cleanHeartText)}”
     </div>
   `;
 
-  // 点击立刻优雅关闭
   d.onclick = () => {
-    d.style.animation = 'heartOut 0.25s ease forwards';
-    setTimeout(() => d.remove(), 240);
+    d.style.animation = 'heartSlideUp 0.2s ease forwards';
+    setTimeout(() => d.remove(), 180);
   };
 
   document.body.appendChild(d);
 
-  // 6 秒后自动渐隐退出
   setTimeout(() => {
     if (d && d.parentNode) {
-      d.style.animation = 'heartOut 0.3s ease forwards';
-      setTimeout(() => d.remove(), 290);
+      d.style.animation = 'heartSlideUp 0.3s ease forwards';
+      setTimeout(() => d.remove(), 280);
     }
-  }, 6200);
+  }, 5500);
 }
 
 /* ---------- 向量记忆（本地 TF-IDF 语义索引分栏） ---------- */
@@ -5911,36 +5908,25 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
         </div>`;
       }
 
-               // 常规文本气泡：支持原位双层翻译展示
-      const safeContent = String(m.content || '');
+                // 常规文本气泡：还原截图双层气泡排版
+      const safeContent = String(m.content || '').trim();
       let finalContent = '';
 
-      // 提取是否本身就是带括号的双语格式
-      const enMatch = safeContent.match(/\*"([^"]+)"\*[（(]([^）)]+)[）)]/) || safeContent.match(/"([^"]+)"\s*[（(]([^）)]+)[）)]/);
-      
-      // 判断当前消息是否有动态翻译缓存
+      // 获取已有翻译（优先读取已分离的 m.translation，其次读取运行态缓存）
       const transMap = self._translations || {};
-      const cachedTrans = transMap[i] || (enMatch ? enMatch[2] : null);
-      const isPureEn = /^[A-Za-z0-9\s,.'!?\-:;"'’‘“”]{5,}$/.test(safeContent.trim()) || (enMatch && !/[\u4e00-\u9fa5]/.test(enMatch[1]));
-      const shouldShowTrans = self.showInBubbleTrans && isPureEn && cachedTrans;
+      const cachedTrans = m.translation || transMap[i] || '';
+      const isEnglish = /^[A-Za-z0-9\s,.'!?\-:;"'’‘“”]{4,}$/.test(safeContent.replace(/<[^>]*>/g, ''));
+      const showTranslation = self.showInBubbleTrans && isEnglish && cachedTrans;
 
-      let mainText = enMatch ? enMatch[1] : safeContent;
-
-      if (shouldShowTrans) {
-        // 🌟 1:1 复刻截图效果：上方纯英文，中间虚线，下方中文译文
+      if (showTranslation) {
+        // 🌟 严格还原截图：上层英文，中间 1px 浅灰色虚线，下层纯中文译文（零多余空白）
         finalContent = `
-          <div style="font-family:var(--font-en);font-style:italic;font-size:1.02em;line-height:1.45;color:var(--text)">${esc(mainText)}</div>
-          <div style="margin:5px 0 4px;border-top:1px dashed var(--line);opacity:0.6"></div>
-          <div style="font-size:0.92em;line-height:1.5;color:var(--text);opacity:0.85">${esc(cachedTrans)}</div>
+          <div style="font-family:var(--font-en);font-style:italic;font-size:1.02em;line-height:1.4;color:var(--text)">${esc(safeContent)}</div>
+          <div style="margin:6px 0;border-top:1px dashed var(--line);opacity:0.65"></div>
+          <div style="font-size:0.92em;line-height:1.45;color:var(--text);opacity:0.88;font-style:normal">${esc(cachedTrans)}</div>
         `;
       } else {
-        if (enMatch && self.langMode === 'en') {
-          finalContent = `<div style="font-family:var(--font-en);font-style:italic;font-size:1.02em;line-height:1.45">${esc(enMatch[1])}</div>`;
-        } else if (enMatch && self.langMode === 'zh') {
-          finalContent = fmt(enMatch[2]);
-        } else {
-          finalContent = fmt(safeContent);
-        }
+        finalContent = fmt(safeContent);
       }
 
      return `<div class="bubwrap ${m.role==='me'?'me':'them'}">
@@ -6022,10 +6008,9 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
       };
     };
 
-        // 🌟 原位全屏翻译核心逻辑：扫描气泡、AI并发/批量翻译、气泡内部插入译文
+         // 🌟 原位全屏翻译触发器（精确逐条解析）
     const transBtn = v.querySelector('#m_transall');
     if (transBtn) transBtn.onclick = async () => {
-      // 1. 如果当前已经处于开启翻译状态，点击则一键收起翻译
       if (self.showInBubbleTrans) {
         self.showInBubbleTrans = false;
         self.render(v);
@@ -6033,46 +6018,42 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
       }
 
       self._translations = self._translations || {};
-      const threadMsgs = arr;
       const needTransList = [];
 
-      // 提取所有尚未翻译过的英文气泡
-      threadMsgs.forEach((m, idx) => {
+      arr.forEach((m, idx) => {
         if (m.recalled || m.isGift || m.isPay || m.isRedPacket) return;
         const text = String(m.content || '').trim();
-        // 如果自身带双语括号，优先提取已有译文
-        const mMatch = text.match(/\*"([^"]+)"\*[（(]([^）)]+)[）)]/) || text.match(/"([^"]+)"\s*[（(]([^）)]+)[）)]/);
-        if (mMatch) {
-          self._translations[idx] = mMatch[2].trim();
+        if (m.translation) {
+          self._translations[idx] = m.translation;
         } else if (/^[A-Za-z0-9\s,.'!?\-:;"'’‘“”]{4,}$/.test(text) && !self._translations[idx]) {
           needTransList.push({ idx, text });
         }
       });
 
-      // 如果有尚未翻译的纯英文句子，调用模型批量翻译
       if (needTransList.length > 0) {
-        toast(`正在翻译 ${needTransList.length} 条英文消息…`);
+        toast(`正在翻译 ${needTransList.length} 条对话…`);
         try {
-          const sys = `你是高级漫威影视对白翻译官。请将用户给出的英文对话逐条翻译成地道、口语化、符合角色语境的中文。
-严格按每行一条输出，格式为：序号 ||| 中文译文
-禁止输出任何解释说明！`;
-          const userPrompt = needTransList.map(item => `${item.idx} ||| ${item.text}`).join('\n');
-          const transResult = await callAI([{ role: 'user', content: userPrompt }], sys, 'summary');
+          const sys = `你是一名高水平影视同人翻译。将给出的英文对话逐条翻译成自然的中文口语。
+请严格按照 JSON 字典格式输出：{"0":"中文翻译","1":"中文翻译"}，键为对应的消息索引，不要添加任何 Markdown 或其他废话！`;
+          const dictPrompt = {};
+          needTransList.forEach(item => { dictPrompt[item.idx] = item.text; });
           
-          String(transResult || '').split(/\r?\n/).forEach(line => {
-            const parts = line.split('|||').map(s => s.trim());
-            if (parts.length >= 2) {
-              const msgIdx = parseInt(parts[0]);
-              const transText = parts[1].replace(/^[0-9A-Za-z\.\s、]+/, '').trim();
-              if (!isNaN(msgIdx) && transText) {
-                self._translations[msgIdx] = transText;
-              }
+          const rawRes = await callAI([{ role: 'user', content: JSON.stringify(dictPrompt) }], sys, 'summary');
+          const cleanJson = String(rawRes || '').replace(/^```json|```$/g, '').trim();
+          const parsedDict = JSON.parse(cleanJson);
+          
+          Object.keys(parsedDict).forEach(k => {
+            const idx = parseInt(k);
+            if (!isNaN(idx)) {
+              self._translations[idx] = String(parsedDict[k]).trim();
+              if (arr[idx]) arr[idx].translation = self._translations[idx];
             }
           });
+          store.setChats(store.chats());
         } catch (e) {
-          // 弱网或无API时简单本地规则兜底
+          // JSON 失败时平滑回退
           needTransList.forEach(item => {
-            self._translations[item.idx] = '（翻译失败，请检查网络）';
+            self._translations[item.idx] = '（翻译未成功）';
           });
         }
       }
@@ -6080,38 +6061,37 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
       self.showInBubbleTrans = true;
       self.render(v);
 
-      // 🌟 1:1 复刻截图：在屏幕底端弹出「✅ 已翻译 N 条」悬浮胶囊
-      const count = Object.keys(self._translations).length;
+      // 弹出「已翻译 N 条」悬浮胶囊
+      const count = arr.filter(m => m.translation || self._translations[arr.indexOf(m)]).length;
       document.querySelectorAll('.so-trans-pill').forEach(el => el.remove());
       const pill = document.createElement('div');
       pill.className = 'so-trans-pill';
       pill.style.cssText = `
         position: fixed;
-        bottom: calc(70px + var(--safe, 16px));
+        bottom: calc(65px + env(safe-area-inset-bottom, 16px));
         left: 50%;
         transform: translateX(-50%);
-        background: rgba(255, 255, 255, 0.94);
-        border: 1px solid rgba(0, 0, 0, 0.1);
+        background: rgba(255, 255, 255, 0.95);
+        border: 1px solid rgba(0, 0, 0, 0.08);
         color: #17202c;
-        padding: 5px 14px;
+        padding: 4px 12px;
         border-radius: 20px;
-        font-size: 11.5px;
+        font-size: 11px;
         font-weight: 600;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.15);
+        box-shadow: 0 4px 16px rgba(0,0,0,0.12);
         display: flex;
         align-items: center;
         gap: 5px;
         z-index: 1000;
         pointer-events: none;
-        animation: heartIn 0.25s ease both;
       `;
       pill.innerHTML = `<span>✅</span> <span>已翻译 ${count} 条</span>`;
       document.body.appendChild(pill);
       setTimeout(() => {
-        pill.style.transition = 'opacity 0.4s';
+        pill.style.transition = 'opacity 0.35s';
         pill.style.opacity = '0';
-        setTimeout(() => pill.remove(), 400);
-      }, 2500);
+        setTimeout(() => pill.remove(), 350);
+      }, 2000);
     };
 
     v.querySelector('#m_bl').onclick=()=>{self.view='list';self.render(v);};
@@ -6715,45 +6695,62 @@ ABSOLUTELY DO NOT output any Chinese characters, translations, or pinyin. Not a 
     res = localReply(responder, text);
   }
 
-    // 清洗后按 || 或 ||| 切分；若切分后为空，回退到换行或整段保底
+     // 清洗并提取纯英文及伴随翻译
   let cleaned = cleanSlur(String(res)).trim();
-
-  // 🌟 纯英文模式硬拦截：如果模型输出了带有中文译文的格式（如 "English" (中文)），自动剥离中文只保留英文原句！
-  if (self.langMode === 'en') {
-    // 剥离中文括号或全角括号
-    cleaned = cleaned.replace(/[（\(][\u4e00-\u9fa5\s，。！？、]+[）\)]/g, '')
-                     .replace(/["“”]?([A-Za-z0-9\s,.'!?\-:;]+)["“”]?\s*[（\(].*?[）\)]/g, '$1')
-                     .replace(/\r?\n+[\u4e00-\u9fa5\s，。！？、]{2,}/g, '') // 剔除换行跟在后面的整段中文翻译
-                     .replace(/[\u4e00-\u9fa5]/g, '') // 彻底物理抹除任何残余汉字
-                     .trim();
-    if (!cleaned) {
-      cleaned = "Got it. Let's talk about that later in the lab.";
-    }
-  }
-
   let msgs = cleaned.split(/\|\|\|?/).map(x => x.trim()).filter(Boolean);
   if (!msgs.length) {
-    msgs = cleaned.split(/\r?\n/).map(x => x.replace(/^[\-·•\d\.\)\s]+/, '').trim()).filter(Boolean);
+    msgs = cleaned.split(/\r?\n\r?\n/).map(x => x.trim()).filter(Boolean);
   }
   if (!msgs.length) {
     msgs = [cleaned || (self.langMode === 'en' ? "Understood." : localReply(responder, text))];
   }
 
-  for (let i = 0; i < msgs.length; i++) {
+  // 🌟 核心处理：逐条解析消息，如果含有中文翻译，将英文与译文分离，杜绝多余空行残留
+  const parsedMsgs = msgs.map(rawMsg => {
+    let enText = rawMsg;
+    let zhTrans = '';
+
+    // 情况 1: 格式为 "English" (中文) 或 *"English"*(中文)
+    const bracketMatch = rawMsg.match(/\*?"([^"]+)"\*?\s*[（(]([^）)]+)[）)]/);
+    if (bracketMatch) {
+      enText = bracketMatch[1].trim();
+      zhTrans = bracketMatch[2].trim();
+    } else if (self.langMode === 'en') {
+      // 情况 2: 英文段落后跟着换行中文翻译
+      const lines = rawMsg.split(/\r?\n+/).map(l => l.trim()).filter(Boolean);
+      const enLines = lines.filter(l => !/[\u4e00-\u9fa5]/.test(l));
+      const zhLines = lines.filter(l => /[\u4e00-\u9fa5]/.test(l));
+      if (enLines.length && zhLines.length) {
+        enText = enLines.join(' ');
+        zhTrans = zhLines.join(' ').replace(/^["“”'‘]+|["“”'’]+$/g, '');
+      } else if (enLines.length) {
+        enText = enLines.join(' ');
+      }
+    }
+
+    // 彻底清除孤立的多余换行与残留单引号
+    enText = enText.replace(/\r?\n+/g, ' ').replace(/^\s*["“”']+|["“”']+\s*$/g, '').trim();
+    return { enText, zhTrans };
+  });
+
+  for (let i = 0; i < parsedMsgs.length; i++) {
+    const item = parsedMsgs[i];
     const freshChats = store.chats();
     freshChats[targetPeer] = freshChats[targetPeer] || [];
     freshChats[targetPeer].push({
       role: 'them',
       who: isTonyProxy ? `${proxyAI}代录` : (responder === '幻视' && targetPeer === '贾维斯' ? '幻视（代回）' : responder),
-      content: msgs[i],
+      content: item.enText,
+      translation: item.zhTrans || '', // 自动挂载分离好的译文
       time: storyMsgTime(),
       timestamp: Date.now() + i
     });
     store.setChats(freshChats);
     repaintIfHere();
-    if (i < msgs.length - 1) await sleep(380);
+    if (i < parsedMsgs.length - 1) await sleep(380);
   }
   repaintIfHere();
+  return;
 
   // ④ 偶发撤回：仅当本轮对方回复了 >= 2 条消息时才允许撤回最后一条，绝不把唯一一条回复吞掉！
   if (msgs.length >= 2 && Math.random() < 0.08) {
