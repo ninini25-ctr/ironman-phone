@@ -2645,13 +2645,66 @@ ${recent||'（刚打开对话，还没说什么）'}
  }
 }
 /* 心声弹窗：随对话自动生成时浮层显示 */
-function showHeartPopup(name,text){
-  const d=document.createElement('div');
-  d.className='heart-bub';
-  d.style.cssText='position:fixed;left:50%;bottom:120px;transform:translateX(-50%);max-width:88%;z-index:800;background:rgba(16,24,34,.97);box-shadow:0 8px 30px rgba(0,0,0,.45);';
-  d.innerHTML=`<div class="h-tag">💭 ${esc(name)} 的心声</div>${fmtStory(text)}<div class="h-time">${esc(nowTime())}</div>`;
+function showHeartPopup(name, text) {
+  // 移除可能存在的旧心声浮层
+  document.querySelectorAll('.so-heart-modal').forEach(el => el.remove());
+
+  const d = document.createElement('div');
+  d.className = 'so-heart-modal';
+  d.style.cssText = `
+    position: fixed;
+    top: calc(52px + env(safe-area-inset-top, 0px));
+    left: 14px;
+    right: 14px;
+    max-width: 390px;
+    margin: 0 auto;
+    z-index: 1200;
+    background: rgba(16, 24, 34, 0.88);
+    backdrop-filter: blur(16px);
+    -webkit-backdrop-filter: blur(16px);
+    border: 1px solid rgba(245, 185, 66, 0.45);
+    border-left: 3px solid var(--gold, #f5b942);
+    border-radius: 14px;
+    padding: 10px 12px;
+    box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45), 0 0 16px rgba(245, 185, 66, 0.15);
+    animation: heartIn 0.35s cubic-bezier(0.16, 1, 0.3, 1) both;
+    cursor: pointer;
+  `;
+
+  d.innerHTML = `
+    <style>
+      @keyframes heartIn { from { opacity: 0; transform: translateY(-10px) scale(0.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+      @keyframes heartOut { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-8px); } }
+    </style>
+    <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 5px">
+      <div style="display: flex; align-items: center; gap: 5px">
+        <span style="font-size: 13px">💭</span>
+        <span style="font-family: var(--font-serif); font-size: 11px; font-weight: 700; color: var(--gold, #f5b942); letter-spacing: 0.5px">
+          ${esc(name)} 的心声
+        </span>
+      </div>
+      <span style="font-size: 10px; color: var(--muted); opacity: 0.75">${esc(nowTime().slice(11))} · 点击轻触关闭</span>
+    </div>
+    <div style="font-family: var(--font-serif); font-size: 11.5px; line-height: 1.65; color: var(--text, #eaf4ff); font-style: italic; white-space: pre-wrap">
+      “${fmtStory(text)}”
+    </div>
+  `;
+
+  // 点击立刻优雅关闭
+  d.onclick = () => {
+    d.style.animation = 'heartOut 0.25s ease forwards';
+    setTimeout(() => d.remove(), 240);
+  };
+
   document.body.appendChild(d);
-  setTimeout(()=>{d.style.transition='opacity .5s';d.style.opacity='0';setTimeout(()=>d.remove(),500);},5200);
+
+  // 6 秒后自动渐隐退出
+  setTimeout(() => {
+    if (d && d.parentNode) {
+      d.style.animation = 'heartOut 0.3s ease forwards';
+      setTimeout(() => d.remove(), 290);
+    }
+  }, 6200);
 }
 
 /* ---------- 向量记忆（本地 TF-IDF 语义索引分栏） ---------- */
@@ -5741,25 +5794,30 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
     #thread .hb-card .hb-ico { width: 34px !important; height: 34px !important; font-size: 11px !important; }
   </style>
 
-  <div style="flex-shrink:0;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:5px">
-    <button class="back" id="m_bl" style="color:var(--cyan);font-size:22px;padding:0 2px">‹</button>
-    <div class="av" style="width:26px;height:26px;font-size:11px">${esc(self.cur[0])}</div>
-    <div style="flex:1;min-width:0;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+    <div style="flex-shrink:0;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:4px">
+    <button class="back" id="m_bl" style="color:var(--cyan);font-size:20px;padding:0 2px;line-height:1">‹</button>
+    <div class="av" style="width:24px;height:24px;font-size:10.5px">${esc(self.cur[0])}</div>
+    <div style="flex:1;min-width:0;font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
       ${esc(topDisplayName)}
     </div>
     
-    <!-- 语言切换：状态极度鲜明 -->
-    <button class="btn sm ${self.langMode==='en'?'gold':'ghost'}" id="m_lang" style="padding:3px 6px;font-size:10px;flex-shrink:0">
-      ${self.langMode==='en' ? '🇺🇸 纯英文' : '🇨🇳 纯中文'}
+    <!-- 语言切换 -->
+    <button class="btn sm ${self.langMode==='en'?'gold':'ghost'}" id="m_lang" style="padding:2px 5px;font-size:9.5px;flex-shrink:0" title="点击切换对话语言模式">
+      ${self.langMode==='en' ? '🇺🇸 英文' : '🇨🇳 中文'}
     </button>
     
-    <!-- 全屏字号与紧凑度调节按钮 -->
-    <button class="btn ghost sm" id="m_font_scaler" style="padding:3px 6px;font-size:10px;flex-shrink:0" title="调整聊天字号与紧凑度">
+    <!-- 全屏对照/翻译按钮（已恢复） -->
+    <button class="btn ghost sm" id="m_transall" style="padding:2px 5px;font-size:9.5px;flex-shrink:0" title="全屏查看双语对照">
+      📜 对照
+    </button>
+
+    <!-- 紧凑字号调节 -->
+    <button class="btn ghost sm" id="m_font_scaler" style="padding:2px 5px;font-size:9.5px;flex-shrink:0" title="调整聊天字号与密度">
       🔤 ${chatFontSize}px
     </button>
 
-    <button class="btn ghost sm" id="m_sum" style="padding:3px 6px;font-size:10px;flex-shrink:0" title="总结聊天记录">📋 总结</button>
-    <button class="back" id="m_clr" style="color:var(--red);font-size:13px;padding:0 2px" title="清空">🗑</button>
+    <button class="btn ghost sm" id="m_sum" style="padding:2px 5px;font-size:9.5px;flex-shrink:0" title="总结聊天记录">📋</button>
+    <button class="back" id="m_clr" style="color:var(--red);font-size:12px;padding:0 2px" title="清空聊天记录">🗑</button>
   </div>
   ${notice?`<div class="notice">🔒 ${esc(notice)}</div>`:''}
   <div id="thread" style="flex:1"></div>
@@ -5853,37 +5911,22 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
         </div>`;
       }
 
-           // 常规文本气泡（加 String 保护）
+         // 常规文本气泡：原样保留历史消息语言，严禁破坏性清洗！
       const safeContent = String(m.content || '');
-      let contentHtml = '';
+      let finalContent = '';
 
-      if (self.langMode === 'en') {
-        // 🌟 纯英文模式：如果历史记录里有中英混排，强力提取并只展示纯英文！
-        let pureEn = safeContent;
-        const enMatch = pureEn.match(/\*"([^"]+)"\*[（(][^）)]+[）)]/) || pureEn.match(/"([^"]+)"\s*[（(][^）)]+[）)]/);
-        if (enMatch) {
-          pureEn = enMatch[1];
+      // 仅处理双语格式 *"English"*(中文)，根据当前模式选择性展示：
+      const enMatch = safeContent.match(/\*"([^"]+)"\*[（(]([^）)]+)[）)]/) || safeContent.match(/"([^"]+)"\s*[（(]([^）)]+)[）)]/);
+      if (enMatch) {
+        if (self.langMode === 'en') {
+          finalContent = `<div style="font-family:var(--font-en);font-style:italic;font-size:1.05em;letter-spacing:0.3px">${esc(enMatch[1])}</div>`;
         } else {
-          // 剥离中文括号与汉字
-          pureEn = pureEn.replace(/[（\(][\u4e00-\u9fa5\s，。！？、]+[）\)]/g, '')
-                         .replace(/<br\s*\/?>[\u4e00-\u9fa5\s，。！？、]+/g, '')
-                         .replace(/[\u4e00-\u9fa5]/g, '')
-                         .trim();
+          finalContent = fmt(enMatch[2]);
         }
-        if (!pureEn) pureEn = safeContent; // 极端兜底
-        contentHtml = `<div style="font-family:var(--font-en);font-style:italic;font-size:1.05em;letter-spacing:0.3px;line-height:1.4">${esc(pureEn)}</div>`;
       } else {
-        // 纯中文模式：剔除英文原句只展示中文
-        let pureZh = safeContent.replace(/\*"[^"]+"\*[（(]([^）)]+)[）)]/g, '$1')
-                                .replace(/"[A-Za-z0-9 ,.'!?\-:]{2,}"\s*[（(]([^）)]+)[）)]/g, '$1');
-        const rawLines = pureZh.split(/<br\s*\/?>|\r?\n/);
-        if (rawLines.some(l => /[\u4e00-\u9fa5]/.test(l))) {
-          pureZh = rawLines.filter(l => /[\u4e00-\u9fa5]/.test(l)).join('<br>').trim();
-        }
-        contentHtml = fmt(pureZh);
+        // 如果是纯文本消息（无论以前是中文还是英文），100% 原始呈现，不清洗、不抹除汉字！
+        finalContent = fmt(safeContent);
       }
-
-      const finalContent = contentHtml;
 
      return `<div class="bubwrap ${m.role==='me'?'me':'them'}">
   ${(m.role==='them' && (m.who || self.cur)) ? `<div class="who">${esc(m.who || self.cur)}</div>` : ''}
