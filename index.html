@@ -3548,7 +3548,7 @@ async function callAI(messages, system, kind, onProgress) {
   if (!c.apiKey) throw new Error('NO_API_KEY: 未配置 API Key，请至「设置」中检查');
 
   const url = (c.baseUrl || '').replace(/\/+$/, '') + '/chat/completions';
-  const isLong = /世界线深度文学模式|对白语言铁律|字左右|独立小剧场|全新独立小剧场/.test(system || '');
+  const isLong = /世界线深度文学模式|对白语言铁律|字左右|独立小剧场|全新独立小剧场|企业加密与私人邮件模式|邮件服务器中继|批量邮件生成/.test(system || '');
 
   const timeoutMs = isLong ? 180000 : 60000;
   const ctrl = new AbortController();
@@ -3562,7 +3562,7 @@ async function callAI(messages, system, kind, onProgress) {
   const _wlR = wlWordRange();
 // 保守自适应：上限控制在 4096 内，兼顾长篇输出与绝大多数中转站/开源模型的 4K 硬上限
   // 留出充足的缓冲 Token，确保长文正文与最后的 4 个选项全部完整输出，绝不截断
-  const calculatedTokens = Math.min(4096, Math.max(2200, Math.round(_wlR.max * 1.8) + 600));
+    const calculatedTokens = Math.min(8192, Math.max(2800, Math.round(_wlR.max * 1.8) + 1200));
   const safeTokens = isLong ? calculatedTokens : 1200;
 
   const safeMessages = messages
@@ -16235,22 +16235,26 @@ v.querySelectorAll('#ml_rf, #ml_fetch_new').forEach(btn => { btn.onclick = () =>
     const promptSources = sources.filter(s => !s.cond || s.cond()).map((s, i) => `${i}: 账户=${s.ac}/发件人=${s.from}/标签=${s.tag}`).join('\n');
     const timeLock = getNewsTimeLock(f.year);
 
-    const sys = buildSystem('mail', `你现在是斯塔克邮件服务器中继网关。
+        const sys = buildSystem('mail', `你现在是斯塔克邮件服务器中继网关（批量邮件生成）。
 当前时间锚点：${f.year} 年 · ${f.era.name}。
 历史事实约束：
 ${timeLock.allowedContext}
 禁止出现未来事件：${timeLock.forbiddenFuture.join('、')}。
 
-任务：生成 ${n} 封符合收件箱环境的全新真实邮件。
-严格从以下来源中挑选匹配：
+【批量生成铁律 · 必须严格遵守】
+任务：一次性生成【恰好 ${n} 封】完整、独立、互不重复的全新邮件，一封都不能少，也不能截断。
+严格从以下来源中为每封挑选匹配：
 ${promptSources}
 
 【输出格式铁律】：
-每封之间严格用 ### 分割，每封内部严格为：
-账户(user或tony) ||| 发件人地址 ||| 标签 ||| 邮件主题 ||| 正文（80~200字，符合发信人专属人设格式，商务/私人/报告风）`);
+· 每封邮件之间用独占一行的 ### 分隔；
+· 每封内部严格为一行五段：账户(user或tony) ||| 发件人地址 ||| 标签 ||| 邮件主题 ||| 正文
+· 正文必须是【完整的 120~220 字商务/私人信函】，含规范称谓、结构清晰的正文段落与落款，绝对不能只写称谓就结束，绝对不能半截截断；
+· 托尼私人信件以 T.S. 收尾；公关/系统类邮件用对应机构落款。
+· 不得输出任何与邮件无关的解释、前言或结语。`);
 
-    try {
-      const res = await callAI([{ role: 'user', content: `请立即生成 ${n} 封符合当前公元年【${f.year} 年】世界状态的邮件，禁止胡编乱造未来事实。` }], sys, 'story');
+       try {
+      const res = await callAI([{ role: 'user', content: `请一次性生成恰好 ${n} 封符合当前公元年【${f.year} 年】世界状态的完整邮件，每封正文 120~220 字写满写全，用 ### 分隔，禁止截断、禁止少于 ${n} 封、禁止编造未来事实。` }], sys, 'story');
       if (!res || !res.trim()) {
         toast('网络响应为空，未能收取新邮件');
         return;
@@ -16259,10 +16263,19 @@ ${promptSources}
       const l = mailAll();
       let count = 0;
 
-      res.split('###').forEach(blk => {
+      // 容错切分：优先按 ### 分隔；若模型没用分隔符，则按「含 ||| 的行」逐封切
+      let blocks = res.split(/\n?#{2,}\n?/).map(x => x.trim()).filter(Boolean);
+      if (blocks.length < 2) {
+        // 没有分隔符：把每个包含完整五段结构的行各作一封
+        blocks = res.split(/\r?\n/).filter(line => (line.split('|||').length >= 5));
+      }
+
+      blocks.forEach(blk => {
         const pt = blk.trim().split('|||').map(x => cleanSlur(x.trim()));
         if (pt.length < 5) return;
         const [ac, fromAddr, tag, subject, body] = pt;
+        // 正文过短（被截断成只剩称谓）直接丢弃，不计入，避免出现空邮件
+        if (!body || body.replace(/\s/g, '').length < 15) return;
 
         // 若本宇宙无佩珀，强行拦截任何误生成的佩珀邮件
         if (!f.pepperExists && /佩珀|小辣椒|波茨|Pepper/i.test(fromAddr + subject + body)) return;
