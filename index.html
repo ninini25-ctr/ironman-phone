@@ -2597,12 +2597,21 @@ function addHeartVoice(name,text,context){
   store.set('heartVoices',hv);
 }
 async function genHeartVoice(name,context){
-  // 没配 API Key 就直接不生成，不写任何本地假心声
-  if(!apiCfg('social').apiKey&&!apiCfg('story').apiKey)return;
+  // 没配 API Key 就直接不生成，不写任何本地假心声；并弹窗提示失败原因
+  if(!apiCfg('social').apiKey&&!apiCfg('story').apiKey){
+    showHeartFailPopup(name,'未配置 API Key','请在「设置 → AI 接入」中配置「社交软件」或「长剧情」通道的 API Key');
+    return;
+  }
   const c=store.contacts().find(x=>x.name===name);
-  if(!c)return;
+  if(!c){
+    showHeartFailPopup(name,'联系人不存在','该联系人已从通讯录中移除');
+    return;
+  }
   const persona=castText(name);
-  if(!persona)return;
+  if(!persona){
+    showHeartFailPopup(name,'角色卡缺失','该联系人没有可用的人设角色卡，无法生成心声');
+    return;
+  }
 
   const aff=c.affinity||0;
   const pn=userPronoun();
@@ -2630,19 +2639,78 @@ ${recent||'（刚打开对话，还没说什么）'}
 7. 不得重复之前的心声内容：${prev||'（无）'}
 8. 不得出现当前时间点之后才知道的事。`);
 
-  try{
-  const r=await callAI(
-    [{role:'user',content:`请写${name}此刻的心声。${context?'情境补充：'+String(context).slice(0,200):''}`}],
-    sys,'social');
-  const txt=cleanSlur(String(r||'')).replace(/^["'「『]|["'」』]$/g,'').trim();
-  if(!txt)return;
-  addHeartVoice(name,txt,context);
-  return txt;
-}catch(e){
-  console.error(`[心声生成失败: ${name}]`, e);
-  // 如果是网络或者API错误，直接在控制台输出真实错误，不静默挂起
-  return;
- }
+    try{
+    const r=await callAI(
+      [{role:'user',content:`请写${name}此刻的心声。${context?'情境补充：'+String(context).slice(0,200):''}`}],
+      sys,'social');
+    const txt=cleanSlur(String(r||'')).replace(/^["'「『]|["'」』]$/g,'').trim();
+    if(!txt){
+      showHeartFailPopup(name,'AI 返回为空','模型未输出有效内容，可能触发了安全策略或网络异常，请稍后重试');
+      return;
+    }
+    addHeartVoice(name,txt,context);
+    return txt;
+  }catch(e){
+    console.error(`[心声生成失败: ${name}]`, e);
+    const errMsg = String((e && e.message) || e || '未知错误').slice(0,80);
+    showHeartFailPopup(name,'心声生成失败',errMsg);
+    return;
+  }
+}
+
+/* 心声生成失败弹窗（自适应主题色） */
+function showHeartFailPopup(name, title, detail){
+  document.querySelectorAll('.so-heart-fail-banner').forEach(el=>el.remove());
+  const d = document.createElement('div');
+  d.className = 'so-heart-fail-banner';
+  d.style.cssText = `
+    position: fixed;
+    top: calc(50px + env(safe-area-inset-top, 0px));
+    left: 12px;
+    right: 12px;
+    max-width: 380px;
+    margin: 0 auto;
+    z-index: 1050;
+    background: var(--panel);
+    color: var(--text);
+    border: 1px solid var(--line);
+    border-left: 3px solid var(--red, #e23636);
+    border-radius: 12px;
+    padding: 10px 14px;
+    box-shadow: 0 6px 24px rgba(0,0,0,0.3), 0 0 0 1px var(--line);
+    cursor: pointer;
+    animation: heartSlideDown 0.28s cubic-bezier(0.16, 1, 0.3, 1) both;
+  `;
+  d.innerHTML = `
+    <style>
+      @keyframes heartSlideDown { from { opacity: 0; transform: translateY(-8px); } to { opacity: 1; transform: translateY(0); } }
+      @keyframes heartSlideUp { from { opacity: 1; transform: translateY(0); } to { opacity: 0; transform: translateY(-8px); } }
+    </style>
+    <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:4px">
+      <div style="display:flex;align-items:center;gap:5px">
+        <span style="font-size:14px">⚠️</span>
+        <b style="font-size:12px;color:var(--red, #e23636);font-family:var(--font-serif)">${esc(name)} 心声生成失败</b>
+      </div>
+      <span style="font-size:9.5px;color:var(--muted);opacity:0.7">点击关闭 ✕</span>
+    </div>
+    <div style="font-size:12px;color:var(--text);font-weight:600;margin-bottom:3px">
+      ${esc(title)}
+    </div>
+    <div style="font-size:11px;color:var(--muted);line-height:1.55;word-break:break-all">
+      ${esc(detail)}
+    </div>
+  `;
+  d.onclick = () => {
+    d.style.animation = 'heartSlideUp 0.2s ease forwards';
+    setTimeout(() => d.remove(), 180);
+  };
+  document.body.appendChild(d);
+  setTimeout(() => {
+    if (d && d.parentNode) {
+      d.style.animation = 'heartSlideUp 0.3s ease forwards';
+      setTimeout(() => d.remove(), 280);
+    }
+  }, 6500);
 }
 /* 心声弹窗：随对话自动生成时浮层显示 */
 function showHeartPopup(name, text) {
@@ -2684,7 +2752,7 @@ function showHeartPopup(name, text) {
       </div>
       <span style="font-size:9.5px;color:var(--muted);opacity:0.7">轻触关闭 ✕</span>
     </div>
-    <div style="font-family:var(--font-serif);font-size:11.5px;line-height:1.55;font-style:italic;opacity:0.92;display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden">
+        <div style="font-family:var(--font-serif);font-size:11px;line-height:1.65;font-style:italic;color:var(--text);opacity:1;font-weight:500;display:-webkit-box;-webkit-line-clamp:4;-webkit-box-orient:vertical;overflow:hidden;padding:2px 0">
       “${esc(cleanHeartText)}”
     </div>
   `;
