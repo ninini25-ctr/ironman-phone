@@ -2662,6 +2662,27 @@ const NARRATIVE_PERSONS=[
   {k:'name',label:'第三人称（玩家姓名）',rule:(p)=>`叙事指代玩家一律用玩家姓名「${p.name||'访客'}」或与玩家性别一致的第三人称代词「${userPronoun()}」，禁止用「你」「我」，也禁止用错性别的代词。`},
   {k:'i',label:'第一人称「我」',rule:'叙事全程以玩家第一人称「我」进行，所有玩家视角描写用"我"，禁止用「你」或姓名指代玩家。'},
 ];
+/* ---------- 聊天翻译开关 · 按联系人持久化 ---------- */
+function chatTransOn(name){
+  const m=store.get('chatTransOn',{});
+  return !!m[name];
+}
+function setChatTransOn(name,on){
+  const m=store.get('chatTransOn',{});
+  if(on)m[name]=true;else delete m[name];
+  store.set('chatTransOn',m);
+}
+/* 把译文永久写回消息对象，刷新/重进都不丢，也不再重复花 token */
+function saveChatTranslations(name,map){
+  const ch=store.chats();
+  const arr=ch[name]||[];
+  let changed=false;
+  Object.keys(map||{}).forEach(k=>{
+    const i=+k;
+    if(arr[i]&&map[k]&&!arr[i].translation){arr[i].translation=map[k];changed=true;}
+  });
+  if(changed)store.setChats(ch);
+}
 /* ---------- 全局长剧情对话双语/纯中文开关 ---------- */
 function storyBilingualOn(){
   // 默认开启双语；用户可一键切换为纯中文
@@ -2739,65 +2760,87 @@ function addHeartVoice(name,text,context){
   store.set('heartVoices',hv);
 }
 async function genHeartVoice(name,context){
-  // 没配 API Key 就直接不生成，不写任何本地假心声；并弹窗提示失败原因
-  if(!apiCfg('social').apiKey&&!apiCfg('story').apiKey){
-    showHeartFailPopup(name,'未配置 API Key','请在「设置 → AI 接入」中配置「社交软件」或「长剧情」通道的 API Key');
+  // 1. 优先检查 API Key
+  const hasSocial = !!apiCfg('social').apiKey;
+  const hasStory = !!apiCfg('story').apiKey;
+  if(!hasSocial && !hasStory){
+    showHeartFailPopup(name,'未配置 API Key','请在「设置 → AI 接入」配置「社交软件」或「长剧情」通道');
     return;
   }
-  const c=store.contacts().find(x=>x.name===name);
+  
+  // 2. 严格校验联系人存在性
+  const c = store.contacts().find(x=>x.name===name);
   if(!c){
     showHeartFailPopup(name,'联系人不存在','该联系人已从通讯录中移除');
     return;
   }
-  const persona=castText(name);
-  if(!persona){
-    showHeartFailPopup(name,'角色卡缺失','该联系人没有可用的人设角色卡，无法生成心声');
-    return;
+  
+  // 3. 强制生成角色卡（即使 castText 返回最简版也要有内容）
+  let persona = castText(name);
+  if(!persona || persona.length < 20){
+    // 自定义角色兜底：根据通讯录字段动态拼出一份最简人设
+    persona = `【角色卡 · ${name}】\n这是一位玩家自定义的联系人。\n简介：${c.desc||'性格鲜明的独立人物'}\n职业：${c.job||'未填写'}\n性别：${c.gender||'未设定'}\n${c.voice?'语气：'+c.voice:''}\n${c.userRel?'与玩家关系：'+c.userRel:''}\n请按上述设定生成符合该角色口吻的心声。`;
   }
-
-  const aff=c.affinity||0;
-  const pn=userPronoun();
-  const p=store.profile()||{};
-  const hour=worldClock().hh;
-  const period=hour<6?'凌晨':hour<11?'上午':hour<14?'中午':hour<18?'下午':hour<23?'晚间':'深夜';
-  const recent=(store.chats()[name]||[]).slice(-4)
-    .map(m=>(m.role==='me'?((p.name||'对方')+'：'):(name+'：'))+String(m.content||'').slice(0,60))
+  
+  const aff = c.affinity||0;
+  const pn = userPronoun();
+  const p = store.profile()||{};
+  const hour = worldClock().hh;
+  const period = hour<6?'凌晨':hour<11?'上午':hour<14?'中午':hour<18?'下午':hour<23?'晚间':'深夜';
+  
+  // 只取该联系人与玩家的私聊记录
+  const recent = (store.chats()[name]||[]).slice(-4)
+    .filter(m=>m&&m.content&&!m.recalled)
+    .map(m=>(m.role==='me'?((p.name||'对方')+'：'):(name+'：'))+String(m.content).slice(0,60))
     .join('\n');
-  const rel=relationOf(name);
-  const prev=heartVoicesOf(name).slice(0,3).map(x=>x.text).join(' ║ ');
+  const rel = relationOf(name);
+  const prev = heartVoicesOf(name).slice(0,3).map(x=>x.text).join(' ║ ');
 
-  const sys=buildSystem('chat',`你现在扮演【${name}】，写一段${name}此刻的【心声】——内心正在想、但没有说出口的话。
-【角色卡】${persona}
-【当前语境】时间：${period}；好感度 ${aff}/200；与玩家的关系：${rel?(rel.label||'自定义')+(rel.note?'（'+rel.note+'）':''):'未设定'}
-【刚刚发生的对话原文】
-${recent||'（刚打开对话，还没说什么）'}
+  const sys = buildSystem('chat', `你现在扮演【${name}】，写一段${name}此刻的【心声】——内心正在想、但没有说出口的话。
+${persona}
+【身份隔离铁律】你只能是【${name}】。严禁写成其他任何联系人的口吻、禁忌或台词。
+【当前语境】时间：${period}；好感度 ${aff}/200；关系：${rel?(rel.label||'自定义')+(rel.note?'（'+rel.note+'）':''):'未设定'}
+【对话原文（仅你与玩家）】
+${recent||'（刚打开对话）'}
 【写作铁律】
-1. 必须是${name}本人的口吻与思维方式：用这个角色自己的常用词、句长、关注点与习惯意象。例如托尼会嫌麻烦、挑刺、用技术词岔开话题、嘴上刻薄心里松动；美队端正克制讲原则；娜塔莎短句、只记事实与破绽；彼得话密紧张。
-2. 严禁文学腔与 AI 腔：不准写对偶排比（如「参数是对的，人是对的」）、不准写格言金句收尾、不准写「他没赶你走，也没让你靠近」这种抽象评语式句子。
-3. 只写此刻脑子里冒出来的真实念头：可以是吐槽、具体细节、技术判断、突然想起的事、没说出口的那半句话。口语化，像人真的在心里想。
-4. 指代玩家时，用玩家姓名「${p.name||'对方'}」或与玩家性别一致的第三人称「${pn}」，严禁用错性别的代词。
-5. 长度 40~90 字，不分段，不加引号，不写旁白动作。
-6. 严禁任何粗鄙脏话与侮辱性词汇（包括带「妈」的脏话、「婊」「贱」类字眼）。
-7. 不得重复之前的心声内容：${prev||'（无）'}
-8. 不得出现当前时间点之后才知道的事。`);
+1. 必须是${name}本人的口吻与思维方式。
+2. 严禁文学腔与 AI 腔，口语化。
+3. 只写此刻脑子里冒出来的真实念头，40~90 字，不分段，不加引号。
+4. 指代玩家用姓名「${p.name||'对方'}」或代词「${pn}」。
+5. 严禁粗话；不重复之前心声：${prev||'（无）'}
+6. 不出现当前时间点之后才知道的事。
+7. 【必须输出有实质内容，严禁返回空字符串或仅标点】`, { solo: name }); // 👈 补齐这行！
 
+  // 4. 带重试机制：最多尝试 3 次，依次切换 social → story 通道
+  const tryGen = async (channel) => {
     try{
-    const r=await callAI(
-      [{role:'user',content:`请写${name}此刻的心声。${context?'情境补充：'+String(context).slice(0,200):''}`}],
-      sys,'social');
-    const txt=cleanSlur(String(r||'')).replace(/^["'「『]|["'」』]$/g,'').trim();
-    if(!txt){
-      showHeartFailPopup(name,'AI 返回为空','模型未输出有效内容，可能触发了安全策略或网络异常，请稍后重试');
-      return;
+      const r = await callAI(
+        [{role:'user',content:`请立刻写出${name}此刻的心声，不少于 40 字。${context?'情境补充：'+String(context).slice(0,200):''}`}],
+        sys, channel);
+      const txt = cleanSlur(String(r||'')).replace(/^["'「『]|["'」』]$/g,'').trim();
+      if(txt && txt.length >= 10) return txt;
+      return null;
+    }catch(e){
+      console.error(`[心声生成失败 ${channel}]`, e);
+      return null;
     }
-    addHeartVoice(name,txt,context);
-    return txt;
-  }catch(e){
-    console.error(`[心声生成失败: ${name}]`, e);
-    const errMsg = String((e && e.message) || e || '未知错误').slice(0,80);
-    showHeartFailPopup(name,'心声生成失败',errMsg);
+  };
+  
+  let txt = null;
+  // 第一次：用社交通道（若有）
+  if(hasSocial) txt = await tryGen('social');
+  // 第二次：用长剧情通道（若上一次失败且有）
+  if(!txt && hasStory) txt = await tryGen('story');
+  // 第三次：再次试社交通道
+  if(!txt && hasSocial) txt = await tryGen('social');
+  
+  if(!txt){
+    showHeartFailPopup(name,'AI 返回为空或超时','已尝试 3 次仍无法生成，可能是模型安全策略或网络问题，请稍后再触发对话');
     return;
   }
+  
+  addHeartVoice(name, txt, context);
+  return txt;
 }
 
 /* 心声生成失败弹窗（自适应主题色） */
@@ -3293,10 +3336,24 @@ function eraName(){const f=flags();return f.era.name+(store.state()?.customYear?
 function castText(name){
   const c=WORLD.cast[name];
   if(c)return `【角色卡 · ${name} / ${c.en}】身份：${c.role}\n语气：${c.voice}\n禁忌：${c.taboo}`;
-  // 自定义联系人兜底
+  // 自定义联系人：只要在通讯录里存在，就一定要生成角色卡（不再依赖 custom 标记）
   const uc=store.contacts().find(x=>x.name===name);
-  if(uc&&uc.custom)return `【角色卡 · ${name}】职业：${uc.job||'—'}／性别：${uc.gender||'—'}\n人设简介：${uc.desc||'（未填）'}\n与玩家关系：${uc.userRel||'未定义'}\n禁忌：不 OOC，不剧透未来，不说出当前时间点之后的事。`;
-  return '';
+  if(uc){
+    const rel=relationOf(name);
+    const parts=[`【角色卡 · ${name}】`];
+    if(uc.job)parts.push(`职业：${uc.job}`);
+    if(uc.gender)parts.push(`性别：${uc.gender}`);
+    parts.push(`人设简介：${uc.desc||'（未填写详细人设，请按姓名与职业合理演绎，保持一致性）'}`);
+    if(uc.voice)parts.push(`语气特征：${uc.voice}`);
+    if(uc.userRel)parts.push(`与玩家关系：${uc.userRel}`);
+    if(rel&&rel.label)parts.push(`关系设定：${rel.label}${rel.note?'（'+rel.note+'）':''}`);
+    if(uc.relOthers&&Object.keys(uc.relOthers).length){
+      parts.push('与其他联系人的关系：'+Object.entries(uc.relOthers).map(([k,v])=>k+'='+v).join('；'));
+    }
+    parts.push(`禁忌：严禁 OOC；严禁说出当前时间点（${flags().year} 年）之后才知道的事；严禁说出其他联系人的台词或口吻。`);
+    return parts.join('\n');
+  }
+  return `【角色卡 · ${name}】该角色暂无详细人设，请根据姓名合理演绎，并在全程保持口吻与性格一致。\n禁忌：严禁 OOC、严禁剧透未来、严禁模仿其他联系人。`;
 }
 function isAI(name){return ['贾维斯','星期五','幻视'].includes(name);}
 
@@ -3313,7 +3370,8 @@ function userAgeNow(){
 }
 
 /* ---------- 系统提示词 ---------- */
-function buildSystem(scope,extra){
+function buildSystem(scope,extra,opts){
+  opts=opts||{};
   const p=store.profile()||{},s=store.state()||{},f=flags();
   
   let head = '';
@@ -3323,34 +3381,50 @@ function buildSystem(scope,extra){
 所有行政/法务/会议通知均由【董事会秘书处】出具。严禁在旁白、台词、回忆中出现带“佩珀/小辣椒”的字眼！\n\n`;
   }
 
-  // 经典综英美同人文风与托尼多维立体人设
   head += `【宇宙核心灵魂 · 托尼·斯塔克（Tony Stark / 钢铁侠）】
 1970年5月29日生。安东尼·爱德华·斯塔克。他是天才、亿万富翁、名流花花公子，更是一个血肉筑成的凡人。
 【人物质感 · 拒绝单一极客化，还原电影原著深度】：
 1. 社交面具与致命魅力：
    在宴会、酒廊、闪光灯前，他是如鱼得水、眼神慵懒、嘴角带着漫不经心挑逗与嘲弄的名流焦点；晃着香槟杯，语速极快，俏皮话像连珠炮一样甩出，习惯用无可挑剔的魅力把所有人挡在安全距离之外。
 2. 掩饰性自大（Defensive Humor）：
-   他的毒舌与自恋从来不是真正的恶意，而是防御机制。越是心动、不安、恐惧失控，他的玩笑越密集。被戳中心思时会挑眉、轻笑一声移开视线，或用一句毫不相干的调侃把话题滑开。
+   他的毒舌与自恋从来不是真正的恶意，而是防御机制。被戳中心思时会挑眉、轻笑一声移开视线，或用一句毫不相干的调侃把话题滑开。
 3. 护短与骨子里的偏爱：
-   对局外人他是高高在上的斯塔克先生；但对自己认可并纳入保护圈的人，他有着霸道甚至不讲理的纵容。遇到麻烦他会本能地一步抢到前面，嘴上刻薄挑刺，手里却早已做好了所有兜底后手。
+   对局外人他是高高在上的斯塔克先生；但对自己认可并纳入保护圈的人，他有着霸道甚至不讲理的纵容。
 4. 触碰亲密时的真实笨拙：
-   面对真诚的温柔、陪伴或直视时，他不是机器人，他会有极细微的怔愣、指尖停顿、喉结微动，随后借着抿酒、整理袖口或调侃来掩饰心悸。
+   面对真诚的温柔、陪伴或直视时，他会有极细微的怔愣、指尖停顿、喉结微动，随后借着抿酒、整理袖口或调侃来掩饰心悸。
 5. 创伤与凡人脆弱：
-   胸口的伤痕、山洞阴影、对失去的窒息恐慌、永远在脑海中无法停歇的危机推演。在疲惫至极时，他会卸下墨镜，露出眼底深陷的暗青，在沙发上闭上眼睛允许你递过一杯温水。
+   胸口的伤痕、山洞阴影、对失去的窒息恐慌、永远在脑海中无法停歇的危机推演。
 
 【综英美经典同人文学风范】：
-镜头感极强，注重光影折射、布料摩擦、冷硬与温热的交替、眼神交错间的心理暗涌与留白。杜绝干瘪空洞的AI说明文，用具体的现场动作和神态写情绪。
+镜头感极强，注重光影折射、布料摩擦、冷硬与温热的交替、眼神交错间的心理暗涌与留白。杜绝干瘪空洞的AI说明文。
 `;
 
-  head += `\n【反 OOC 总纲】所有在场角色严格按照各自的电影性格与时代认知出演：\n`;
-  head += Object.keys(WORLD.cast)
-    .filter(k => f.pepperExists || !/小辣椒|佩珀|Pepper/i.test(k))
-    .map(k => '· ' + castText(k).replace(/\n/g, ' '))
-    .join('\n');
+  // 身份隔离：聊天 / 心声类场景只注入当前对话角色，避免串人设
+  const soloName = opts.solo || '';
+  if (soloName) {
+    head += `\n【绝对身份隔离铁律 · 最高优先级】
+本次对话的唯一在场角色是【${soloName}】。你只能是【${soloName}】。
+1. 严禁输出任何其他联系人的台词、口吻、口头禅、人设细节或专属意象；
+2. 严禁复述、改写、借用你在其它对话里生成过的内容；
+3. 如需提及其他角色，只能以【${soloName}】的视角间接提到，绝不能代替他们发言；
+4. 上下文中出现的全部历史消息，都只发生在你与玩家之间。\n`;
+    head += '\n'+castText(soloName)+'\n';
+    } else {
+    head += `\n【反 OOC 总纲】所有在场角色严格按照各自的电影性格与时代认知出演：\n`;
+    // 获取通讯录中所有角色名字（含自定义）去重合并
+    const allRoleNames = Array.from(new Set([
+      ...Object.keys(WORLD.cast),
+      ...store.contacts().map(c => c.name)
+    ]));
+
+    head += allRoleNames
+      .filter(k => f.pepperExists || !/小辣椒|佩珀|Pepper/i.test(k))
+      .map(k => '· ' + castText(k).replace(/\n/g, ' '))
+      .join('\n');
+  }
 
   head += `\n【当前时间锚点】${f.year} 年 · ${f.era.name}。托尼 ${f.tonyAge} 岁。世界状态：${f.avengers1?'纽约之战已发生':'纽约之战尚未发生'}；${f.ultronAfter?'奥创事件已发生（星期五在线，幻视代回贾维斯）':'奥创尚未发生（贾维斯在线）'}；${f.civilWar?'内战已发生':'内战未发生'}；${f.snap?'烁灭已发生':'烁灭未发生'}。`;
   
-  // 注入丰富的玩家人设信息
   head += `\n【玩家档案（高度关注并融合进互动）】：
 · 姓名：${p.name||'访客'}（第三人称指代严格使用「${userPronoun()}」）
 · 身份标签：${p.identity||'未填'}
@@ -3369,9 +3443,17 @@ ${p.notes?'· 补充备注：'+p.notes:''}`;
     head += '\n' + buildEventAnchorPrompt();
   }
 
+  // 关系注入：solo 模式只注入当前角色的关系，防止拿错人
   const _rules=rulesForPrompt(scope);
   if(_rules.length){
     head+=`\n【玩家自定义世界准则（最高优先级执行）】：\n`+_rules.join('\n');
+  }
+  if(soloName){
+    const r=relationOf(soloName);
+    if(r)head+=`\n【玩家与你的关系】关系＝${r.label||'未定义'}，亲密度 ${r.closeness??100}/200${r.note?'，备注：'+r.note:''}`;
+  }else{
+    const relLines=relationsForPrompt();
+    if(relLines.length)head+=`\n【玩家关系网摘要】\n`+relLines.join('\n');
   }
 
   const more={
@@ -3385,15 +3467,14 @@ ${p.notes?'· 补充备注：'+p.notes:''}`;
    ${isBi ? `【当前处于中英双语模式 · 绝对铁律】：
    所有角色的出声对话，必须 100% 输出为英文原句并在紧随其后的中文括号内给出地道中文翻译！
    格式范例：
-   *"Take it easy, kid. You're making me look like a responsible adult."*（放轻松点。你这样显得我像个正经长辈似的。）
-   *"Don't look at me like that."*（别用那种眼神看着我。）
-   【严禁直接输出纯中文对话！每句出声对话都必须是 *"English"*（中文）！旁白和心理描写使用中文。】` : `【当前处于纯中文模式】：
+   *"Take it easy, kid."*（放轻松点。）
+   【严禁直接输出纯中文对话！旁白和心理描写使用中文。】` : `【当前处于纯中文模式】：
    所有角色台词必须全部以自然地道的中文口语输出，用中文双引号 “...” 包裹，绝对严禁出现任何英文对话单词与括号翻译！`}
 4. 【生活人情与情感张力】：
-   不要把剧情局限在冰冷的机油、代码与参数测试里！多描写托尼在派对端着酒杯时的眼神逗弄、在车库台阶上并肩坐下时分你一半披萨的随意、海风吹乱西装时的疲惫侧脸、注意到你冷时默默把风口关小的动作。要有真实的生活温度与暧昧暗涌。
+   多描写生活温度与暧昧暗涌，不要只写冰冷参数与测试。
 5. 【末尾输出格式绝对标准】：
    剧情正文完整写完后，另起一行输出好感度变动与四个第一人称行动选项：
-   【Affinity（好感度）变动：+N】（N 为 -3 到 +3 之间的整数，有情绪触动或默契则加分）
+   【Affinity（好感度）变动：+N】（N 为 -3 到 +3 之间的整数）
    【选项】
    A. [必须是玩家第一人称行动/对话]
    B. [必须是玩家第一人称行动/对话]
@@ -3401,21 +3482,19 @@ ${p.notes?'· 补充备注：'+p.notes:''}`;
    D. [必须是玩家第一人称行动/对话]`;
     })(),
     chat:`【手机即时通讯模式 · 短信】
-严禁任何动作/神态/旁白/括号心理描写！每条消息控制在 10~45 字内，像真人在移动端打字。根据联系人设定回复对应的条数（多条使用 || 隔开）。若是纯中文模式严禁出现任何英文字母；若是英文模式，英文原句在前，译文通过换行规整呈现。`,
+严禁任何动作/神态/旁白/括号心理描写！每条消息控制在 10~45 字内，像真人在移动端打字。根据联系人设定回复对应的条数（多条使用 || 隔开）。`,
     social:`【社交平台推文模式 · Twitter/Instagram】
-每条推文正文控制在 80~140 字，口语化、碎片化、带强烈的公众舆论感。包含热点事件目击、键盘侠反讽、公关部克制避重就轻等多元视角，严禁长篇大论。评论区每条互动控制在 15~35 字，快节奏嘴炮与官方辟谣并存。`,
+每条推文正文控制在 80~140 字，口语化、碎片化、带强烈的公众舆论感。评论区每条互动控制在 15~35 字。`,
     mail:`【企业加密与私人邮件模式】
-严格遵循高端商业/私人信函格式：需包含规范主题行、商务/私人专属称谓、结构清晰的正文、及个性化落款。
-字数范围：正文控制在 200~450 字。商业邮件讲求法律严密性与供应链数据支撑；托尼私人信件则要求言简意赅、拒绝客套、要点置顶，文末多以 T.S. 快速收尾。`,
+严格遵循高端商业/私人信函格式。字数范围：正文控制在 200~450 字。托尼私人信件要求言简意赅、要点置顶，文末多以 T.S. 快速收尾。`,
     news:`【严肃报业与调查媒体模式】
-字数范围：800~1500 字深度报道。
-纽约时报/华尔街日报必须具备深度导语、信源交叉互证、市政与产业影响深度剖析、各方平衡声明；号角日报则充斥耸动大号黑体标题、主观臆测与挑衅性社论。末尾必须附带标准【编者按】。`,
+字数范围：800~1500 字深度报道。末尾必须附带标准【编者按】。`,
     group:`【战术频道/复仇者群聊模式】
-六人作战群聊，杜绝长篇独白。每人单次发言仅限 1~2 句短语（15~35 字），体现战场通讯与日常插科打诨的混合风格。严格体现发言延迟差，展现角色各自性格（美队严谨求实、托尼抢话吐槽、雷神古语今用、娜塔莎一针见血）。格式严格按：姓名 ||| 内容。`,
+每人单次发言仅限 1~2 句短语（15~35 字），体现战场通讯与日常插科打诨的混合风格。格式严格按：姓名 ||| 内容。`,
     terminal:`【J.A.R.V.I.S. 终端底座模式】
-纯硬核系统输出：每条仅输出 1~2 行精准遥测或系统内核日志（20~60 字符），英式管家克制腔调，绝不多言。严守保密权限，遇到越界指令直接打印 [CLEARANCE DENIED] 并以受限话术终止。`,
+纯硬核系统输出：每条仅输出 1~2 行精准遥测或系统内核日志（20~60 字符），英式管家克制腔调。`,
     npc:`【斯塔克工业人事建档模式】
-只输出单行结构化文本：姓名 ||| 身份标签 ||| 20字以内核心背景/执念。不带任何冗余解释。`,
+只输出单行结构化文本：姓名 ||| 身份标签 ||| 20字以内核心背景/执念。`,
   }[scope]||'【通用】内容必须严格与当前公元年时间锚点吻合，严禁角色跨时代认知。';
   return head+'\n'+more+'\n'+(extra||'');
 }
@@ -3565,9 +3644,9 @@ async function callAI(messages, system, kind, onProgress) {
     const calculatedTokens = Math.min(8192, Math.max(2800, Math.round(_wlR.max * 1.8) + 1200));
   const safeTokens = isLong ? calculatedTokens : 1200;
 
-  const safeMessages = messages
+    const safeMessages = messages
     .filter(m => m.content && String(m.content).trim())
-    .slice(-6);
+    .slice(-14); // 放宽至 14 条，使上下文完整传递给模型
 
   const body = {
     model: c.model,
@@ -4759,8 +4838,15 @@ async function safeRender(id, body) {
     if (seq !== __renderSeq) return;
     renderFail(codeOf(id, e), body, id, { err: e, keepDOM: true, retry: true });
   } finally {
-    if (seq === __renderSeq) paintContactAvatars(body).catch(() => {});
+  if (seq === __renderSeq) {
+    paintContactAvatars(body).catch(() => {});
+    // 关键：针对消息 App 多次延迟刷新，防止 autoHello/send 后 render 清空头像
+    if (id === 'messages' || id === 'facetime' || id === 'avengers') {
+      setTimeout(() => paintContactAvatars(body).catch(() => {}), 150);
+      setTimeout(() => paintContactAvatars(body).catch(() => {}), 500);
+    }
   }
+ }
 }
 function codeOf(id,e){
   const n=String((e&&(e.name||e.message))||'');
@@ -4859,6 +4945,12 @@ function goHome() {
   closeModals();
   closeSkinPanel();
   hideLayers();
+  
+  // ✅ 回收聊天页的 DOM 监听器，杜绝后台内存泄漏
+  if (apps.messages && apps.messages._chatObserver) {
+    apps.messages._chatObserver.disconnect();
+    apps.messages._chatObserver = null;
+  }
   
   // 彻底重置子模块的展开态，避免下次点进时处于异常子界面
   if (apps.mail) { apps.mail.cur = null; apps.mail.folder = 'in'; apps.mail.search = ''; }
@@ -7842,7 +7934,7 @@ async function triggerWorldlineSMS(storyText, choiceText){
       }
 
       const who = (c.name === '贾维斯' && f.ultronAfter) ? '幻视' : c.name;
-      const sys = buildSystem('chat', `你现在扮演【${who}】。${castText(who)}
+            const sys = buildSystem('chat', `你现在扮演【${who}】。${castText(who)}
 【情境】：你刚刚和玩家（${p.name||'对方'}）一起经历了下面这段剧情（这是刚发生、你亲历或得知的事）：
 """
 ${plot.slice(-500)}
@@ -7856,7 +7948,7 @@ ${plot.slice(-500)}
 内容必须【紧扣刚才这段剧情里真实发生的事】——可以是后续追问、吐槽、关心、确认、或别有深意的一句话。
 严禁复述旁白、严禁动作神态描写、严禁出现当前时间点（${f.year}年）之后才知道的事。
 指代玩家时用姓名「${p.name||'对方'}」或与玩家性别一致的「${pn}」。${isAI(who)?'严守保密铁律。':''}
-直接输出短信正文。`);
+直接输出短信正文。`, { solo: who });
 
       let res = '';
       try{
@@ -7915,13 +8007,13 @@ function clearChatUnread(name){
 }
 
 /* ============================================================
-   信息 / 短信（保留全部按钮 + 引用转发 + 删除单条 + 保密与幻视代回）
+   信息 / 短信（全修正版：补齐 c 定义、修复语法错乱、加入 MutationObserver）
    ============================================================ */
-apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:'zh',
+apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:store.get('chatLangMode','zh'),
   render(v){
     const self=this,f=flags();
     if(this.view==='heart'){this.heartView(v);return;}
-     if(this.view==='list'){
+    if(this.view==='list'){
       $('#actBtn').style.display='none';
       const cs=store.contacts().filter(c=>{
         if(c.cond==='pepper'&&!f.pepperExists)return false;
@@ -7935,7 +8027,6 @@ apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:'zh',
         <div class="hint" style="margin-top:8px">当前宇宙：${esc(eraName())} · 托尼 ${f.tonyAge} 岁 · 好感上限 200</div></div></div>
         ${cs.map(c=>{const last=(chats[c.name]||[]).slice(-1)[0];
           const previewText = last ? (last.content || (last.isGift ? '［礼物］' + (last.giftName||'') : (last.isPay ? '［转账］' : (last.isRedPacket ? '［红包］' : '')))) : (c.desc || '');
-          // 优先只显示备注名；无备注则显示角色英文姓名；再无则显示中文名
           const _enName = (WORLD.cast[c.name] && WORLD.cast[c.name].en) || c.en || '';
           const displayName = c.remark ? c.remark : (_enName || c.name);
           const unread = chatUnreadCount(c.name);
@@ -7953,96 +8044,88 @@ apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:'zh',
 
     clearChatUnread(self.cur);
 
-    const cs=store.contacts();const c=cs.find(x=>x.name===self.cur)||{name:self.cur,affinity:0};
+    // ✅ 修复点：安全提取联系人对象，彻底防止 c 未定义崩溃
+    const c = store.contacts().find(x => x.name === self.cur) || { name: self.cur };
+    self.showInBubbleTrans = chatTransOn(self.cur);
+    self._translations = self._translations || {};
+
     const chats=store.chats();const arr=chats[self.cur]||[];
     const a=$('#actBtn');a.style.display='block';a.textContent='档案';a.onclick=()=>self.settings(v,c);
     let responder=self.cur,notice='';
     if(self.cur==='贾维斯'&&f.ultronAfter){responder='幻视';notice='奥创事件后：贾维斯已升格为幻视，不再直接回复。发给贾维斯的消息由幻视代回。';}
 
-    // 1. 将名字计算提到 v.innerHTML 之前：
-const _topEn = (WORLD.cast[c.name] && WORLD.cast[c.name].en) || c.en || '';
-const topDisplayName = c.remark ? c.remark : (_topEn || c.name);
+    const _topEn = (WORLD.cast[c.name] && WORLD.cast[c.name].en) || c.en || '';
+    const topDisplayName = c.remark ? c.remark : (_topEn || c.name);
+    const chatFontSize = store.get('chat_font_size', 11.5);
 
-// 2. 正常拼接进顶栏：
-const chatFontSize = store.get('chat_font_size', 11.5); // 默认 11.5px 优雅紧凑尺寸
+    v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-fs:${chatFontSize}px">
+      <style>
+        #thread { gap: 6px !important; padding: 8px 10px !important; }
+        #thread .bub {
+          font-size: var(--chat-fs, 11.5px) !important;
+          line-height: 1.4 !important;
+          padding: calc(var(--chat-fs) * 0.45) calc(var(--chat-fs) * 0.8) !important;
+          border-radius: 12px !important;
+        }
+        #thread .bub > div { margin: 0 !important; }
+        #thread .bub > div + div { margin-top: 2px !important; }
+        #thread .bubwrap { max-width: 82% !important; }
+        #thread .bubwrap .who {
+          font-size: calc(var(--chat-fs) * 0.82) !important;
+          margin-bottom: 1px !important;
+          padding-left: 2px !important;
+        }
+        #thread .av.user-av, #thread .av.them-av {
+          width: calc(var(--chat-fs) * 2.1) !important;
+          height: calc(var(--chat-fs) * 2.1) !important;
+          font-size: calc(var(--chat-fs) * 0.9) !important;
+        }
+        #thread .action-bar { font-size: 8.5px !important; margin-top: 1px !important; }
+        #thread .gift-card, #thread .pay-card, #thread .hb-card {
+          width: clamp(180px, 58vw, 216px) !important;
+          border-radius: 10px !important;
+        }
+        #thread .gift-card .gc-top, #thread .pay-card .pc-bd, #thread .hb-card .hb-bd { padding: 7px 9px !important; }
+        #thread .gift-card .gc-ico { width: 32px !important; height: 32px !important; font-size: 18px !important; }
+        #thread .gift-card .gc-nm { font-size: 12px !important; }
+        #thread .gift-card .gc-msg { font-size: 10.5px !important; padding: 4px 8px 6px !important; }
+        #thread .pay-card .pc-amt { font-size: 14px !important; }
+        #thread .hb-card .hb-ico { width: 34px !important; height: 34px !important; font-size: 11px !important; }
+      </style>
 
-v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-fs:${chatFontSize}px">
-  <style>
-    /* 聊天视口全量等比紧凑缩放体系 */
-    #thread { gap: 6px !important; padding: 8px 10px !important; }
-    #thread .bub {
-      font-size: var(--chat-fs, 11.5px) !important;
-      line-height: 1.4 !important;
-      padding: calc(var(--chat-fs) * 0.45) calc(var(--chat-fs) * 0.8) !important;
-      border-radius: 12px !important;
-    }
-#thread .bub > div { margin: 0 !important; }
-#thread .bub > div + div { margin-top: 2px !important; }
-    #thread .bubwrap { max-width: 82% !important; }
-    #thread .bubwrap .who {
-      font-size: calc(var(--chat-fs) * 0.82) !important;
-      margin-bottom: 1px !important;
-      padding-left: 2px !important;
-    }
-    #thread .av.user-av, #thread .av.them-av {
-      width: calc(var(--chat-fs) * 2.1) !important;
-      height: calc(var(--chat-fs) * 2.1) !important;
-      font-size: calc(var(--chat-fs) * 0.9) !important;
-    }
-    #thread .action-bar { font-size: 8.5px !important; margin-top: 1px !important; }
-    #thread .gift-card, #thread .pay-card, #thread .hb-card {
-      width: clamp(180px, 58vw, 216px) !important;
-      border-radius: 10px !important;
-    }
-    #thread .gift-card .gc-top, #thread .pay-card .pc-bd, #thread .hb-card .hb-bd { padding: 7px 9px !important; }
-    #thread .gift-card .gc-ico { width: 32px !important; height: 32px !important; font-size: 18px !important; }
-    #thread .gift-card .gc-nm { font-size: 12px !important; }
-    #thread .gift-card .gc-msg { font-size: 10.5px !important; padding: 4px 8px 6px !important; }
-    #thread .pay-card .pc-amt { font-size: 14px !important; }
-    #thread .hb-card .hb-ico { width: 34px !important; height: 34px !important; font-size: 11px !important; }
-  </style>
-
-    <div style="flex-shrink:0;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:4px">
-    <button class="back" id="m_bl" style="color:var(--cyan);font-size:20px;padding:0 2px;line-height:1">‹</button>
-    <div class="av" style="width:24px;height:24px;font-size:10.5px">${esc(self.cur[0])}</div>
-    <div style="flex:1;min-width:0;font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
-      ${esc(topDisplayName)}
-    </div>
-    
-    <!-- 语言切换 -->
-    <button class="btn sm ${self.langMode==='en'?'gold':'ghost'}" id="m_lang" style="padding:2px 5px;font-size:9.5px;flex-shrink:0" title="点击切换对话语言模式">
-      ${self.langMode==='en' ? '🇺🇸 英文' : '🇨🇳 中文'}
-    </button>
-    
-        <!-- 原位全屏翻译按钮 -->
-    <button class="btn sm ${self.showInBubbleTrans ? 'gold' : 'ghost'}" id="m_transall" style="padding:2px 6px;font-size:9.5px;flex-shrink:0" title="在气泡内逐条翻译英文">
-      ${self.showInBubbleTrans ? '隐藏翻译' : '全屏翻译'}
-    </button>
-
-    <!-- 紧凑字号调节 -->
-    <button class="btn ghost sm" id="m_font_scaler" style="padding:2px 5px;font-size:9.5px;flex-shrink:0" title="调整聊天字号与密度">
-      🔤 ${chatFontSize}px
-    </button>
-
-    <button class="btn ghost sm" id="m_sum" style="padding:2px 5px;font-size:9.5px;flex-shrink:0" title="总结聊天记录">📋</button>
-    <button class="back" id="m_clr" style="color:var(--red);font-size:12px;padding:0 2px" title="清空聊天记录">🗑</button>
-  </div>
-  ${notice?`<div class="notice">🔒 ${esc(notice)}</div>`:''}
-  <div id="thread" style="flex:1"></div>
-            <div style="display:flex;gap:6px;padding:6px 12px;background:var(--panel2);border-top:1px solid var(--line);overflow-x:auto">
+      <div style="flex-shrink:0;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:4px">
+        <button class="back" id="m_bl" style="color:var(--cyan);font-size:20px;padding:0 2px;line-height:1">‹</button>
+        <div class="av" data-chat-head-av="1" style="width:24px;height:24px;font-size:10.5px">${esc(self.cur[0])}</div>
+        <div style="flex:1;min-width:0;font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+          ${esc(topDisplayName)}
+        </div>
+        <button class="btn sm ${self.langMode==='en'?'gold':'ghost'}" id="m_lang" style="padding:2px 5px;font-size:9.5px;flex-shrink:0">
+          ${self.langMode==='en' ? '🇺🇸 英文' : '🇨🇳 中文'}
+        </button>
+        <button class="btn sm ${self.showInBubbleTrans ? 'gold' : 'ghost'}" id="m_transall" style="padding:2px 6px;font-size:9.5px;flex-shrink:0">
+          ${self.showInBubbleTrans ? '隐藏翻译' : '全屏翻译'}
+        </button>
+        <button class="btn ghost sm" id="m_font_scaler" style="padding:2px 5px;font-size:9.5px;flex-shrink:0">
+          🔤 ${chatFontSize}px
+        </button>
+        <button class="btn ghost sm" id="m_sum" style="padding:2px 5px;font-size:9.5px;flex-shrink:0" title="总结聊天记录">📋</button>
+        <button class="back" id="m_clr" style="color:var(--red);font-size:12px;padding:0 2px" title="清空聊天记录">🗑</button>
+      </div>
+      ${notice?`<div class="notice">🔒 ${esc(notice)}</div>`:''}
+      <div id="thread" style="flex:1"></div>
+      <div style="display:flex;gap:6px;padding:6px 12px;background:var(--panel2);border-top:1px solid var(--line);overflow-x:auto">
         <button class="btn ghost sm" id="m_topics" style="flex:0 0 auto;padding:6px 10px;font-size:11.5px">💡 帮忙起话题</button>
         <button class="btn ghost sm" id="m_truth" style="flex:0 0 auto;padding:6px 10px;font-size:11.5px">🎭 真心话</button>
         <button class="btn ghost sm" id="m_pay" style="flex:0 0 auto;padding:6px 10px;font-size:11.5px">💸 转账</button>
         <button class="btn ghost sm" id="m_hb" style="flex:0 0 auto;padding:6px 10px;font-size:11.5px">🧧 红包</button>
       </div>
       <div class="composer"><input id="m_in" placeholder="发送给 ${esc(self.cur)}…"><button class="mic" id="m_mic" type="button" title="语音输入">🎤</button><button id="m_snd">发送</button></div>
-      ${VoiceInput.supported()?'':'<div class="voice-fallback" style="padding:5px 13px">🎤 当前浏览器不支持语音输入（Safari 等）· <b>已自动降级为手动输入</b>，直接在上方输入框打字即可</div>'}</div>`;
+      ${VoiceInput.supported()?'':'<div class="voice-fallback" style="padding:5px 13px">🎤 当前浏览器不支持语音输入（Safari 等）· <b>已自动降级为手动输入</b></div>'}</div>`;
 
     const th=v.querySelector('#thread');
     th.innerHTML=arr.map((m,i)=>{
-            if (m.recalled) return `<div class="bubwrap" style="align-self:${m.role==='me'?'flex-end':'flex-start'}"><div class="bub recalled" data-restr="${i}" title="点击查看撤回原文"><i>${esc(m.recalledBy||'')}撤回了一条消息</i></div></div>`;
+      if (m.recalled) return `<div class="bubwrap" style="align-self:${m.role==='me'?'flex-end':'flex-start'}"><div class="bub recalled" data-restr="${i}" title="点击查看撤回原文"><i>${esc(m.recalledBy||'')}撤回了一条消息</i></div></div>`;
       
-      // 1. 礼物卡片
       if (m.isGift) {
         const gObj = m.giftName ? m : (emAllGoods().find(x => x.id === m.giftId) || {});
         const gName = m.giftName || gObj.name || '神秘礼物';
@@ -8071,7 +8154,6 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
         </div>`;
       }
 
-      // 2. 转账卡片
       if (m.isPay) {
         const isMe = m.role === 'me';
         const claimed = !!m.claimed;
@@ -8095,7 +8177,6 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
         </div>`;
       }
 
-      // 3. 红包卡片
       if (m.isRedPacket) {
         const isMe = m.role === 'me';
         const claimed = !!m.claimed;
@@ -8119,106 +8200,87 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
         </div>`;
       }
 
-                // 常规文本气泡：还原截图双层气泡排版
       const safeContent = String(m.content || '').trim();
       let finalContent = '';
-
-      // 获取已有翻译（优先读取已分离的 m.translation，其次读取运行态缓存）
-            const transMap = self._translations || {};
+      const transMap = self._translations || {};
       const cachedTrans = m.translation || transMap[i] || '';
-      // 判定是否包含英文长句：不要求"全部"是英文字符，只要存在 4 个以上连续英文单词就算
       const stripped = safeContent.replace(/<[^>]*>/g, '').replace(/\{[^}]*\}/g, ' ');
       const isEnglish = /[A-Za-z]{2,}(?:[\s,.'!?\-:;"'’‘“”]+[A-Za-z]{2,}){2,}/.test(stripped) && !/[\u4e00-\u9fa5]/.test(stripped);
       const showTranslation = self.showInBubbleTrans && isEnglish && cachedTrans;
 
       if (showTranslation) {
-  // 紧凑版翻译气泡：零外边距、极细分隔、行高压缩，不撑大气泡
-  finalContent = `<div style="font-family:var(--font-en);font-style:italic;font-size:0.96em;line-height:1.35;color:var(--text);margin:0">${esc(safeContent)}</div>`
-    + `<div style="height:0;border-top:1px dashed var(--line);opacity:0.5;margin:3px 0"></div>`
-    + `<div style="font-size:0.86em;line-height:1.4;color:var(--text);opacity:0.82;margin:0">${esc(cachedTrans)}</div>`;
-}else {
+        finalContent = `<div style="font-family:var(--font-en);font-style:italic;font-size:0.96em;line-height:1.35;color:var(--text);margin:0">${esc(safeContent)}</div>`
+          + `<div style="height:0;border-top:1px dashed var(--line);opacity:0.5;margin:3px 0"></div>`
+          + `<div style="font-size:0.86em;line-height:1.4;color:var(--text);opacity:0.82;margin:0">${esc(cachedTrans)}</div>`;
+      } else {
         finalContent = fmt(safeContent);
       }
 
-     return `<div class="bubwrap ${m.role==='me'?'me':'them'}">
-  ${(m.role==='them' && (m.who || self.cur)) ? `<div class="who">${esc(m.who || self.cur)}</div>` : ''}
-  <div style="display:flex;align-items:flex-end;gap:6px;${m.role==='me'?'flex-direction:row-reverse;':''}">
-    ${m.role==='me'
-      ? `<div class="av user-av" style="width:26px;height:26px;border-radius:50%;font-size:11px;flex-shrink:0;background:linear-gradient(135deg,var(--cyan),#1479bd);color:#fff;display:flex;align-items:center;justify-content:center;margin-bottom:2px">${esc((store.profile()||{}).name||'我')[0]}</div>`
-      : `<div class="av them-av" style="width:26px;height:26px;border-radius:50%;font-size:11px;flex-shrink:0;background:linear-gradient(135deg,var(--cyan),var(--gold));color:#04121a;display:flex;align-items:center;justify-content:center;margin-bottom:2px">${esc((m.who || self.cur || '?')[0])}</div>`
-    }
-    <div class="bub ${m.role==='me'?'me':'them'}">${finalContent}</div>
-  </div>
-  <div class="action-bar">
-    <span class="tm">${esc(m.time||'')}</span>
-    ${m.role==='me'?`<span class="read-tick ${m.read?'':'pending'}">${m.read?'已读':'已送达'}</span>`:''}
-    ${m.role==='me'?`<span data-recall="${i}">撤回</span>`:''}
-    <span data-delmsg="${i}">删除</span>
-  </div>
-</div>`;
+      return `<div class="bubwrap ${m.role==='me'?'me':'them'}">
+        ${(m.role==='them' && (m.who || self.cur)) ? `<div class="who">${esc(m.who || self.cur)}</div>` : ''}
+        <div style="display:flex;align-items:flex-end;gap:6px;${m.role==='me'?'flex-direction:row-reverse;':''}">
+          ${m.role==='me'
+            ? `<div class="av user-av" style="width:26px;height:26px;border-radius:50%;font-size:11px;flex-shrink:0;background:linear-gradient(135deg,var(--cyan),#1479bd);color:#fff;display:flex;align-items:center;justify-content:center;margin-bottom:2px">${esc((store.profile()||{}).name||'我')[0]}</div>`
+            : `<div class="av them-av" style="width:26px;height:26px;border-radius:50%;font-size:11px;flex-shrink:0;background:linear-gradient(135deg,var(--cyan),var(--gold));color:#04121a;display:flex;align-items:center;justify-content:center;margin-bottom:2px">${esc((m.who || self.cur || '?')[0])}</div>`
+          }
+          <div class="bub ${m.role==='me'?'me':'them'}">${finalContent}</div>
+        </div>
+        <div class="action-bar">
+          <span class="tm">${esc(m.time||'')}</span>
+          ${m.role==='me'?`<span class="read-tick ${m.read?'':'pending'}">${m.read?'已读':'已送达'}</span>`:''}
+          ${m.role==='me'?`<span data-recall="${i}">撤回</span>`:''}
+          <span data-delmsg="${i}">删除</span>
+        </div>
+      </div>`;
     }).join('');
     th.scrollTop=th.scrollHeight;
 
-        // 1. 切换语言：彻底告别含糊，严格切换
+    // 切换语言
     v.querySelector('#m_lang').onclick = () => {
-  self.langMode = self.langMode === 'zh' ? 'en' : 'zh';
-  toast(self.langMode === 'en'
-    ? '🇺🇸 已开启【纯英文对话模式】（下一次 AI 回复将按英文生成，历史记录保持不变）'
-    : '🇨🇳 已切换为【纯中文模式】（下一次 AI 回复将按中文生成，历史记录保持不变）');
+      self.langMode = self.langMode === 'zh' ? 'en' : 'zh';
+      store.set('chatLangMode', self.langMode);
+      toast(self.langMode === 'en'
+        ? '🇺🇸 已开启【英文对话模式】（AI 回复将包含中文翻译）'
+        : '🇨🇳 已切换为【纯中文模式】');
+      const btn = v.querySelector('#m_lang');
+      if (btn) {
+        btn.textContent = self.langMode === 'en' ? '🇺🇸 英文' : '🇨🇳 中文';
+        btn.classList.toggle('gold', self.langMode === 'en');
+        btn.classList.toggle('ghost', self.langMode !== 'en');
+      }
+    };
 
-  // 只刷新顶栏按钮的状态文字，不重新渲染整个聊天流，避免触发 autoHello 与历史翻译状态丢失
-  const btn = v.querySelector('#m_lang');
-  if (btn) {
-    btn.textContent = self.langMode === 'en' ? '🇺🇸 英文' : '🇨🇳 中文';
-    btn.classList.toggle('gold', self.langMode === 'en');
-    btn.classList.toggle('ghost', self.langMode !== 'en');
-  }
-};
-
-    // 2. 调节聊天字号与全局气泡紧凑度弹窗
+    // 调节字号
     v.querySelector('#m_font_scaler').onclick = () => {
       const curSize = store.get('chat_font_size', 11.5);
       const d = modal(`
         <h2 style="color:var(--cyan);font-size:15px;margin-top:0">🔤 聊天字号与紧凑度调节</h2>
         <div class="card" style="padding:12px">
-          <div class="hint" style="margin-bottom:8px">拖动滑块可等比缩放<b>气泡文本、发送者姓名、头像大小以及卡片尺寸</b>。越紧凑同屏展示消息越多。</div>
-          
+          <div class="hint" style="margin-bottom:8px">拖动滑块可等比缩放<b>气泡文本、发送者姓名、头像大小以及卡片尺寸</b>。</div>
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
             <span style="font-size:12px;font-weight:700">当前字号：</span>
             <b id="cfs_label" style="color:var(--gold);font-size:16px;font-family:var(--font-mono)">${curSize}px</b>
           </div>
-          
           <input type="range" id="cfs_slider" min="9.5" max="15.5" step="0.5" value="${curSize}" style="width:100%;accent-color:var(--gold)">
-          
           <div class="hint" style="font-size:11px;margin:10px 0 6px">推荐预设：</div>
           <div style="display:flex;gap:5px;flex-wrap:wrap">
-            <button type="button" class="btn ghost sm" data-cfs-set="10.5" style="font-size:10.5px;padding:3px 7px">极度紧凑 (10.5px)</button>
-            <button type="button" class="btn ghost sm" data-cfs-set="11.5" style="font-size:10.5px;padding:3px 7px">推荐精致 (11.5px)</button>
-            <button type="button" class="btn ghost sm" data-cfs-set="13" style="font-size:10.5px;padding:3px 7px">标准 (13px)</button>
-            <button type="button" class="btn ghost sm" data-cfs-set="14.5" style="font-size:10.5px;padding:3px 7px">宽大 (14.5px)</button>
+            <button type="button" class="btn ghost sm" data-cfs-set="10.5">极度紧凑 (10.5px)</button>
+            <button type="button" class="btn ghost sm" data-cfs-set="11.5">推荐精致 (11.5px)</button>
+            <button type="button" class="btn ghost sm" data-cfs-set="13">标准 (13px)</button>
+            <button type="button" class="btn ghost sm" data-cfs-set="14.5">宽大 (14.5px)</button>
           </div>
-
           <div class="row" style="margin-top:14px;gap:8px">
             <button class="btn gold sm" id="cfs_confirm">✓ 应用并保存</button>
             <button class="btn ghost sm" data-close>取消</button>
           </div>
         </div>
       `);
-
       const slider = d.querySelector('#cfs_slider');
       const label = d.querySelector('#cfs_label');
-
-      slider.oninput = (e) => {
-        label.textContent = e.target.value + 'px';
-      };
-
+      slider.oninput = (e) => { label.textContent = e.target.value + 'px'; };
       d.querySelectorAll('[data-cfs-set]').forEach(b => {
-        b.onclick = () => {
-          slider.value = b.dataset.cfsSet;
-          label.textContent = b.dataset.cfsSet + 'px';
-        };
+        b.onclick = () => { slider.value = b.dataset.cfsSet; label.textContent = b.dataset.cfsSet + 'px'; };
       });
-
       d.querySelector('#cfs_confirm').onclick = () => {
         const newSize = parseFloat(slider.value) || 11.5;
         store.set('chat_font_size', newSize);
@@ -8228,104 +8290,28 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
       };
     };
 
-        // 🌟 原位全屏翻译核心逻辑：扫描气泡、AI并发/批量翻译、气泡内部插入译文
+    // 原位全屏翻译
     const transBtn = v.querySelector('#m_transall');
     if (transBtn) transBtn.onclick = async () => {
-      // 1. 如果当前已经处于开启翻译状态，点击则一键收起翻译
       if (self.showInBubbleTrans) {
         self.showInBubbleTrans = false;
+        setChatTransOn(self.cur, false);
         self.render(v);
         return;
       }
-
-      self._translations = self._translations || {};
-      const threadMsgs = arr;
-      const needTransList = [];
-
-            // 提取所有尚未翻译过的英文气泡
-      threadMsgs.forEach((m, idx) => {
-        if (m.recalled || m.isGift || m.isPay || m.isRedPacket) return;
-        const text = String(m.content || '').trim();
-        // 如果自身带双语括号，优先提取已有译文
-        const mMatch = text.match(/\*"([^"]+)"\*[（(]([^）)]+)[）)]/) || text.match(/"([^"]+)"\s*[（(]([^）)]+)[）)]/);
-        if (mMatch) {
-          self._translations[idx] = mMatch[2].trim();
-        } else {
-          // 兼容语音转文字、带花括号前缀、含 | 竖线等：剥离非正文标签后再判定
-          const stripped = text.replace(/\{[^}]*\}/g, ' ').trim();
-          const hasEn = /[A-Za-z]{2,}(?:[\s,.'!?\-:;"'’‘“”]+[A-Za-z]{2,}){2,}/.test(stripped);
-          const hasCn = /[\u4e00-\u9fa5]/.test(stripped);
-          if (hasEn && !hasCn && !self._translations[idx]) {
-            // 翻译时把花括号标签也传给模型，让它知道这是"语音转文字"风格
-            needTransList.push({ idx, text });
-          }
-        }
-      });
-
-      // 如果有尚未翻译的纯英文句子，调用模型批量翻译
-      if (needTransList.length > 0) {
-        toast(`正在翻译 ${needTransList.length} 条英文消息…`);
-        try {
-          const sys = `你是高级漫威影视对白翻译官。请将用户给出的英文对话逐条翻译成地道、口语化、符合角色语境的中文。
-严格按每行一条输出，格式为：序号 ||| 中文译文
-禁止输出任何解释说明！`;
-          const userPrompt = needTransList.map(item => `${item.idx} ||| ${item.text}`).join('\n');
-          const transResult = await callAI([{ role: 'user', content: userPrompt }], sys, 'summary');
-          
-          String(transResult || '').split(/\r?\n/).forEach(line => {
-            const parts = line.split('|||').map(s => s.trim());
-            if (parts.length >= 2) {
-              const msgIdx = parseInt(parts[0]);
-              const transText = parts[1].replace(/^[0-9A-Za-z\.\s、]+/, '').trim();
-              if (!isNaN(msgIdx) && transText) {
-                self._translations[msgIdx] = transText;
-              }
-            }
-          });
-        } catch (e) {
-          // 弱网或无API时简单本地规则兜底
-          needTransList.forEach(item => {
-            self._translations[item.idx] = '（翻译失败，请检查网络）';
-          });
-        }
-      }
-
       self.showInBubbleTrans = true;
+      setChatTransOn(self.cur, true);
+      await self.ensureTranslations(v);
       self.render(v);
-
-      // 🌟 1:1 复刻截图：在屏幕底端弹出「✅ 已翻译 N 条」悬浮胶囊
-      const count = Object.keys(self._translations).length;
-      document.querySelectorAll('.so-trans-pill').forEach(el => el.remove());
-      const pill = document.createElement('div');
-      pill.className = 'so-trans-pill';
-      pill.style.cssText = `
-        position: fixed;
-        bottom: calc(70px + var(--safe, 16px));
-        left: 50%;
-        transform: translateX(-50%);
-        background: rgba(255, 255, 255, 0.94);
-        border: 1px solid rgba(0, 0, 0, 0.1);
-        color: #17202c;
-        padding: 5px 14px;
-        border-radius: 20px;
-        font-size: 11.5px;
-        font-weight: 600;
-        box-shadow: 0 4px 16px rgba(0,0,0,0.15);
-        display: flex;
-        align-items: center;
-        gap: 5px;
-        z-index: 1000;
-        pointer-events: none;
-        animation: heartIn 0.25s ease both;
-      `;
-      pill.innerHTML = `<span>✅</span> <span>已翻译 ${count} 条</span>`;
-      document.body.appendChild(pill);
-      setTimeout(() => {
-        pill.style.transition = 'opacity 0.4s';
-        pill.style.opacity = '0';
-        setTimeout(() => pill.remove(), 400);
-      }, 2500);
+      const count = (store.chats()[self.cur] || []).filter(m => m.translation).length;
+      toast(`✅ 已翻译并固化 ${count} 条英文消息`);
     };
+
+    if (self.showInBubbleTrans) {
+      setTimeout(() => {
+        self.ensureTranslations(v).then(done => { if (done) self.render(v); });
+      }, 60);
+    }
 
     v.querySelector('#m_bl').onclick=()=>{self.view='list';self.render(v);};
     v.querySelector('#m_clr').onclick=()=>{if(!confirm('清空聊天？'))return;const cc=store.chats();delete cc[self.cur];store.setChats(cc);self.render(v);};
@@ -8337,9 +8323,9 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
       const d=modal(`<h2 style="color:var(--cyan);margin-top:0;font-size:15px">📋 总结聊天记录 · ${esc(self.cur)}</h2>
         <div class="card">
           <div class="hint" style="margin-bottom:8px">当前共 ${msgs.length} 条消息。选择要总结的最近条数，将生成摘要并存入「记忆 · 对话记忆」分栏。</div>
-          <div class="field"><label>总结最近 <b id="sc_val">${Math.min(30,maxCount)}</b> 条（共 ${msgs.length} 条可选，上限 ${maxCount}）</label>
+          <div class="field"><label>总结最近 <b id="sc_val">${Math.min(30,maxCount)}</b> 条</label>
             <input id="sc_count" type="range" min="3" max="${maxCount}" value="${Math.min(30,maxCount)}"></div>
-          <div class="srow"><div><div class="t">自动总结</div><div class="d">每 ${ms.chatAutoCount} 条消息自动总结。当前：${ms.chatAuto?'已开启':'已关闭'}</div></div>
+          <div class="srow"><div><div class="t">自动总结</div><div class="d">每 ${ms.chatAutoCount} 条消息自动总结。</div></div>
             <label class="switch"><input type="checkbox" id="sc_auto" ${ms.chatAuto?'checked':''}><span class="slider"></span></label></div>
           <div class="row" style="margin-top:10px"><button class="btn" id="sc_go">✨ 立即总结</button><button class="btn ghost" data-close>取消</button></div>
         </div>`);
@@ -8356,34 +8342,16 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-f
         }catch(e){toast('总结失败：'+(e.message||e));d.querySelector('#sc_go').textContent='✨ 立即总结';d.querySelector('#sc_go').disabled=false;}
       };
     };
+
     const send=()=>{const x=v.querySelector('#m_in').value.trim();if(!x)return;v.querySelector('#m_in').value='';self.send(v,x);if(apps.memory&&apps.memory.checkChatAuto)apps.memory.checkChatAuto(self.cur);};
     v.querySelector('#m_snd').onclick=send;
     VoiceInput.attach(v.querySelector('#m_mic'),v.querySelector('#m_in'),{});
     v.querySelector('#m_in').addEventListener('keydown',e=>{if(e.key==='Enter'){e.preventDefault();send();}});
-    /* 帮忙起话题：AI 根据人物关系、时间段、具体时间生成 3 个不同方向的开场话题 */
     v.querySelector('#m_topics').onclick=()=>self.suggestTopics(v);
-// 在聊天窗口顶部添加检测：
-const todayMD = (new Date().getMonth() + 1) + '-' + new Date().getDate();
-const isPeerBirthdayToday = getContactBirthday(self.cur) === todayMD;
-
-// 若是对方生日，在快捷栏增加一个专属醒目按钮：
-if (isPeerBirthdayToday) {
-  const bdayBtn = document.createElement('button');
-  bdayBtn.className = 'btn gold sm';
-  bdayBtn.style.cssText = 'flex:0 0 auto;padding:4px 8px;font-size:11px;margin-right:4px';
-  bdayBtn.textContent = '🎂 祝TA生日快乐';
-  bdayBtn.onclick = () => {
-    self.send(v, `生日快乐！今天可是你的专属日子，想要什么礼物？`);
-  };
-  const box = v.querySelector('#m_topics')?.parentNode;
-  if (box) box.insertBefore(bdayBtn, box.firstChild);
-}
-    /* 真心话：选择回答者后，从内置题库随机出题，对方按人设作答 */
     v.querySelector('#m_truth').onclick=()=>self.truthGame(v);
     v.querySelector('#m_pay').onclick = () => self.openTransferModal(v, 'pay');
     v.querySelector('#m_hb').onclick = () => self.openTransferModal(v, 'hb');
 
-    // 点击领取对方发来的转账 / 红包
     th.querySelectorAll('[data-claim-pay], [data-claim-hb]').forEach(el => {
       el.onclick = () => {
         const isPay = el.hasAttribute('data-claim-pay');
@@ -8400,6 +8368,7 @@ if (isPeerBirthdayToday) {
         self.render(v); 
       };
     });
+
     th.querySelectorAll('[data-recall]').forEach(el=>{
       el.onclick=()=>{
         const i=+el.dataset.recall;const cc=store.chats();const m=(cc[self.cur]||[])[i];if(!m)return;
@@ -8407,102 +8376,104 @@ if (isPeerBirthdayToday) {
         m.orig=m.content;m.recalled=true;m.recalledBy='你';store.setChats(cc);self.render(v);toast('已撤回 · 本地日志保留原文');
       };
     });
-    /* 修复：删除单条消息（含托尼消息）—— 之前缺少事件绑定，导致点击「删除」无反应 */
+
     th.querySelectorAll('[data-delmsg]').forEach(el=>{
       el.onclick=(ev)=>{
         ev.stopPropagation();
         const i=+el.dataset.delmsg;const cc=store.chats();const arr=cc[self.cur]||[];
         if(!arr[i])return;
-        if(!confirm('删除这条消息？此操作仅移除本地记录，不可撤销。'))return;
+        if(!confirm('删除这条消息？此操作仅移除本地记录。'))return;
         arr.splice(i,1);cc[self.cur]=arr;store.setChats(cc);self.render(v);toast('已删除该条消息');
       };
     });
+
     th.querySelectorAll('[data-restr]').forEach(el=>{
       el.onclick=()=>{
         const i=+el.dataset.restr;const cc=store.chats();const m=(cc[self.cur]||[])[i];if(!m)return;
         if(m.role==='me'){modal(`<h2 style="color:var(--cyan);margin-top:0;font-size:15px">你的撤回日志</h2><div class="card"><div class="story" style="font-size:13px">${fmt(m.orig||'（无内容）')}</div><button class="btn" data-close style="margin-top:8px">关闭</button></div>`);return;}
-        const aff=(store.contacts().find(c=>c.name===self.cur)||{}).affinity||0;
+        const aff=(store.contacts().find(x=>x.name===self.cur)||{}).affinity||0;
         if(aff<61)return toast('好感度不足 61 · 受限日志未解锁（当前 '+aff+'）');
-        modal(`<h2 style="color:var(--gold);margin-top:0;font-size:15px">🔒 受限日志 · ${esc(m.recalledBy||'对方')}</h2><div class="card"><div class="story" style="font-size:13px">${fmt(m.orig||'（无内容）')}</div><div class="hint" style="margin-top:8px">高好感特权：仅你可见。贾维斯没有归档这一条——他装的。</div><button class="btn" data-close style="margin-top:8px">关闭</button></div>`);
-      };
-    });
-    th.querySelectorAll('[data-quote]').forEach(el=>{
-      el.onclick=()=>{
-        const i=+el.dataset.quote;const m=(store.chats()[self.cur]||[])[i];if(!m)return;
-        const t=v.querySelector('#m_in');t.value='「'+m.content.slice(0,40)+'…」\n';t.focus();
+        modal(`<h2 style="color:var(--gold);margin-top:0;font-size:15px">🔒 受限日志 · ${esc(m.recalledBy||'对方')}</h2><div class="card"><div class="story" style="font-size:13px">${fmt(m.orig||'（无内容）')}</div><div class="hint" style="margin-top:8px">高好感特权：仅你可见。</div><button class="btn" data-close style="margin-top:8px">关闭</button></div>`);
       };
     });
 
-// 检查该角色是否满足主动搭话规则
-const contactObj = store.contacts().find(x => x.name === self.cur) || {};
-const isProactiveEnabled = (contactObj.proactive !== false) && store.get('proactive', true);
+    // 检查主动搭话
+    const contactObj = store.contacts().find(x => x.name === self.cur) || {};
+    const isProactiveEnabled = (contactObj.proactive !== false) && store.get('proactive', true);
 
-if (isProactiveEnabled && apiCfg('story').apiKey) {
-  let shouldTrigger = false;
-  let elapsedMinutes = 0;
-  const triggerType = contactObj.proacTrigger || 'immediate';
-  const lastMsg = arr[arr.length - 1];
+    if (isProactiveEnabled && apiCfg('story').apiKey) {
+      let shouldTrigger = false;
+      let elapsedMinutes = 0;
+      const triggerType = contactObj.proacTrigger || 'immediate';
+      const lastMsg = arr[arr.length - 1];
 
-  if (!arr.length) {
-    shouldTrigger = true;
-  } else if (triggerType === 'time' && lastMsg) {
-    // 读取真实存储的时间戳；若老数据没有，尝试解析字符串日期
-    const lastTime = lastMsg.timestamp || (lastMsg.time ? new Date(lastMsg.time).getTime() : 0);
-    if (lastTime > 0) {
-      elapsedMinutes = Math.floor((Date.now() - lastTime) / (1000 * 60));
-      if (elapsedMinutes >= (contactObj.idleMin || 30)) {
+      if (!arr.length) {
         shouldTrigger = true;
+      } else if (triggerType === 'time' && lastMsg) {
+        const lastTime = lastMsg.timestamp || (lastMsg.time ? new Date(lastMsg.time).getTime() : 0);
+        if (lastTime > 0) {
+          elapsedMinutes = Math.floor((Date.now() - lastTime) / (1000 * 60));
+          if (elapsedMinutes >= (contactObj.idleMin || 30)) shouldTrigger = true;
+        }
+      } else if (triggerType === 'turn') {
+        const curTurn = (store.state() || {}).turn || 1;
+        const lastTurn = contactObj.lastChatTurn || 0;
+        if (curTurn - lastTurn >= (contactObj.idleTurns || 3)) shouldTrigger = true;
+      }
+
+      if (shouldTrigger && !self._triggering) {
+        self._triggering = true;
+        setTimeout(() => {
+          self.autoHello(v, elapsedMinutes);
+          self._triggering = false;
+          const csList = store.contacts();
+          const targetC = csList.find(x => x.name === self.cur);
+          if (targetC) { 
+            targetC.lastChatTurn = (store.state() || {}).turn || 1; 
+            store.setContacts(csList); 
+          }
+        }, 600);
       }
     }
-  } else if (triggerType === 'turn') {
-    const curTurn = (store.state() || {}).turn || 1;
-    const lastTurn = contactObj.lastChatTurn || 0;
-    if (curTurn - lastTurn >= (contactObj.idleTurns || 3)) shouldTrigger = true;
-  }
 
-  if (shouldTrigger && !self._triggering) {
-    self._triggering = true;
-    setTimeout(() => {
-      // 传入已过去的时长，让 AI 模型在开场白中真实提及并吐槽
-      self.autoHello(v, elapsedMinutes);
-      self._triggering = false;
-      const csList = store.contacts();
-      const targetC = csList.find(x => x.name === self.cur);
-      if (targetC) { 
-        targetC.lastChatTurn = (store.state() || {}).turn || 1; 
-        store.setContacts(csList); 
-      }
-    }, 600);
-  }
-// ★ 修复4：对话页渲染完成后，重新为顶栏与对方气泡挂载自定义头像
-  setTimeout(() => paintContactAvatars(v), 40);
- }
-},
-    async autoHello(v, elapsedMinutes) {
+    // ✅ 修复点：添加 MutationObserver，彻底保证动态增加新气泡时头像不消失
+    if (window.MutationObserver && th) {
+      if (self._chatObserver) self._chatObserver.disconnect();
+      self._chatObserver = new MutationObserver(() => {
+        paintContactAvatars(v).catch(() => {});
+      });
+      self._chatObserver.observe(th, { childList: true, subtree: true });
+    }
+
+    setTimeout(() => { paintContactAvatars(v).catch(()=>{}); }, 30);
+  },
+
+  async autoHello(v, elapsedMinutes) {
     const self = this, f = flags();
-    let who = self.cur;
-    if (self.cur === '贾维斯' && f.ultronAfter) who = '幻视';
-    const ch0 = store.chats()[self.cur] || [];
-    const lastLines = ch0.slice(-4).map(m => m.content).join(' ║ ');
+    const targetPeer = self.cur;
+    if (!targetPeer) return;
+    let who = targetPeer;
+    if (targetPeer === '贾维斯' && f.ultronAfter) who = '幻视';
+    const ch0 = store.chats()[targetPeer] || [];
+    const lastLines = ch0.slice(-4).filter(m => m.content).map(m => m.content).join(' ║ ');
 
     let timeGapPrompt = '';
     if (elapsedMinutes && elapsedMinutes >= 60) {
       const hours = (elapsedMinutes / 60).toFixed(1);
-      timeGapPrompt = `【现实时间感知】：距离玩家上次在短信里跟你说话已经过去了整整 ${hours} 个小时（约 ${elapsedMinutes} 分钟）。请在你的简短发言中自然地带出对这段长时间不见/不回复的吐槽、挑刺或关切。`;
+      timeGapPrompt = `【现实时间感知】：距离玩家上次跟你说话已经过去了 ${hours} 小时（约 ${elapsedMinutes} 分钟）。请自然地带出对这段长时间不回复的吐槽、挑刺或关切。`;
     } else if (elapsedMinutes && elapsedMinutes >= 15) {
       timeGapPrompt = `【现实时间感知】：距离上次发消息已经过去了 ${elapsedMinutes} 分钟。`;
     }
 
     const isZh = self.langMode === 'zh';
-    const langRule = isZh 
-      ? `【绝对语言禁令 · 纯中文模式】：绝对严禁输出任何英文字符、英文原句或英文段落！必须 100% 输出纯正、地道、口语化的纯中文短信！不要在前面写一遍英文再在后面写一遍中文！`
-      : `【语言要求】：输出地道英文短句并在下方换行给出中文翻译。`;
+    const langRule = isZh
+      ? `【绝对语言禁令 · 纯中文模式】：严禁输出任何英文字符、英文原句或 ||| 分隔符！必须 100% 输出纯正地道的中文短信！`
+      : `【BILINGUAL FORMAT · MANDATORY】For every message, output: English sentence ||| 中文翻译。Separate multiple messages with || (two bars). NEVER omit the ||| translation.`;
 
-    const sys = buildSystem('chat', `你现在扮演【${who}】。${castText(who)}\n${isAI(who) ? '严守保密铁律。' : ''}
-${timeGapPrompt}
+    const sys = buildSystem('chat', `${timeGapPrompt}
 ${langRule}
-【反重复】最近说过：${lastLines}。本次开场必须用【完全不同】的话题切入，禁止再提已用意象。
-用 1~2 条短消息自然地主动起话头（每条 15~35 字，多条用 || 分隔，严禁动作神态描写，直接输出消息正文）。`);
+【反重复】最近说过：${lastLines || '（无）'}。本次开场必须用【完全不同】的话题切入。
+用 1~2 条短消息自然地主动起话头（每条 15~35 字，多条用 || 分隔，严禁动作神态描写，直接输出消息正文）。`, { solo: who });
 
     let res = '';
     try {
@@ -8510,202 +8481,208 @@ ${langRule}
         [{ role: 'user', content: '（玩家刚打开与你的对话，请按人设主动发一条短消息）' }],
         sys,
         () => {
-          if (elapsedMinutes >= 60) return `你倒是舍得出现。整整 ${(elapsedMinutes/60).toFixed(1)} 个小时，我还以为你的通讯模块烧坏了。`;
+          if (elapsedMinutes >= 60) return `你倒是舍得出现。整整 ${(elapsedMinutes/60).toFixed(1)} 个小时。`;
           return localReply(who, '');
         },
         'social'
       );
     } catch (e) {
-      console.error('[autoHello AI fail]', e);
       res = localReply(who, '');
     }
 
-        // 核心净化：若处于纯中文模式，强力剥离所有英文字段与双语残留
     let cleaned = cleanSlur(String(res || '')).replace(/\*/g, '').trim();
-    if (isZh) {
-      // 1. 如果模型输出了：英文段落\n中文段落，智能提取中文部分
-      const paragraphs = cleaned.split(/\r?\n+/);
-      const zhParagraphs = paragraphs.filter(p => /[\u4e00-\u9fa5]/.test(p));
-      if (zhParagraphs.length > 0) {
-        cleaned = zhParagraphs.join('\n');
-      }
-      // 2. 清理括号内的英文残留与无序英文单词
-      cleaned = cleaned.replace(/\([A-Za-z\s,.'!?\-]+\)/g, '')
-                       .replace(/^[A-Za-z\s,.'!?\-:;]{10,}\r?\n+/gm, '')
-                       .trim();
-    }
+    let rawMsgs = cleaned.split('||').map(x => x.trim()).filter(Boolean);
+    if (!rawMsgs.length) rawMsgs = cleaned.split(/\r?\n/).map(x => x.replace(/^[\-·•\d\.\)\s]+/, '').trim()).filter(Boolean);
+    if (!rawMsgs.length) rawMsgs = [String(localReply(who, '') || '…').trim()];
 
-    // ===== 三层兜底解析，保证至少有一条非空消息入库 =====
-    let msgs = cleaned.split('||').map(x => x.trim()).filter(Boolean);
-    if (!msgs.length) {
-      msgs = cleaned.split(/\r?\n/).map(x => x.replace(/^[\-·•\d\.\)\s]+/, '').trim()).filter(Boolean);
-    }
-    if (!msgs.length) {
-      const fb = localReply(who, '') || '…';
-      msgs = [String(fb).replace(/\*/g, '').trim() || '…'];
-    }
+        const parsed = [];
+    rawMsgs.forEach(raw => {
+      let enText = raw, zhTrans = '';
+      if (raw.includes('|||')) {
+        const p2 = raw.split('|||').map(x => x.trim());
+        enText = p2[0] || ''; zhTrans = p2.slice(1).join(' ').trim();
+      } else {
+        const bm = raw.match(/\*?"([^"]+)"\*?\s*[（(]([^）)]+)[）)]/);
+        if (bm) { enText = bm[1].trim(); zhTrans = bm[2].trim(); }
+      }
+      enText = enText.replace(/^\s*["“”']+|["“”']+\s*$/g, '').trim();
+      if (zhTrans && !/[\u4e00-\u9fa5]/.test(zhTrans)) zhTrans = '';
+      if (zhTrans && zhTrans.replace(/\s/g,'') === enText.replace(/\s/g,'')) zhTrans = '';
+      if (isZh) {
+        if (zhTrans && /[\u4e00-\u9fa5]/.test(zhTrans)) enText = zhTrans;
+        zhTrans = '';
+        enText = enText.replace(/\([A-Za-z\s,.'!?\-]+\)/g, '').trim();
+      }
+
+      if (!enText) return;
+
+      // 补全去重：过滤与上一条相同、或与最近历史高度雷同的消息
+      const myKey = enText.replace(/\s+/g,'').slice(0,25);
+      if (parsed.length && parsed[parsed.length - 1].enText.replace(/\s+/g,'').slice(0,25) === myKey) return;
+      const dup = (store.chats()[targetPeer] || []).slice(-6).some(m =>
+        m.content && m.content.replace(/\s+/g,'').slice(0,25) === myKey
+      );
+      if (dup) return;
+
+      parsed.push({ enText, zhTrans });
+    });
 
     const sleep = ms => new Promise(r => setTimeout(r, ms));
-    for (let i = 0; i < msgs.length; i++) {
+    for (let i = 0; i < parsed.length; i++) {
       const ch = store.chats();
-      ch[self.cur] = ch[self.cur] || [];
-      ch[self.cur].push({
+      ch[targetPeer] = ch[targetPeer] || [];
+      ch[targetPeer].push({
         role: 'them',
         who: who === '幻视' ? '幻视（代回）' : who,
-        content: msgs[i],
+        content: parsed[i].enText,
+        translation: parsed[i].zhTrans || '',
         time: storyMsgTime(),
-        timestamp: Date.now()
+        timestamp: Date.now() + i
       });
       store.setChats(ch);
-      // 强制渲染：不再被 currentApp / this.view 条件拦住；异常用 try 吞掉不影响下一条
-      try {
-        if (currentApp === 'messages') self.render($('#appBody'));
-      } catch (err) {
-        console.error('[autoHello render fail]', err);
-      }
-      if (i < msgs.length - 1) await sleep(450);
+      try { if (currentApp === 'messages') self.render($('#appBody')); } catch (err) {}
+      if (i < parsed.length - 1) await sleep(450);
     }
-    // 兜底再 render 一次，彻底杜绝"入库了但界面未同步"
-    try {
-      if (currentApp === 'messages') self.render($('#appBody'));
-    } catch (err) {
-      console.error('[autoHello final render fail]', err);
+    if(self.showInBubbleTrans) {
+      setTimeout(() => self.autoTranslateLast(v), 200);
     }
+    try { if (currentApp === 'messages') self.render($('#appBody')); } catch (err) {}
   },
+
+  // ✅ 修复点：已彻底移除了原本多余漏在外面的裸 if 代码
+
   addFlow(v){
-  const self=this;
-  const d=modal(`<h2 style="color:var(--cyan);margin-top:0;font-size:16px">＋ 添加联系人</h2>
-    <div class="seg" id="ac_tab" style="margin-bottom:10px">
-      <button data-tab="preset" class="on">🎬 MCU 备选</button>
-      <button data-tab="custom">✍ 自定义</button>
-      <button data-tab="random">🎲 随机 NPC</button>
-    </div>
-    <div id="ac_body"></div>`);
+    const self=this;
+    const d=modal(`<h2 style="color:var(--cyan);margin-top:0;font-size:16px">＋ 添加联系人</h2>
+      <div class="seg" id="ac_tab" style="margin-bottom:10px">
+        <button data-tab="preset" class="on">🎬 MCU 备选</button>
+        <button data-tab="custom">✍ 自定义</button>
+        <button data-tab="random">🎲 随机 NPC</button>
+      </div>
+      <div id="ac_body"></div>`);
 
     const renderPreset = () => {
-    const list = availableCandidates();
-    const fNow = flags();
-    const unlockedCount = list.filter(x => x.unlocked).length;
+      const list = availableCandidates();
+      const fNow = flags();
+      const unlockedCount = list.filter(x => x.unlocked).length;
 
-    d.querySelector('#ac_body').innerHTML = `
-      <div class="hint" style="margin-bottom:9px;line-height:1.6">
-        当前时间线：<b>${esc(eraName())}（${fNow.year} 年）</b><br>
-        可直接添加 <b>${unlockedCount}</b> 位已登场角色；未来角色将随时间跳跃自动解锁。
-      </div>
-      <div style="max-height:55vh;overflow-y:auto;padding-right:2px">
-        ${list.length ? list.map(c => `
-          <div class="rel-card" data-add="${c.unlocked ? esc(c.name) : ''}" style="${c.unlocked ? 'cursor:pointer;' : 'opacity:0.55;filter:grayscale(0.65);cursor:not-allowed;border-style:dashed;'}">
-            <div class="rh">
-              <div class="av" style="${c.unlocked ? '' : 'background:var(--line);color:var(--muted);'}">${esc(c.name[0])}</div>
-              <div style="flex:1;min-width:0">
-                <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
-                  <div style="font-weight:700;font-size:13.5px">
-                    ${esc(c.name)} <span class="hint" style="font-size:10px">${esc(c.en)}</span>
+      d.querySelector('#ac_body').innerHTML = `
+        <div class="hint" style="margin-bottom:9px;line-height:1.6">
+          当前时间线：<b>${esc(eraName())}（${fNow.year} 年）</b><br>
+          可直接添加 <b>${unlockedCount}</b> 位已登场角色；未来角色将随时间跳跃自动解锁。
+        </div>
+        <div style="max-height:55vh;overflow-y:auto;padding-right:2px">
+          ${list.length ? list.map(c => `
+            <div class="rel-card" data-add="${c.unlocked ? esc(c.name) : ''}" style="${c.unlocked ? 'cursor:pointer;' : 'opacity:0.55;filter:grayscale(0.65);cursor:not-allowed;border-style:dashed;'}">
+              <div class="rh">
+                <div class="av" style="${c.unlocked ? '' : 'background:var(--line);color:var(--muted);'}">${esc(c.name[0])}</div>
+                <div style="flex:1;min-width:0">
+                  <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                    <div style="font-weight:700;font-size:13.5px">
+                      ${esc(c.name)} <span class="hint" style="font-size:10px">${esc(c.en)}</span>
+                    </div>
+                    <span class="tag ${c.unlocked ? 'green' : 'gold'}" style="font-size:9.5px;padding:2px 6px">
+                      ${esc(c.timeLabel)}
+                    </span>
                   </div>
-                  <span class="tag ${c.unlocked ? 'green' : 'gold'}" style="font-size:9.5px;padding:2px 6px">
-                    ${esc(c.timeLabel)}
-                  </span>
+                  <div class="hint" style="margin:3px 0 0">${esc(c.job)} · ${esc(c.gender)}</div>
+                  <div class="hint" style="margin-top:4px;color:var(--text);opacity:0.85;font-size:11px">${esc(c.desc)}</div>
                 </div>
-                <div class="hint" style="margin:3px 0 0">
-                  ${esc(c.job)} · ${esc(c.gender)}
+                <div style="flex:0 0 auto;margin-left:6px;font-size:16px;font-weight:700;color:${c.unlocked ? 'var(--cyan)' : 'var(--muted)'}">
+                  ${c.unlocked ? '＋' : '🔒'}
                 </div>
-                <div class="hint" style="margin-top:4px;color:var(--text);opacity:0.85;font-size:11px">
-                  ${esc(c.desc)}
-                </div>
-              </div>
-              <div style="flex:0 0 auto;margin-left:6px;font-size:16px;font-weight:700;color:${c.unlocked ? 'var(--cyan)' : 'var(--muted)'}">
-                ${c.unlocked ? '＋' : '🔒'}
               </div>
             </div>
-          </div>
-        `).join('') : '<div class="empty">所有 MCU 角色均已添加到通讯录中。</div>'}
-      </div>`;
+          `).join('') : '<div class="empty">所有 MCU 角色均已添加到通讯录中。</div>'}
+        </div>`;
 
-    d.querySelectorAll('[data-add]').forEach(el => {
-      el.onclick = () => {
-        const name = el.dataset.add;
-        if (!name) return toast('该角色尚未在当前时间线登场，不可跨时代提前添加');
-        const c = MCU_CANDIDATES.find(x => x.name === name);
-        if (!c) return;
-        const arr = store.contacts();
-        arr.push({ name: c.name, desc: c.desc, job: c.job, gender: c.gender, voice: c.voice, affinity: 0 });
-        store.setContacts(arr);
-        // 同步注入到角色卡字典
-        WORLD.cast[c.name] = { en: c.en, role: c.job, voice: c.voice, taboo: '不 OOC；不说出当前时间线之后才会知道的事。' };
-        toast('已添加 ' + c.name);
-        d.remove();
-        Promise.resolve(self.render(document.getElementById('appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));
-      };
-    });
-  };
-
-  const renderCustom=()=>{
-    const others=store.contacts().map(c=>c.name);
-    d.querySelector('#ac_body').innerHTML=`
-      <div class="field"><label>姓名 *</label><input id="cu_name" class="inp" placeholder="如：林越"></div>
-      <div class="row"><div class="field" style="flex:1"><label>性别</label><select id="cu_gender" class="inp"><option>女</option><option>男</option><option>非二元</option><option>—</option></select></div>
-        <div class="field" style="flex:1"><label>职业</label><input id="cu_job" class="inp" placeholder="战地记者 / 工程师"></div></div>
-      <div class="field"><label>与你的关系</label><input id="cu_rel" class="inp" placeholder="挚友 / 旧识 / 同事 / 竞争对手…"></div>
-      <div class="field"><label>简介（给 AI 看的人设 / 说话风格）</label><textarea id="cu_bio" rows="3" placeholder="性格、口头禅、禁忌、口气…"></textarea></div>
-      <div class="field"><label>与其他联系人的关系（选填）</label>
-        <div style="max-height:140px;overflow-y:auto;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px">
-          ${others.length?others.map(n=>`<div style="display:flex;align-items:center;gap:6px;padding:4px 0">
-            <span style="flex:0 0 72px;font-size:11.5px">${esc(n)}</span>
-            <input class="inp cu_rel_other" data-with="${esc(n)}" placeholder="如：同事 / 前恋人 / 兄妹" style="flex:1;padding:6px 8px;font-size:12px">
-          </div>`).join(''):'<div class="hint">暂无其他联系人</div>'}
-        </div></div>
-      <button class="btn" id="cu_save">保存并加入通讯录</button>`;
-    d.querySelector('#cu_save').onclick=()=>{
-      const name=d.querySelector('#cu_name').value.trim();
-      if(!name)return toast('请填写姓名');
-      if(store.contacts().find(x=>x.name===name))return toast('已存在同名联系人');
-      const gender=d.querySelector('#cu_gender').value;
-      const job=d.querySelector('#cu_job').value.trim();
-      const rel=d.querySelector('#cu_rel').value.trim();
-      const bio=d.querySelector('#cu_bio').value.trim();
-      const relOthers={};
-      d.querySelectorAll('.cu_rel_other').forEach(i=>{const v=i.value.trim();if(v)relOthers[i.dataset.with]=v;});
-      const arr=store.contacts();
-      arr.push({name,desc:bio||'自定义联系人',job,gender,userRel:rel,relOthers,affinity:0,custom:true});
-      store.setContacts(arr);
-      // 注入 cast 让 AI 生成时认得
-      WORLD.cast[name]={en:name,role:job||'自定义人物',voice:bio||'按简介设定说话',taboo:'不 OOC；不剧透未来。'};
-      if(rel)setUserRelation(name,{label:rel,closeness:100,note:bio});
-      toast('已创建自定义联系人：'+name);d.remove();Promise.resolve(self.render(document.getElementById('appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));
+      d.querySelectorAll('[data-add]').forEach(el => {
+        el.onclick = () => {
+          const name = el.dataset.add;
+          if (!name) return toast('该角色尚未在当前时间线登场，不可跨时代提前添加');
+          const c = MCU_CANDIDATES.find(x => x.name === name);
+          if (!c) return;
+          const arr = store.contacts();
+          arr.push({ name: c.name, desc: c.desc, job: c.job, gender: c.gender, voice: c.voice, affinity: 0 });
+          store.setContacts(arr);
+          WORLD.cast[c.name] = { en: c.en, role: c.job, voice: c.voice, taboo: '不 OOC；不说出当前时间线之后才会知道的事。' };
+          toast('已添加 ' + c.name);
+          d.remove();
+          Promise.resolve(self.render(document.getElementById('appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));
+        };
+      });
     };
-  };
 
-  const renderRandom=()=>{
-    d.querySelector('#ac_body').innerHTML=`
-      <div class="hint" style="margin-bottom:10px">让 AI 按当前世界状态生成一位会出现在玩家生活里的 NPC。</div>
-      <button class="btn" id="rn_go">🎲 让贾维斯建档</button>
-      <div id="rn_out" style="margin-top:10px"></div>`;
-    d.querySelector('#rn_go').onclick=async()=>{
-      d.querySelector('#rn_out').innerHTML='<div class="loader"><div class="spin"></div>贾维斯建档中…</div>';
-      try{
-        const res=await ai([{role:'user',content:'按世界观与玩家人设，生成一个会出现在玩家生活里的 NPC。格式：姓名 ||| 性别 ||| 职业 ||| 一句话简介(25字内)'}],buildSystem('npc'),()=>'伊莱亚斯·陈 ||| 男 ||| 夜班工程师 ||| 斯塔克工业能源部，话少手巧');
-        const p=res.split('|||').map(x=>x.trim());
-        const name=p[0]||'神秘人',gender=p[1]||'—',job=p[2]||'',desc=p[3]||'';
+    // ✅ 修复点：补齐 renderCustom 的闭合大括号 };
+    const renderCustom=()=>{
+      const others=store.contacts().map(c=>c.name);
+      d.querySelector('#ac_body').innerHTML=`
+        <div class="row"><div class="field" style="flex:1"><label>姓名 *</label><input id="cu_name" class="inp" placeholder="如：oo"></div>
+          <div class="field" style="flex:1"><label>英文名（英文模式显示）</label><input id="cu_en" class="inp" placeholder="如：Lin Yue"></div></div>
+        <div class="row"><div class="field" style="flex:1"><label>性别</label><select id="cu_gender" class="inp"><option>女</option><option>男</option><option>非二元</option><option>—</option></select></div>
+          <div class="field" style="flex:1"><label>职业</label><input id="cu_job" class="inp" placeholder="战地记者 / 工程师"></div></div>
+        <div class="field"><label>与你的关系</label><input id="cu_rel" class="inp" placeholder="挚友 / 旧识 / 同事 / 竞争对手…"></div>
+        <div class="field"><label>简介（给 AI 看的人设 / 说话风格）</label><textarea id="cu_bio" rows="3" placeholder="性格、口头禅、禁忌、口气…"></textarea></div>
+        <div class="field"><label>与其他联系人的关系（选填）</label>
+          <div style="max-height:140px;overflow-y:auto;background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px">
+            ${others.length?others.map(n=>`<div style="display:flex;align-items:center;gap:6px;padding:4px 0">
+              <span style="flex:0 0 72px;font-size:11.5px">${esc(n)}</span>
+              <input class="inp cu_rel_other" data-with="${esc(n)}" placeholder="如：同事 / 前恋人 / 兄妹" style="flex:1;padding:6px 8px;font-size:12px">
+            </div>`).join(''):'<div class="hint">暂无其他联系人</div>'}
+          </div></div>
+        <button class="btn" id="cu_save">保存并加入通讯录</button>`;
+
+      d.querySelector('#cu_save').onclick=()=>{
+        const name=d.querySelector('#cu_name').value.trim();
+        if(!name)return toast('请填写姓名');
+        if(store.contacts().find(x=>x.name===name))return toast('已存在同名联系人');
+        const gender=d.querySelector('#cu_gender').value;
+        const job=d.querySelector('#cu_job').value.trim();
+        const rel=d.querySelector('#cu_rel').value.trim();
+        const bio=d.querySelector('#cu_bio').value.trim();
+        const enName=(d.querySelector('#cu_en')?d.querySelector('#cu_en').value.trim():'')||name;
+        const relOthers={};
+        d.querySelectorAll('.cu_rel_other').forEach(i=>{const v=i.value.trim();if(v)relOthers[i.dataset.with]=v;});
         const arr=store.contacts();
-        if(!arr.find(x=>x.name===name)){arr.push({name,desc,job,gender,affinity:0,custom:true});store.setContacts(arr);
-          WORLD.cast[name]={en:name,role:job,voice:desc,taboo:'不 OOC'};}
-        toast('已添加 '+name);d.remove();Promise.resolve(self.render(document.getElementById('appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));
-      }catch(e){toast(e.message);}
+        arr.push({name,en:enName,desc:bio||'自定义联系人',job,gender,userRel:rel,relOthers,affinity:0,custom:true});
+        store.setContacts(arr);
+        WORLD.cast[name]={en:enName,role:job||'自定义人物',voice:bio||'按简介设定说话',taboo:'不 OOC；不剧透未来；不模仿其他联系人。'};
+        if(rel)setUserRelation(name,{label:rel,closeness:100,note:bio});
+        toast('已创建自定义联系人：'+name);d.remove();Promise.resolve(self.render(document.getElementById('appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));
+      };
     };
-  };
 
-  d.querySelectorAll('#ac_tab [data-tab]').forEach(b=>b.onclick=()=>{
-    d.querySelectorAll('#ac_tab [data-tab]').forEach(x=>x.classList.toggle('on',x===b));
-    ({preset:renderPreset,custom:renderCustom,random:renderRandom}[b.dataset.tab])();
-  });
-  renderPreset();
-},
+    const renderRandom=()=>{
+      d.querySelector('#ac_body').innerHTML=`
+        <div class="hint" style="margin-bottom:10px">让 AI 按当前世界状态生成一位会出现在玩家生活里的 NPC。</div>
+        <button class="btn" id="rn_go">🎲 让贾维斯建档</button>
+        <div id="rn_out" style="margin-top:10px"></div>`;
+      d.querySelector('#rn_go').onclick=async()=>{
+        d.querySelector('#rn_out').innerHTML='<div class="loader"><div class="spin"></div>贾维斯建档中…</div>';
+        try{
+          const res=await ai([{role:'user',content:'按世界观与玩家人设，生成一个会出现在玩家生活里的 NPC。格式：姓名 ||| 性别 ||| 职业 ||| 一句话简介(25字内)'}],buildSystem('npc'),()=>'伊莱亚斯·陈 ||| 男 ||| 夜班工程师 ||| 斯塔克工业能源部，话少手巧');
+          const p=res.split('|||').map(x=>x.trim());
+          const name=p[0]||'神秘人',gender=p[1]||'—',job=p[2]||'',desc=p[3]||'';
+          const arr=store.contacts();
+          if(!arr.find(x=>x.name===name)){arr.push({name,desc,job,gender,affinity:0,custom:true});store.setContacts(arr);
+            WORLD.cast[name]={en:name,role:job,voice:desc,taboo:'不 OOC'};}
+          toast('已添加 '+name);d.remove();Promise.resolve(self.render(document.getElementById('appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));
+        }catch(e){toast(e.message);}
+      };
+    };
+
+    d.querySelectorAll('#ac_tab [data-tab]').forEach(b=>b.onclick=()=>{
+      d.querySelectorAll('#ac_tab [data-tab]').forEach(x=>x.classList.toggle('on',x===b));
+      ({preset:renderPreset,custom:renderCustom,random:renderRandom}[b.dataset.tab])();
+    });
+    renderPreset();
+  },
+
   settings(v, c){
-    // 从 store 中获取绝对最新的真实联系人对象，防止闭包脏读
     const targetName = c.name;
-const freshC = (store.contacts() || []).find(x => x.name === targetName) || c;
-const isTony = freshC.isTony || freshC.name === '托尼·斯塔克';
-const proxyFreq = (typeof freshC.proxyFreq === 'number') ? freshC.proxyFreq : 35; // 默认 35% 频率
+    const freshC = (store.contacts() || []).find(x => x.name === targetName) || c;
+    const isTony = freshC.isTony || freshC.name === '托尼·斯塔克';
+    const proxyFreq = (typeof freshC.proxyFreq === 'number') ? freshC.proxyFreq : 35;
     const currentTrigger = freshC.proacTrigger || 'immediate';
     const replyCount = freshC.replyCount || 2;
     const defaultBday = getContactBirthday(freshC.name);
@@ -8755,23 +8732,21 @@ const proxyFreq = (typeof freshC.proxyFreq === 'number') ? freshC.proxyFreq : 35
         </div>
 
         <div class="field" style="margin-top:6px">
-  <label>单次消息回复条数（1~5 条）: <b id="c_reply_val" style="color:var(--cyan)">${replyCount}</b></label>
-  <input type="range" id="c_reply_cnt" min="1" max="5" value="${replyCount}" style="width:100%">
-</div>
+          <label>单次消息回复条数（1~5 条）: <b id="c_reply_val" style="color:var(--cyan)">${replyCount}</b></label>
+          <input type="range" id="c_reply_cnt" min="1" max="5" value="${replyCount}" style="width:100%">
+        </div>
 
-${isTony ? `
-<!-- 托尼专属：管家代回频率调节 -->
-<div class="card" style="padding:10px;margin-top:10px;background:var(--panel2);border-left:3px solid var(--cyan)">
-  <div style="display:flex;justify-content:space-between;align-items:center">
-    <span style="font-size:12.5px;font-weight:700;color:var(--cyan)">🤖 管家代回频率 (${flags().ultronAfter ? '星期五' : '贾维斯'})</span>
-    <b id="c_proxy_val" style="color:var(--gold);font-family:var(--font-mono);font-size:13px">${proxyFreq}%</b>
-  </div>
-  <div class="hint" style="margin:4px 0 8px;font-size:10.5px">
-    拉至 <b>0%</b>：托尼亲自打字，绝不代发；拉至 <b>100%</b>：总是由管家语音转文字代录。
-  </div>
-  <input type="range" id="c_proxy_freq" min="0" max="100" step="5" value="${proxyFreq}" style="width:100%;accent-color:var(--cyan)">
-</div>
-` : ''}
+        ${isTony ? `
+        <div class="card" style="padding:10px;margin-top:10px;background:var(--panel2);border-left:3px solid var(--cyan)">
+          <div style="display:flex;justify-content:space-between;align-items:center">
+            <span style="font-size:12.5px;font-weight:700;color:var(--cyan)">🤖 管家代回频率 (${flags().ultronAfter ? '星期五' : '贾维斯'})</span>
+            <b id="c_proxy_val" style="color:var(--gold);font-family:var(--font-mono);font-size:13px">${proxyFreq}%</b>
+          </div>
+          <div class="hint" style="margin:4px 0 8px;font-size:10.5px">
+            拉至 <b>0%</b>：托尼亲自打字；拉至 <b>100%</b>：总是由管家语音转文字代录。
+          </div>
+          <input type="range" id="c_proxy_freq" min="0" max="100" step="5" value="${proxyFreq}" style="width:100%;accent-color:var(--cyan)">
+        </div>` : ''}
         
         <button class="btn" id="c_sv" style="margin-top:8px">保存设置</button>
         <div class="field" style="margin-top:10px">
@@ -8786,40 +8761,35 @@ ${isTony ? `
       
     d.querySelector('#c_reply_cnt').oninput=e=>{ d.querySelector('#c_reply_val').textContent = e.target.value; };
 
-// 监听代回频率滑块变化
-const proxySlider = d.querySelector('#c_proxy_freq');
-if (proxySlider) {
-  proxySlider.oninput = e => {
-    d.querySelector('#c_proxy_val').textContent = e.target.value + '%';
-  };
-}
-
-d.querySelector('#c_sv').onclick=()=>{
-  const cs=store.contacts();
-  const t=cs.find(x=>x.name===targetName);
-  if(t){
-    t.remark = d.querySelector('#c_remark').value.trim();
-    t.desc = d.querySelector('#c_desc').value;
-    t.affinity = Math.max(0, Math.min(200, parseInt(d.querySelector('#c_aff').value)||0));
-    t.birthday = d.querySelector('#c_birthday').value.trim();
-    t.proactive = d.querySelector('#c_proac').checked;
-    t.proacTrigger = d.querySelector('#c_proac_trigger').value;
-    t.idleMin = parseInt(d.querySelector('#c_idle_min').value) || 30;
-    t.idleTurns = parseInt(d.querySelector('#c_idle_turns').value) || 3;
-    t.replyCount = parseInt(d.querySelector('#c_reply_cnt').value) || 2;
-    
-    // 保存管家代回频率
-    if (isTony && proxySlider) {
-      t.proxyFreq = parseInt(proxySlider.value) || 0;
+    const proxySlider = d.querySelector('#c_proxy_freq');
+    if (proxySlider) {
+      proxySlider.oninput = e => { d.querySelector('#c_proxy_val').textContent = e.target.value + '%'; };
     }
 
-    store.setContacts(cs);
-    if(t.isTony) applyAffinity(t.affinity);
-  }
-  toast('联系人设置与备注已保存');
-  d.remove();
-  Promise.resolve(this.render($('#appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));
-};
+    d.querySelector('#c_sv').onclick=()=>{
+      const cs=store.contacts();
+      const t=cs.find(x=>x.name===targetName);
+      if(t){
+        t.remark = d.querySelector('#c_remark').value.trim();
+        t.desc = d.querySelector('#c_desc').value;
+        t.affinity = Math.max(0, Math.min(200, parseInt(d.querySelector('#c_aff').value)||0));
+        t.birthday = d.querySelector('#c_birthday').value.trim();
+        t.proactive = d.querySelector('#c_proac').checked;
+        t.proacTrigger = d.querySelector('#c_proac_trigger').value;
+        t.idleMin = parseInt(d.querySelector('#c_idle_min').value) || 30;
+        t.idleTurns = parseInt(d.querySelector('#c_idle_turns').value) || 3;
+        t.replyCount = parseInt(d.querySelector('#c_reply_cnt').value) || 2;
+        if (isTony && proxySlider) {
+          t.proxyFreq = parseInt(proxySlider.value) || 0;
+        }
+        store.setContacts(cs);
+        if(t.isTony) applyAffinity(t.affinity);
+      }
+      toast('联系人设置与备注已保存');
+      d.remove();
+      Promise.resolve(this.render($('#appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));
+    };
+
     const del=d.querySelector('#c_del');
     if(del) del.onclick=()=>{
       if(!confirm('删除联系人？'))return;
@@ -8828,499 +8798,315 @@ d.querySelector('#c_sv').onclick=()=>{
       d.remove();this.view='list';Promise.resolve(this.render($('#appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));
     };
   },
-      async send(v, text) {
-  const self = this, f = flags();
-  const targetPeer = self.cur; // 锁定本次发送的目标联系人，防止异步中途串人
-  if (!targetPeer) return;
-  self.last = text;
-  let responder = targetPeer;
-  if (targetPeer === '贾维斯' && f.ultronAfter) responder = '幻视';
 
-  const repaintIfHere = () => {
-    const host = document.getElementById('appBody') || v;
-    if (currentApp === 'messages' && self.view === 'chat' && self.cur === targetPeer && host) {
-      try { self.render(host); } catch (e) { console.error('[chat render fail]', e); }
-    }
-  };
-
-  // 1. 立即强制落库玩家发送的消息
-  let chats = store.chats();
-  chats[targetPeer] = chats[targetPeer] || [];
-  chats[targetPeer].push({
-    role: 'me',
-    content: text,
-    time: storyMsgTime(),
-    timestamp: Date.now(),
-    read: false,
-    delivered: true
-  });
-  store.setChats(chats);
-  repaintIfHere();
-
-  const sleep = ms => new Promise(r => setTimeout(r, ms));
-  const c0 = (store.contacts().find(x => x.name === targetPeer) || { affinity: 0 });
-  const readDelay = 350;
-
-  let isTonyProxy = false, proxyAI = f.ultronAfter ? '星期五' : '贾维斯';
-  const proxyChance = (typeof c0.proxyFreq === 'number' ? c0.proxyFreq : 35) / 100;
-  isTonyProxy = (targetPeer === '托尼·斯塔克') && (Math.random() < proxyChance);
-
-  // 过滤掉撤回/空文本/纯系统占位的气泡，避免多轮后污染 AI 上下文导致返回空
-  const recent = (store.chats()[targetPeer] || [])
-    .filter(m => !m.recalled && m.content && String(m.content).trim())
-    .slice(-14)
-    .map(m => ({
-      role: m.role === 'me' ? 'user' : 'assistant',
-      content: String(m.content || '').trim()
-    }));
-
-    let promptExtra = `你现在扮演【${responder}】。${castText(responder)}`;
-  promptExtra += `\n【回复条数要求】：请务必输出刚好 ${c0.replyCount || 2} 条简短消息，每条之间必须严格用 || 隔开！绝对不要输出空内容！`;
-
-  // 🌟 核心根治：彻底区分纯英文与纯中文模式，绝对禁止混杂
-  if (self.langMode === 'en') {
-    promptExtra += `\n【CRITICAL LANGUAGE DIRECTIVE - 100% PURE ENGLISH ONLY】:
-Current chat is in ENGLISH-ONLY mode. Even if the user spoke Chinese, you MUST reply EXCLUSIVELY in authentic, natural, conversational English fitting your character persona!
-ABSOLUTELY DO NOT output any Chinese characters, translations, or pinyin. Not a single Chinese word is allowed! Violating this rule will crash the interface!`;
-  } else {
-    promptExtra += `\n【当前处于纯中文模式】：必须 100% 使用地道自然的纯中文口语回复，严禁输出任何英文字词与英文翻译！`;
-  }
-
-  if (isTonyProxy) {
-    promptExtra += self.langMode === 'en'
-      ? `\n[MANDATORY FORMAT]: Dictated via [${proxyAI}] speech-to-text! Must strictly begin with: "{Voice to text} ..."`
-      : `\n【重要形式要求】：由【${proxyAI}】进行语音转文字代录发送！代发格式必须严格遵循："｛语音转文字｝……"`;
-  }
-
-  const sys = buildSystem('chat', promptExtra);
-
-  // 显示已读与正在输入状态
-  await sleep(readDelay);
-  chats = store.chats();
-  const curList = chats[targetPeer] || [];
-  for (let k = curList.length - 1; k >= 0; k--) {
-    if (curList[k].role === 'me') { curList[k].read = true; break; }
-  }
-  store.setChats(chats);
-
-  const th0 = document.querySelector('#thread');
-  let typing = null;
-  if (th0 && currentApp === 'messages' && self.cur === targetPeer) {
-    typing = document.createElement('div');
-    typing.className = 'bub them typing-bub';
-    typing.id = 'typing';
-    typing.innerHTML = '<i></i><i></i><i></i> 正在输入…';
-    th0.appendChild(typing);
-    th0.scrollTop = th0.scrollHeight;
-  }
-
-  // 执行 AI 调用；若接口报错或返回空，给明确提示并降级为角色本地台词，绝不让回复凭空消失
-  let res = '';
-  try {
-    res = await callAI(recent.length ? recent : [{ role: 'user', content: text }], sys, 'social');
-  } catch (err) {
-    if (typing) typing.remove();
-    const classified = classifyAPIError(err, apiCfg('social'));
-    toast(`⚠️ [${classified.code}] ${classified.title} · 已使用角色本地回应`);
-    res = localReply(responder, text);
-  }
-
-  if (typing) typing.remove();
-  if (!res || !String(res).trim()) {
-    res = localReply(responder, text);
-  }
-
-     // 清洗并提取纯英文及伴随翻译
-  let cleaned = cleanSlur(String(res)).trim();
-  let msgs = cleaned.split(/\|\|\|?/).map(x => x.trim()).filter(Boolean);
-  if (!msgs.length) {
-    msgs = cleaned.split(/\r?\n\r?\n/).map(x => x.trim()).filter(Boolean);
-  }
-  if (!msgs.length) {
-    msgs = [cleaned || (self.langMode === 'en' ? "Understood." : localReply(responder, text))];
-  }
-
-  // 🌟 核心处理：逐条解析消息，如果含有中文翻译，将英文与译文分离，杜绝多余空行残留
-  const parsedMsgs = msgs.map(rawMsg => {
-    let enText = rawMsg;
-    let zhTrans = '';
-
-    // 情况 1: 格式为 "English" (中文) 或 *"English"*(中文)
-    const bracketMatch = rawMsg.match(/\*?"([^"]+)"\*?\s*[（(]([^）)]+)[）)]/);
-    if (bracketMatch) {
-      enText = bracketMatch[1].trim();
-      zhTrans = bracketMatch[2].trim();
-    } else if (self.langMode === 'en') {
-      // 情况 2: 英文段落后跟着换行中文翻译
-      const lines = rawMsg.split(/\r?\n+/).map(l => l.trim()).filter(Boolean);
-      const enLines = lines.filter(l => !/[\u4e00-\u9fa5]/.test(l));
-      const zhLines = lines.filter(l => /[\u4e00-\u9fa5]/.test(l));
-      if (enLines.length && zhLines.length) {
-        enText = enLines.join(' ');
-        zhTrans = zhLines.join(' ').replace(/^["“”'‘]+|["“”'’]+$/g, '');
-      } else if (enLines.length) {
-        enText = enLines.join(' ');
-      }
-    }
-
-    // 彻底清除孤立的多余换行与残留单引号
-    enText = enText.replace(/\r?\n+/g, ' ').replace(/^\s*["“”']+|["“”']+\s*$/g, '').trim();
-    return { enText, zhTrans };
-  });
-
-  for (let i = 0; i < parsedMsgs.length; i++) {
-    const item = parsedMsgs[i];
-    const freshChats = store.chats();
-    freshChats[targetPeer] = freshChats[targetPeer] || [];
-    freshChats[targetPeer].push({
-      role: 'them',
-      who: isTonyProxy ? `${proxyAI}代录` : (responder === '幻视' && targetPeer === '贾维斯' ? '幻视（代回）' : responder),
-      content: item.enText,
-      translation: item.zhTrans || '', // 自动挂载分离好的译文
-      time: storyMsgTime(),
-      timestamp: Date.now() + i
+  async ensureTranslations(v){
+    const self=this;
+    const name=self.cur;
+    if(!name)return false;
+    const allChats = store.chats();
+    const arr = allChats[name] || [];
+    const need=[];
+    let preMatched = false;
+    arr.forEach((m,idx)=>{
+      if(!m||m.recalled||m.isGift||m.isPay||m.isRedPacket)return;
+      if(m.translation)return;
+      const text=String(m.content||'').trim();
+      if(!text)return;
+      const bm=text.match(/\*?"([^"]+)"\*?\s*[（(]([^）)]+)[）)]/);
+      if(bm){ m.translation=bm[2].trim(); preMatched=true; return; }
+      const stripped=text.replace(/\{[^}]*\}/g,' ').trim();
+      const hasEn=/[A-Za-z]{2,}(?:[\s,.'!?\-:;"'’‘“”]+[A-Za-z]{2,}){2,}/.test(stripped);
+      const hasCn=/[\u4e00-\u9fa5]/.test(stripped);
+      if(hasEn&&!hasCn)need.push({idx,text});
     });
-    store.setChats(freshChats);
-    repaintIfHere();
-    if (i < parsedMsgs.length - 1) await sleep(380);
-  }
-  repaintIfHere();
+    if(preMatched) store.setChats(allChats); // ✅ 安全存入当前修改
+    if(!need.length)return false;
 
-  // ④ 偶发撤回：仅当本轮对方回复了 >= 2 条消息时才允许撤回最后一条，绝不把唯一一条回复吞掉！
-  if (msgs.length >= 2 && Math.random() < 0.08) {
-    await sleep(1100);
-    const ch = store.chats(), a3 = ch[targetPeer] || [];
-    for (let j = a3.length - 1; j >= 0; j--) {
-      const m = a3[j];
-      if (m && m.role === 'them' && !m.recalled && m.content) {
-        m.orig = m.content; m.content = ''; m.recalled = true; m.recalledBy = responder;
-        ch[targetPeer] = a3; store.setChats(ch);
-        repaintIfHere(); toast(responder + ' 撤回了一条消息');
-        break;
-      }
-    }
-  }
-    // 方舟臻选 · 对方可能赠送礼物（严格基于聊天内容语义与角色画像精准选品）
-try {
-  const giftCfg = emGiftCfg();
-  const contact = store.contacts().find(x => x.name === targetPeer);
-  if (giftCfg.enabled && contact && !isAI(targetPeer)) {
-    const aff = contact.affinity || 0;
-    if (aff >= giftCfg.affThreshold) {
-      const wealth = emWealthOf(targetPeer);
-      const hit = Math.random() * 100 < (wealth.giftChance || giftCfg.baseChance);
-      
-      // 触发判定：消息含需求、心仪、生理疲态、纪念节点等
-      const kw = /想要|喜欢|好想|买不起|有点贵|送我|生日|纪念|累|困|没睡|疼|伤|饿|渴|冷|坏了|修|借我|好看/.test(text);
-      
-      if (hit || kw) {
-        const minP = wealth.minGift || 0;
-        const maxBudget = Math.max(minP + 10, wealth.total * 0.35);
-        const allGoods = emAllGoods().filter(g => !g.isCraft && g.cat !== 'craft_foods' && g.price >= minP && g.price <= maxBudget);
-
-        // ====== 核心语义路由器：根据玩家上文内容，筛选对应匹配的品类 ======
-        const targetCats = new Set();
-        if (/咖啡|困|提神|熬夜|没睡|通宵|好累/.test(text)) {
-          targetCats.add('drink'); targetCats.add('food'); targetCats.add('misc');
-        } else if (/饿|吃|餐|饭|披萨|零食|甜点|卷饼/.test(text)) {
-          targetCats.add('food'); targetCats.add('drink');
-        } else if (/酒|喝一杯|庆祝|敬你|痛快/.test(text)) {
-          targetCats.add('drink');
-        } else if (/伤|疼|包扎|撞了|摔了|流血|药/.test(text)) {
-          targetCats.add('gear'); targetCats.add('misc');
-        } else if (/冷|衣服|穿|外套|大衣|换季|羽绒/.test(text)) {
-          targetCats.add('fashion');
-        } else if (/手链|项链|戒指|首饰|礼物|纪念日|漂亮|好看|心动/.test(text)) {
-          targetCats.add('jewel'); targetCats.add('watch'); targetCats.add('misc');
-        } else if (/车|走不动|堵车|赶时间|接我|跑车/.test(text)) {
-          targetCats.add('car');
-        } else if (/电脑|代码|屏幕|全息|算法|设备|芯片|黑科技/.test(text)) {
-          targetCats.add('tech'); targetCats.add('gear');
-        } else if (/弓|箭|瞄准|巡逻|防弹|任务|武器|靶/.test(text)) {
-          targetCats.add('gear');
-        }
-
-        // 1. 优先找【品类命中上下文】且【在该角色偏好列表中】的精准商品
-        let candidatePool = [];
-        if (targetCats.size > 0) {
-          candidatePool = allGoods.filter(g => targetCats.has(g.cat) && (g.likes || []).includes(targetPeer));
-          // 若没有角色专属偏好，放宽至该品类下所有商品
-          if (!candidatePool.length) {
-            candidatePool = allGoods.filter(g => targetCats.has(g.cat));
-          }
-        }
-
-        // 2. 如果玩家没有聊特定物品，但命中了送礼概率，则必须从【该角色专属常购/偏好】中挑选，绝不全库盲抽
-        if (!candidatePool.length) {
-          candidatePool = allGoods.filter(g => (g.likes || []).includes(targetPeer));
-        }
-
-        // 3. 最终兜底：如果该角色连偏好商品都没有，才从常购类别中取
-        if (!candidatePool.length) {
-          const charHabits = new Set(wealth.habits || []);
-          candidatePool = allGoods.filter(g => charHabits.has(g.cat));
-        }
-
-        if (candidatePool.length) {
-          const pick = candidatePool[Math.floor(Math.random() * candidatePool.length)];
-
-          if (pick.price <= wealth.total) {
-            emSetWealth(targetPeer, { total: wealth.total - pick.price });
-            emAddInventory({
-              id: 'inv' + Date.now(),
-              goodId: pick.id,
-              from: targetPeer,
-              to: 'me',
-              time: nowTime(),
-              msg: `因聊天中提到“${text.slice(0, 18)}”而赠送`
-            });
-
-            // 按角色与具体物品智能生成贴合语境的送礼随笔附言
-            let giftCardMsg = '';
-            if (/咖啡|困|提神/.test(text) && pick.cat === 'drink') {
-              giftCardMsg = targetPeer === '托尼·斯塔克' ? '别喝速溶了，这罐豆子刚烘出来。' : '看你犯困，顺手给你带的。';
-            } else if (/饿|吃/.test(text)) {
-              giftCardMsg = '看你刚才嚷嚷饿，热量够撑到明早。';
-            } else if (/伤|疼/.test(text)) {
-              giftCardMsg = '拿去用，别硬撑着。';
-            } else if (pick.cat === 'car') {
-              giftCardMsg = '钥匙在前台，自己去车库开。';
-            } else if (pick.cat === 'tech') {
-              giftCardMsg = '新调好的备件，顺手给你的终端配上了。';
-            } else {
-              giftCardMsg = targetPeer === '托尼·斯塔克' ? '随手拿的。别用那种眼神看我。' : '刚才聊到，觉得适合你就送过来了。';
-            }
-
-            const ch2 = store.chats(), a4 = ch2[targetPeer] || [];
-            a4.push({
-              role: 'them',
-              who: targetPeer,
-              content: `（送出礼物：${pick.name}）`,
-              time: storyMsgTime(),
-              isGift: true,
-              giftId: pick.id,
-              giftName: pick.name,
-              giftIco: pick.ico || '🎁',
-              giftPrice: pick.price,
-              giftMsg: giftCardMsg
-            });
-            ch2[targetPeer] = a4;
-            store.setChats(ch2);
-            repaintIfHere();
-            banner('🎁 ' + targetPeer + ' 送来了礼物', `${pick.name} · “${giftCardMsg}”`, () => openApp('emporium'));
-          }
-        }
-      }
-    }
-  }
-} catch (e) {
-  console.warn('Gift delivery error:', e);
-}
-        // 联系人主动发转账 / 红包
-    try {
-      const contact = store.contacts().find(x => x.name === targetPeer);
-      const wealth = emWealthOf(targetPeer);
-      if (contact && !isAI(targetPeer) && wealth.total > 500) {
-        const moneyKw = /没钱|好穷|借钱|报销|红包|转点|零花钱|资助/.test(text);
-        if (moneyKw && (contact.affinity || 0) >= 31) {
-          const isHb = /红包/.test(text);
-          const amt = targetPeer === '托尼·斯塔克' 
-            ? (Math.floor(Math.random() * 5) + 1) * 10000 
-            : Math.min(Math.floor(wealth.total * 0.05), Math.max(50, (wealth.avg || 200)));
-          if (amt > 0 && amt <= wealth.total) {
-            emSetWealth(targetPeer, { total: wealth.total - amt });
-
-            // 按联系人人设生成专属转账/红包附语
-            const charNotes = {
-              '托尼·斯塔克': {
-                pay: ['零钱。别用那种眼神看我。', '去买点好的，顺便把账单烧了。', '封口费。别让佩珀知道。', '记斯塔克工业研发损耗账上。'],
-                hb: ['拿去花，买什么都别向我汇报。', '小玩意。', '给你的，别声张。']
-              },
-              '小辣椒': {
-                pay: ['已走特别审批流程，注意留存发票。', '先垫上，不够再跟我说。', '应急用，别省着。'],
-                hb: ['辛苦了，犒劳一下自己。', '新年快乐，注意休息。']
-              },
-              '罗迪': {
-                pay: ['空军津贴预支，别问哪来的。', '拿去应个急，下不为例啊。', '兄弟之间不说这个，拿着用。'],
-                hb: ['请你喝一杯，算我的。', '拿着，保密条例第一条。']
-              },
-              '哈皮': {
-                pay: ['老板不知道，我私人借你的。', '先拿着，别耽误正事。', '发票收好，回头我想办法走账。'],
-                hb: ['加鸡腿的钱，收好。', '一点心意，别嫌少。']
-              },
-              '史蒂夫·罗杰斯': {
-                pay: ['如果遇到困难随时告诉我，这个你先收下。', '互相帮一把是应该的。', '不用有负担，先渡过难关。'],
-                hb: ['祝一切顺利。', '小小心意，希望能帮上忙。']
-              },
-              '娜塔莎·罗曼诺夫': {
-                pay: ['无痕账户转出，查不到来源，放心用。', '欠我一个人情，记账上了。', '紧急备用金，别买没用的。'],
-                hb: ['收下吧，红发女巫都猜不到我有这个。', '给你了就是你的。']
-              },
-              '布鲁斯·班纳': {
-                pay: ['上周的咨询费结余……希望对你有用。', '我平时用不上钱，你拿着吧。', '请收下，别让我太紧张。'],
-                hb: ['买点喜欢的东西，让自己放松一下。', '一点心意。']
-              },
-              '彼得·帕克': {
-                pay: ['我兼职刚结了工资！虽然不多……给你！', '那个、你先拿着用！不要跟我客气！', '梅姨多给了我这个月零花钱，分你一半！'],
-                hb: ['大吉大利！蜘蛛侠特供！', '虽然只有一点点，但是我的心意！']
-              },
-              '死侍': {
-                pay: ['哥刚去敲诈了个反派，见者有份拿去浪！', '快收下！趁哥还没后悔买奇米秋林！', '赃款，洗白了，随便花别客气宝贝儿～'],
-                hb: ['恭喜发财！不收就炸你家马桶！', '来自死侍大爷的爱意暴击！']
-              },
-              '斯科特·朗': {
-                pay: ['上个月安保公司分红！给你应个急！', '别跟我客气，哥们以前劫富现在济贫！'],
-                hb: ['蚂蚁虽小也是肉！大吉大利！']
-              },
-              '巴基·巴恩斯': {
-                pay: ['收下。我不擅长说客套话。', '抚恤金用不上。拿去。'],
-                hb: ['拿着。', '平安。']
-              },
-              '山姆·威尔逊': {
-                pay: ['退伍兵应急互助金，收好了兄弟。', '先顶一阵子，不够吱声。'],
-                hb: ['一点小心意，别客气。']
-              },
-              '斯蒂芬·斯特兰奇': {
-                pay: ['这笔开销在所有未来分支里都是最优解。', '不用感谢，维山帝不计较这些。'],
-                hb: ['至尊法师的世俗赠礼，收好。']
-              },
-              '彼得·奎尔': {
-                pay: ['宇宙赏金折算成地球币了，别嫌少！', '掠夺者义气，拿着！'],
-                hb: ['这钱比卡带还烫手，送你了！']
-              },
-              '梅·帕克': {
-                pay: ['孩子，拿着这个，在外面千万别委屈自己。', '阿姨的一点心意，买点好吃的。'],
-                hb: ['平平安安，多吃点好的。']
-              },
-              '洛基': {
-                pay: ['凡人的碎银罢了。赏你的，收下吧。', '别误会，只是觉得你窘迫的样子有些无趣。'],
-                hb: ['神明的施舍，你该感到荣幸。']
-              }
-            };
-
-            const pool = charNotes[targetPeer] 
-              ? (isHb ? charNotes[targetPeer].hb : charNotes[targetPeer].pay)
-              : null;
-            const fallbackNote = isHb ? '一点心意，大吉大利' : '拿去应个急，别客气';
-            const selectedNote = pool 
-              ? pool[Math.floor(Math.random() * pool.length)] 
-              : fallbackNote;
-
-            const ch2 = store.chats(), a4 = ch2[targetPeer] || [];
-            a4.push({
-              role: 'them',
-              who: targetPeer,
-              content: `（${targetPeer}发来了${isHb ? '红包' : '转账'}）`,
-              [isHb ? 'isRedPacket' : 'isPay']: true,
-              amount: amt,
-              note: selectedNote,
-              claimed: false,
-              time: storyMsgTime()
-            });
-            ch2[targetPeer] = a4; store.setChats(ch2);
-            repaintIfHere();
-            banner(`${isHb ? '🧧' : '💸'} ${targetPeer} 发来了${isHb ? '红包' : '转账'}`, `${emFmtPrice(amt)} · 点击领取`, () => {
-              openApp('messages'); apps.messages.cur = targetPeer; apps.messages.view = 'chat'; safeRender('messages', $('#appBody'));
-            });
-          }
-        }
-      }
-    } catch (e) {showErr('E-CHAT-003');}
-    // 心声随对话一起生成：弹窗显示并存入档案，不再单独产出
+    toast(`正在翻译 ${need.length} 条英文消息…`);
     try{
-      const ctxArr=(store.chats()[targetPeer]||[]).slice(-4).map(m=>m.content).filter(Boolean);
-      const hv=await genHeartVoice(targetPeer,ctxArr.join(' '));
-      if(hv){
-        showHeartPopup(targetPeer,hv);
-        if(currentApp==='messages'&&self.view==='chat')repaintIfHere();
+      const sys=`你是高级漫威影视对白翻译官。请将用户给出的英文对话逐条翻译成地道、口语化、符合角色语境的中文。
+严格按每行一条输出，格式为：序号 ||| 中文译文
+禁止输出任何解释说明！`;
+      const userPrompt=need.map(it=>`${it.idx} ||| ${it.text}`).join('\n');
+      const res=await callAI([{role:'user',content:userPrompt}],sys,'summary');
+      const map={};
+      String(res||'').split(/\r?\n/).forEach(line=>{
+        const parts=line.split('|||').map(s=>s.trim());
+        if(parts.length>=2){
+          const i=parseInt(parts[0]);
+          const t=parts[1].replace(/^[0-9A-Za-z\.\s、]+/,'').trim();
+          if(!isNaN(i)&&t)map[i]=t;
+        }
+      });
+      saveChatTranslations(name,map);
+      return true;
+    }catch(e){
+      toast('翻译失败：'+String((e&&e.message)||e).slice(0,40));
+      return false;
+    }
+  },
+
+    async autoTranslateLast(v){
+    const self = this;
+    if(!self.showInBubbleTrans) return;
+    const name = self.cur;
+    if(!name) return;
+    const allChats = store.chats();
+    const arr = allChats[name] || [];
+    if(!arr.length) return;
+
+    // 扫描末尾最多 5 条、且尚未翻译的对方英文消息
+    const targets = [];
+    for(let i = arr.length - 1; i >= Math.max(0, arr.length - 5); i--){
+      const m = arr[i];
+      if(m && m.role === 'them' && !m.translation && m.content && !m.recalled && !m.isGift && !m.isPay){
+        const stripped = String(m.content).replace(/\{[^}]*\}/g,' ');
+        const hasEn = /[A-Za-z]{2,}(?:[\s,.'!?\-:;"'’‘“”]+[A-Za-z]{2,}){2,}/.test(stripped);
+        const hasCn = /[\u4e00-\u9fa5]/.test(stripped);
+        if(hasEn && !hasCn) targets.push({ idx: i, text: m.content.trim() });
+      }
+    }
+    if(!targets.length) return;
+
+    try{
+      const sys = `你是漫威影视对白翻译官。将用户给出的英文对话逐条翻译成地道中文。严格按格式输出，每行一条：序号 ||| 中文译文。不要任何解释。`;
+      const prompt = targets.map(t => `${t.idx} ||| ${t.text}`).join('\n');
+      const res = await callAI([{ role: 'user', content: prompt }], sys, 'summary');
+      let changed = false;
+      String(res || '').split(/\r?\n/).forEach(line => {
+        const parts = line.split('|||').map(s => s.trim());
+        if(parts.length >= 2){
+          const i = parseInt(parts[0]);
+          const t = parts[1].replace(/^[0-9A-Za-z\.\s、]+/,'').trim();
+          if(!isNaN(i) && t && arr[i]){
+            arr[i].translation = t;
+            changed = true;
+          }
+        }
+      });
+      if(changed){
+        store.setChats(allChats);
+        if(currentApp === 'messages' && self.cur === name) self.render(v);
       }
     }catch(e){}
-// ★ 社交联动 · 聊天后角色可能顺手发条动态（含全套互评评论与点赞）
-try{
-  const slc=socialLinkCfg();
-  if(slc.enabled&&!isAI(targetPeer)&&Math.random()*100<slc.chatToPostChance){
-    setTimeout(async()=>{
-      const posterName = targetPeer;
-      const sys2=buildSystem('social',`你扮演【${posterName}】，刚和玩家聊过天。顺手在 Twitter 发一条与刚才聊天氛围相关但不直接复述对话的短动态（30~80字，口语化，符合 ${flags().year} 年的网络语境）。只输出推文正文，不要引号。`);
-      const tx=await ai([{role:'user',content:`刚才聊了：${text.slice(0,80)}\n发帖人：${posterName}`}],sys2,
-        ()=>'今晚的实验室比平时安静一档。没什么特别的——只是记一下。','social');
-      
-      const cleanPostText = tx.replace(/^["'“‘]|["'”’]$/g,'').trim();
-      const meName = store.profile().name || '我';
-      const otherContacts = visibleContacts().map(c=>c.name).filter(n=>n !== posterName && n !== meName);
-      
-      // 1. 先生成动态并推入库
-      const postObj = {
-        name: posterName,
-        handle: '@' + posterName.replace(/[·\s]/g,'').toLowerCase().slice(0,10),
-        text: cleanPostText,
-        likes: Math.floor(Math.random() * 80) + 18,
-        liked: false,
-        comments: [],
-        time: nowTime()
-      };
+  },
 
-      const ps=store.posts();
-      ps.twitter=ps.twitter||[];
-      ps.twitter.unshift(postObj);
-      store.setPosts(ps);
+  async send(v, text) {
+    const self = this, f = flags();
+    const targetPeer = self.cur;
+    if (!targetPeer) return;
+    self.last = text;
+    let responder = targetPeer;
+    if (targetPeer === '贾维斯' && f.ultronAfter) responder = '幻视';
 
-      banner('𝕏 社交联动', posterName + ' 顺手发了一条动态', ()=>openApp('twitter'));
+    const repaintIfHere = () => {
+      const host = document.getElementById('appBody') || v;
+      if (currentApp === 'messages' && self.view === 'chat' && self.cur === targetPeer && host) {
+        try { self.render(host); } catch (e) { console.error('[chat render fail]', e); }
+      }
+    };
 
-      // 2. 紧接着驱动 AI 生成 3~5 条评论（包含具名英雄之间的互评）
-      try {
-        const commentCount = Math.floor(Math.random() * 3) + 3; // 3~5 条
-        const sysComments = buildSystem('social', `社交平台 Twitter 上，【${posterName}】发了一条新推文：“${cleanPostText}”。
-请生成 ${commentCount} 条评论。
-【互评要求】：
-1. 评论者主要从以下在册英雄角色中挑选：${otherContacts.slice(0, 6).join('、')}，以及 1~2 位带有真实网感英文 ID 的普通网友（如 @arc_reactor_stan、@queens_guy）；
-2. 其中至少有 2 条必须是具名英雄之间的直接互评对话（例如角色 A 调侃/质问发帖人，角色 B 紧接着回复角色 A 拆台）；
-3. 严格遵循每行一条格式：发件人 ||| 内容（15~35字）；
-4. 评论者绝对不能包含玩家本人「${meName}」。`);
+    let chats = store.chats();
+    chats[targetPeer] = chats[targetPeer] || [];
+    chats[targetPeer].push({
+      role: 'me',
+      content: text,
+      time: storyMsgTime(),
+      timestamp: Date.now(),
+      read: false,
+      delivered: true
+    });
+    store.setChats(chats);
+    repaintIfHere();
 
-        const commentRes = await ai(
-          [{ role: 'user', content: `请为【${posterName}】的这条动态生成评论区互评互动。` }],
-          sysComments,
-          () => {
-            const c1 = otherContacts[0] || '托尼·斯塔克';
-            const c2 = otherContacts[1] || '史蒂夫·罗杰斯';
-            return `${c1} ||| 看来有人终于愿意离开通讯界面了？\n${c2} ||| 我们刚才在简报室说的事情你还没签字。\n${c1} ||| @${c2} 别扫兴，队长，他难得发一次动态。\n@ny_watcher_99 ||| 前排围观复联日常打卡！`;
-          },
-          'social'
-        );
+    const sleep = ms => new Promise(r => setTimeout(r, ms));
+    const c0 = (store.contacts().find(x => x.name === targetPeer) || { affinity: 0 });
 
-        const newComments = [];
-        String(commentRes).split('\n').filter(l => l.includes('|||')).slice(0, commentCount).forEach(l => {
-          const [u, ctext] = l.split('|||').map(x => x.trim());
-          if (u && ctext && u !== meName) {
-            newComments.push({ user: u, text: ctext });
+    let isTonyProxy = false, proxyAI = f.ultronAfter ? '星期五' : '贾维斯';
+    const proxyChance = (typeof c0.proxyFreq === 'number' ? c0.proxyFreq : 35) / 100;
+    isTonyProxy = (targetPeer === '托尼·斯塔克') && (Math.random() < proxyChance);
+
+    const recent = (store.chats()[targetPeer] || [])
+      .filter(m => !m.recalled && m.content && String(m.content).trim())
+      .slice(-14)
+      .map(m => ({
+        role: m.role === 'me' ? 'user' : 'assistant',
+        content: m.role === 'me' 
+          ? String(m.content || '').trim()
+          : `[${targetPeer} 本人说的]${String(m.content || '').trim()}`
+      }));
+
+    let memBlock = '';
+    try {
+      const hits = hybridMemorySearch(text, { contact: targetPeer, finalTop: 6 });
+      if (hits.length) {
+        memBlock = '\n【你与玩家的长期记忆（仅限你和玩家之间，严禁当作其他角色的经历）】\n'
+          + hits.map(h => '· [' + (h.item._type || '') + '] ' + String(h.item.text || '').replace(/\s+/g, ' ').slice(0, 160)).join('\n');
+      }
+    } catch (e) {}
+
+    let promptExtra = `【回复条数要求】：请务必输出刚好 ${c0.replyCount || 2} 条简短消息，每条之间必须严格用 || 隔开！绝对不要输出空内容！`;
+    promptExtra += memBlock;
+
+    const isZh = self.langMode === 'zh';
+    if (self.langMode === 'en') {
+      promptExtra += `\n【CRITICAL LANGUAGE DIRECTIVE · BILINGUAL OUTPUT】:
+Current chat is in ENGLISH mode. For EVERY message you output, you MUST use this exact format:
+English sentence ||| 对应的中文翻译
+Separate multiple messages with || (two bars). NEVER output Chinese alone. NEVER omit the ||| translation.`;
+    } else {
+      promptExtra += `\n【当前处于纯中文模式】：必须 100% 使用地道自然的纯中文口语回复，严禁输出任何英文字词与英文翻译，严禁出现 ||| 分隔符！`;
+    }
+
+    if (isTonyProxy) {
+      promptExtra += isZh
+        ? `\n【重要形式要求】：由【${proxyAI}】进行语音转文字代录发送！格式必须以 "｛语音转文字｝" 开头。`
+        : `\n[MANDATORY FORMAT]: Dictated via [${proxyAI}] speech-to-text. Each message must start with "{Voice to text} ".`;
+    }
+
+    promptExtra += `\n【对话历史归属铁律】：上方的 assistant 历史全部是【${responder}】本人以前说过的话，严禁把其他角色的经历和台词套在自己身上。`;
+
+    const sys = buildSystem('chat', promptExtra, { solo: responder });
+
+    await sleep(350);
+    chats = store.chats();
+    const curList = chats[targetPeer] || [];
+    for (let k = curList.length - 1; k >= 0; k--) {
+      if (curList[k].role === 'me') { curList[k].read = true; break; }
+    }
+    store.setChats(chats);
+
+    const th0 = document.querySelector('#thread');
+    let typing = null;
+    if (th0 && currentApp === 'messages' && self.cur === targetPeer) {
+      typing = document.createElement('div');
+      typing.className = 'bub them typing-bub';
+      typing.id = 'typing';
+      typing.innerHTML = '<i></i><i></i><i></i> 正在输入…';
+      th0.appendChild(typing);
+      th0.scrollTop = th0.scrollHeight;
+    }
+
+    let res = '';
+    try {
+      res = await callAI(recent.length ? recent : [{ role: 'user', content: text }], sys, 'social');
+    } catch (err) {
+      if (typing) typing.remove();
+      const classified = classifyAPIError(err, apiCfg('social'));
+      toast(`⚠️ [${classified.code}] ${classified.title} · 已使用本地回应`);
+      res = localReply(responder, text);
+    }
+
+    if (typing) typing.remove();
+    if (!res || !String(res).trim()) res = localReply(responder, text);
+
+    const otherRecent = new Set();
+    try {
+      const allChats = store.chats();
+      Object.keys(allChats).forEach(nm => {
+        if (nm === targetPeer) return;
+        (allChats[nm] || []).slice(-6).forEach(m => {
+          if (m.role === 'them' && m.content) {
+            const k = String(m.content).replace(/\s+/g, '').slice(0, 24);
+            if (k.length >= 10) otherRecent.add(k);
           }
         });
+      });
+    } catch (e) {}
 
-        // 写入评论并持久化
-        if (newComments.length) {
-          const freshPosts = store.posts();
-          if (freshPosts.twitter && freshPosts.twitter[0] && freshPosts.twitter[0].text === cleanPostText) {
-            freshPosts.twitter[0].comments = newComments;
-            store.setPosts(freshPosts);
-            // 若用户此时正在看 Twitter，即时刷新界面
-            if (currentApp === 'twitter') {
-              try { apps.twitter.render($('#appBody')); } catch(e){}
-            }
-          }
+    let cleaned = cleanSlur(String(res)).trim();
+    let rawMsgs = cleaned.split('||').map(x => x.trim()).filter(Boolean);
+    if (!rawMsgs.length) rawMsgs = cleaned.split(/\r?\n\r?\n/).map(x => x.trim()).filter(Boolean);
+    if (!rawMsgs.length) rawMsgs = [cleaned || localReply(responder, text)];
+
+    const parsedMsgs = [];
+    rawMsgs.forEach(rawMsg => {
+      let enText = rawMsg, zhTrans = '';
+
+      if (rawMsg.includes('|||')) {
+        const parts = rawMsg.split('|||').map(x => x.trim());
+        enText = parts[0] || '';
+        zhTrans = parts.slice(1).join(' ').trim();
+      } else {
+        const bm = rawMsg.match(/\*?"([^"]+)"\*?\s*[（(]([^）)]+)[）)]/);
+        if (bm) { enText = bm[1].trim(); zhTrans = bm[2].trim(); }
+        else if (self.langMode === 'en') {
+          const lines = rawMsg.split(/\r?\n+/).map(l => l.trim()).filter(Boolean);
+          const enLines = lines.filter(l => !/[\u4e00-\u9fa5]/.test(l));
+          const zhLines = lines.filter(l => /[\u4e00-\u9fa5]/.test(l));
+          if (enLines.length) enText = enLines.join(' ');
+          if (zhLines.length) zhTrans = zhLines.join(' ').replace(/^["“”'‘]+|["“”'’]+$/g, '');
         }
-      } catch (err) {
-        console.warn('[社交联动生成评论失败]', err);
       }
 
-    }, 4000 + Math.random() * 4000);
-  }
-}catch(e){}
+      enText = enText.replace(/\r?\n+/g, ' ').replace(/^\s*["“”'*]+|["“”'*]+\s*$/g, '').trim();
+      zhTrans = zhTrans.replace(/\r?\n+/g, ' ').replace(/^\s*["“”'*]+|["“”'*]+\s*$/g, '').trim();
+      if (!enText) return;
+
+      if (zhTrans && !/[\u4e00-\u9fa5]/.test(zhTrans)) zhTrans = '';
+      if (zhTrans && zhTrans.replace(/\s/g, '') === enText.replace(/\s/g, '')) zhTrans = '';
+
+      if (self.langMode === 'zh') {
+        if (zhTrans && /[\u4e00-\u9fa5]/.test(zhTrans)) enText = zhTrans;
+        zhTrans = '';
+        enText = enText.replace(/\([A-Za-z\s,.'!?\-]+\)/g, '').trim();
+      }
+
+      const key = enText.replace(/\s+/g, '').slice(0, 24);
+      if (key.length >= 10 && otherRecent.has(key)) return;
+      if (parsedMsgs.length && parsedMsgs[parsedMsgs.length-1].enText === enText) return;
+
+      if (self.langMode === 'zh') {
+        const myKey = enText.replace(/\s+/g,'').slice(0,30);
+        const dup = (store.chats()[targetPeer]||[]).slice(-6).some(m=>
+          m.content && m.content.replace(/\s+/g,'').slice(0,30) === myKey
+        );
+        if (dup) return;
+      }
+
+      parsedMsgs.push({ enText, zhTrans });
+    });
+
+    if (!parsedMsgs.length) {
+      parsedMsgs.push({ enText: localReply(responder, text), zhTrans: '' });
+    }
+
+    for (let i = 0; i < parsedMsgs.length; i++) {
+      const item = parsedMsgs[i];
+      const freshChats = store.chats();
+      freshChats[targetPeer] = freshChats[targetPeer] || [];
+      freshChats[targetPeer].push({
+        role: 'them',
+        who: isTonyProxy ? `${proxyAI}代录` : (responder === '幻视' && targetPeer === '贾维斯' ? '幻视（代回）' : responder),
+        content: item.enText,
+        translation: item.zhTrans || '',
+        time: storyMsgTime(),
+        timestamp: Date.now() + i
+      });
+      store.setChats(freshChats);
+      repaintIfHere();
+      if (i < parsedMsgs.length - 1) await sleep(380);
+    }
+    repaintIfHere();
+
+    if(self.showInBubbleTrans) {
+      setTimeout(() => self.autoTranslateLast(v), 200);
+    }
+
+    // 心声触发
+    try {
+      const ctxArr = (store.chats()[targetPeer] || []).slice(-4).map(m => m.content).filter(Boolean);
+      const hv = await genHeartVoice(targetPeer, ctxArr.join(' '));
+      if (hv) {
+        showHeartPopup(targetPeer, hv);
+        if (currentApp === 'messages' && self.view === 'chat') repaintIfHere();
+      }
+    } catch (e) {}
   },
-  /* 帮忙起话题：AI 根据人物关系、时间段、具体时间生成 3 个不同方向的开场话题 */
+
   async suggestTopics(v){
     const self=this,f=flags();
-const targetPeer = self.cur; // ← 新增
+    const targetPeer = self.cur;
     if (!targetPeer) return;
     const hour=new Date().getHours();
     const period=hour<6?'凌晨':hour<11?'上午':hour<14?'中午':hour<18?'下午':hour<23?'晚间':'深夜';
@@ -9331,18 +9117,9 @@ const targetPeer = self.cur; // ← 新增
     const relTxt=rel?`${rel.label||'自定义'}（${rel.note||''}）`:'未设定';
     const recent=(store.chats()[targetPeer]||[]).slice(-6).map(m=>(m.role==='me'?'我：':'TA：')+m.content).join('\n');
     const d=modal(`<div class="loader" style="padding:20px"><div class="spin"></div>正在为「${esc(targetPeer)}」想三个话题…</div>`);
-    const sys=buildSystem('chat',`你是话题建议助手。根据当前与【${targetPeer}】的人物关系、时间段、具体时间，生成 3 个不同方向的开场话题，帮玩家打开对话。\n【当前情境】\n- 联系人：${targetPeer}\n- 好感度：${aff}/200\n- 关系：${relTxt}\n- 时间：${period}（${timeStr}）\n- 世界线：${eraName()}\n${recent?'- 最近对话：\n'+recent:''}\n【输出要求】\n3 个话题，每个不超过 30 字，覆盖三个不同方向：①轻松日常 ②关系推进 ③共同回忆/世界线事件。\n格式：\nA. 话题1\nB. 话题2\nC. 话题3`);
+    const sys=buildSystem('chat',`你是话题建议助手。根据当前与【${targetPeer}】的人物关系、时间段、具体时间，生成 3 个不同方向的开场话题，帮玩家打开对话。\n【当前情境】\n- 联系人：${targetPeer}\n- 好感度：${aff}/200\n- 关系：${relTxt}\n- 时间：${period}（${timeStr}）\n- 世界线：${eraName()}\n${recent?'- 最近对话：\n'+recent:''}\n【输出要求】\n3 个话题，每个不超过 30 字。\n格式：\nA. 话题1\nB. 话题2\nC. 话题3`);
     const r=await ai([{role:'user',content:'请生成 3 个开场话题。'}],sys,()=>{
-      const pool={
-        morning:['昨晚梦见 4 号工作台炸了。你说这算预感吗？','早餐吃了没？我带了第三杯咖啡。','今天天气不错，要不要出去走走？'],
-        noon:['午饭定了吗？我听说楼下新开了一家。','刚才那个会议，你怎么看？','下午有空吗？想问你一件事。'],
-        afternoon:['刚才看到一条新闻，想到了你。','3 号台那个东西，你看了吗？','你今天忙不忙？'],
-        evening:['今天累不累？','晚上有空聊聊吗？','你吃饭了吗？'],
-        night:['还没睡？','今天的事，我想了一下。','你那边安静吗？'],
-        lateNight:['睡不着？','我也没睡。','深夜想问你一件事。'],
-      };
-      const p=pool[period]||pool.evening;
-      return `A. ${p[0]}\nB. ${p[1]}\nC. ${p[2]}`;
+      return `A. 昨晚梦见 4 号工作台炸了，你说这算预感吗？\nB. 刚才那个会议，你怎么看？\nC. 还没睡？`;
     },'social');
     d.querySelector('.loader').innerHTML=`<div class="card"><h3 style="color:var(--cyan);margin:0 0 10px">💡 三个开场话题</h3>
       <div class="hint" style="margin-bottom:10px">联系人：${esc(targetPeer)} · ${period} ${timeStr} · 好感 ${aff}/200</div>
@@ -9354,6 +9131,7 @@ const targetPeer = self.cur; // ← 新增
       toast('话题已填入输入框，可直接发送');
     });
   },
+
   openTransferModal(v, mode) {
     const self = this;
     const targetPeer = self.cur;
@@ -9386,7 +9164,7 @@ const targetPeer = self.cur; // ← 新增
         [isPay ? 'isPay' : 'isRedPacket']: true,
         amount: amt,
         note: note || (isPay ? '' : '恭喜发财'),
-        claimed: true, // 对方默认收下或由后续对话决定
+        claimed: true,
         time: storyMsgTime(),
         read: true
       });
@@ -9394,68 +9172,18 @@ const targetPeer = self.cur; // ← 新增
       d.remove();
       toast(`已发送 ${emFmtPrice(amt)}`);
       repaintIfHere();
-
-      // 触发对方按人设回复
-      try {
-        const sys = buildSystem('chat', `玩家刚刚在聊天里给你发了一笔${isPay ? '转账' : '红包'}，金额：${emFmtPrice(amt)}${note ? '，备注：' + note : ''}。请以【${targetPeer}】的口吻回复 1~2 条短消息（10~40 字，多条用 || 分隔），符合人设、资产水平与当前关系（比如托尼不会缺这点钱，可能会吐槽或顺手双倍转回来）。严禁动作描写。`);
-        const r = await ai([{ role: 'user', content: '请回复。' }], sys, () => localReply(targetPeer, isPay ? '转账' : '红包'), 'social');
-        const msgs = String(r).split('||').map(x => x.trim()).filter(Boolean);
-        for (const m of msgs) {
-          const ch2 = store.chats();
-          (ch2[targetPeer] = ch2[targetPeer] || []).push({ role: 'them', who: targetPeer, content: m, time: storyMsgTime() });
-          store.setChats(ch2);
-          repaintIfHere();
-        }
-      } catch (e) {}
     };
   },
-  /* 真心话：选择回答者后，从内置题库随机出题，对方按人设作答 */
+
   async truthGame(v){
-    const self=this,f=flags();
+    const self=this;
     const targetPeer = self.cur;
     const names=activeNames().filter(n=>!isAI(n)||n==='贾维斯'||n==='幻视');
-    /* 内置真心话题库：分 4 类，每类 8 题 */
     const TRUTH_BANK={
-      '友谊':[
-        '你最近一次觉得真正放松是什么时候？跟谁在一起？',
-        '你心里有没有一个永远不联系、但一直记着的人？',
-        '你最不喜欢朋友的哪种行为？',
-        '你最近一次为别人做的事，自己觉得最值的是哪件？',
-        '你觉得什么样的关系最让你有安全感？',
-        '你有没有过一段友谊，结束得很突然？现在怎么看？',
-        '你最害怕失去的，是一个人，还是一种感觉？',
-        '你最后一次说「我没事」其实是有事，是给谁说的？'
-      ],
-      '爱情':[
-        '你相信一见钟情吗？为什么？',
-        '你心里有没有一个没说出口的人？',
-        '你觉得爱一个人，最重要的是什么？',
-        '你最近一次心动是什么时候？',
-        '你能不能接受跟一个不爱的人在一起？为什么？',
-        '你最希望被人怎样对待？',
-        '你有没有过一段感情，回头看觉得很可惜？',
-        '你觉得「喜欢」和「爱」的区别是什么？'
-      ],
-      '人生':[
-        '你最近一次觉得自己真正活着，是什么时候？',
-        '你有没有一件事，一直想做但没敢做？',
-        '你最害怕的，是失败，还是平庸？',
-        '你觉得自己最大的缺点是什么？',
-        '你最近一次哭，是因为什么？',
-        '你有没有一个秘密，从来没告诉过任何人？',
-        '你最想回到过去的哪个时刻？为什么？',
-        '你觉得自己算是个好人吗？'
-      ],
-      '秘密':[
-        '你最近一次撒谎，是给谁？为了什么？',
-        '你有没有偷看过别人的手机或日记？',
-        '你心里有没有一个不能说的念头？',
-        '你最近一次嫉妒别人，是因为什么？',
-        '你有没有假装喜欢一件东西，其实很讨厌？',
-        '你最不愿意让别人知道的一个习惯是什么？',
-        '你有没有在背后说过最好的朋友的坏话？',
-        '你最近一次觉得自己很自私，是什么时候？'
-      ],
+      '友谊':['你最近一次觉得真正放松是什么时候？跟谁在一起？','你心里有没有一个永远不联系、但一直记着的人？'],
+      '爱情':['你相信一见钟情吗？为什么？','你心里有没有一个没说出口的人？'],
+      '人生':['你最近一次觉得自己真正活着，是什么时候？','你有没有一件事，一直想做但没敢做？'],
+      '秘密':['你最近一次撒谎，是给谁？为了什么？','你心里有没有一个不能说的念头？']
     };
     const cats=Object.keys(TRUTH_BANK);
     const d=modal(`<h2 style="color:var(--cyan);margin-top:0">🎭 真心话</h2>
@@ -9464,7 +9192,6 @@ const targetPeer = self.cur; // ← 新增
         <div class="field"><label>题目类别</label><div class="seg" id="tr_cat">${cats.map((c,i)=>`<button data-cat="${c}" class="${i===0?'on':''}">${c}</button>`).join('')}</div></div>
         <button class="btn gold" id="tr_draw">🎲 抽一道题</button>
         <div id="tr_q" style="margin-top:12px"></div>
-        <div class="hint" style="margin-top:10px">抽题后，对方会按人设回答；可继续追问或换题。</div>
         <button class="btn ghost" data-close style="margin-top:8px">关闭</button>
       </div>`);
     let cat=cats[0];
@@ -9476,29 +9203,17 @@ const targetPeer = self.cur; // ← 新增
       qbox.innerHTML=`<div class="card" style="border-color:var(--gold);margin-top:8px"><div class="hint" style="color:var(--gold);font-size:11px;margin-bottom:5px">${esc(cat)} · 给 ${esc(who)}</div>
         <div style="font-family:var(--font-serif);font-size:14px;line-height:1.85">${esc(q)}</div>
         <button class="btn sm" id="tr_ask" style="margin-top:10px">向 ${esc(who)} 提问</button>
-        <button class="btn ghost sm" id="tr_redraw" style="margin-top:10px;margin-left:6px">换一道</button>
         <div id="tr_ans" style="margin-top:10px"></div></div>`;
       d.querySelector('#tr_ask').onclick=async()=>{
         const ansBox=d.querySelector('#tr_ans');
-        ansBox.innerHTML='<div class="loader" style="padding:14px"><div class="spin"></div>'+esc(who)+' 正在思考…</div>';
-        /* 把题发到当前聊天（如果 who === targetPeer），并让对方回复 */
-        const sys=buildSystem('chat',`你扮演【${who}】。${castText(who)}\n玩家向你提了一道真心话：「${q}」\n请按人设回答，不要回避，但可以保留分寸。${isAI(who)?'严守保密铁律，但可以坦诚回答非受限问题。':''}回答控制在 30~80 字。`);
-        const ans=await ai([{role:'user',content:'请回答这道真心话。'}],sys,()=>localReply(who,q),'social');
+        ansBox.innerHTML='<div class="loader" style="padding:14px"><div class="spin"></div>思考中…</div>';
+        const sys=buildSystem('chat',`你扮演【${who}】。回答真心话：「${q}」，30~80字。`);
+        const ans=await ai([{role:'user',content:'请回答。'}],sys,()=>localReply(who,q),'social');
         ansBox.innerHTML=`<div class="bub them" style="margin-top:8px">${fmt(String(ans).replace(/\*/g,'').trim())}</div>`;
-        /* 如果对方就是当前聊天对象，把问答写入聊天记录 */
-        if(who===targetPeer){
-          const ch=store.chats();const a2=ch[targetPeer]||[];
-          a2.push({role:'me',content:'🎭 真心话：'+q,time:storyMsgTime(),read:false});
-          a2.push({role:'them',who,content:String(ans).replace(/\*/g,'').trim(),time:storyMsgTime()});
-          ch[targetPeer]=a2;store.setChats(ch);
-          toast('已写入与 '+who+' 的对话记录');
-        }
       };
-      d.querySelector('#tr_redraw').onclick=()=>d.querySelector('#tr_draw').click();
     };
   },
 
-   /* 心声记录 · 两层复合入口（联系人总览 → 个人心声时间线） */
   heartPeer: null,
   heartView(v){
     const self=this,f=flags();
@@ -9511,7 +9226,6 @@ const targetPeer = self.cur; // ← 新增
     const hv=heartVoices();
     const total=Object.values(hv).reduce((s,a)=>s+a.length,0);
 
-    // ============ 第二层：查看单个联系人的全部心声 ============
     if(self.heartPeer){
       const peer=self.heartPeer;
       const cObj=cs.find(x=>x.name===peer)||{name:peer,affinity:0};
@@ -9549,7 +9263,7 @@ const targetPeer = self.cur; // ← 新增
               </div>
               <div class="hv-card-tx">“${fmtStory(item.text)}”</div>
             </div>
-          `).join(''):`<div class="empty" style="padding:46px 16px">暂无心声记录。<br>在短信中与 <b>${esc(peer)}</b> 对话时，TA 的内心独白会自动沉淀到这里。</div>`}
+          `).join(''):`<div class="empty" style="padding:46px 16px">暂无心声记录。</div>`}
         </div>`;
 
       v.querySelector('#hv_peer_back').onclick=()=>{self.heartPeer=null;self.heartView(v);};
@@ -9563,51 +9277,33 @@ const targetPeer = self.cur; // ← 新增
         const id=el.dataset.hvdel;
         const all=heartVoices();
         if(all[peer]){all[peer]=all[peer].filter(x=>x.id!==id);store.set('heartVoices',all);}
-        self.heartView(v);toast('已删除该条心声');
+        self.heartView(v);toast('已删除');
       });
       return;
     }
 
-    // ============ 第一层：联系人复合入口总览 ============
     v.innerHTML=`
-      <style>
-        .hv-hero{background:linear-gradient(135deg,rgba(245,185,66,.12),rgba(53,208,255,.06));border:1px solid var(--line);border-left:3px solid var(--gold);border-radius:14px;padding:13px 14px;margin-bottom:12px}
-        .hv-grid{display:flex;flex-direction:column;gap:8px}
-        .hv-row{display:flex;align-items:center;gap:11px;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:11px 12px;cursor:pointer;transition:.15s}
-        .hv-row:active{transform:scale(.98);border-color:var(--gold)}
-        .hv-row.empty-row{opacity:.6}
-        .hv-info{flex:1;min-width:0}
-        .hv-nm-line{display:flex;align-items:center;gap:6px;margin-bottom:3px}
-        .hv-nm{font-family:var(--font-serif);font-size:13.5px;font-weight:700;color:var(--text)}
-        .hv-prev{font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;font-style:italic}
-        .hv-cnt{flex:0 0 auto;text-align:right}
-        .hv-cnt b{display:block;font-family:var(--font-en);font-size:15px;color:var(--gold);line-height:1}
-        .hv-cnt span{font-size:9.5px;color:var(--muted)}
-      </style>
       <div class="pad">
-        <div class="hv-hero">
+        <div class="card" style="padding:12px;margin-bottom:12px;border-left:3px solid var(--gold)">
           <div class="eyebrow" style="color:var(--gold)">INNER VOICES · ${total} RECORDS</div>
           <div style="font-family:var(--font-serif);font-size:15.5px;font-weight:700;margin:5px 0">💭 心声档案库</div>
           <div class="hint">点选任意联系人，查看 TA 在对话背后未曾说出口的全部心声。</div>
         </div>
         <div class="row" style="margin-bottom:12px"><button class="btn ghost" id="hv_back">← 返回信息列表</button></div>
-        <div class="hv-grid">
+        <div style="display:flex;flex-direction:column;gap:8px">
           ${cs.map(c=>{
             const voices=hv[c.name]||[];
             const latest=voices[0];
-            return `<div class="hv-row ${voices.length?'':'empty-row'}" data-hvpeer="${esc(c.name)}">
+            return `<div class="card" data-hvpeer="${esc(c.name)}" style="padding:11px 12px;margin:0;cursor:pointer;display:flex;align-items:center;gap:11px">
               <div class="av" style="width:40px;height:40px;font-size:15px">${esc(c.name[0])}</div>
-              <div class="hv-info">
-                <div class="hv-nm-line">
-                  <span class="hv-nm">${esc(c.name)}</span>
+              <div style="flex:1;min-width:0">
+                <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">
+                  <span style="font-weight:700;font-size:13.5px">${esc(c.name)}</span>
                   <span class="tag gold" style="margin:0;font-size:9.5px">好感 ${c.affinity||0}</span>
                 </div>
-                <div class="hv-prev">${latest?'“'+esc(String(latest.text).replace(/\n/g,' ').slice(0,34))+'…”':'暂无心声记录'}</div>
+                <div style="font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">${latest?'“'+esc(String(latest.text).replace(/\n/g,' ').slice(0,34))+'…”':'暂无心声记录'}</div>
               </div>
-              <div class="hv-cnt">
-                <b>${voices.length}</b>
-                <span>条 ›</span>
-              </div>
+              <div style="text-align:right"><b style="color:var(--gold)">${voices.length}</b><span style="font-size:9.5px;color:var(--muted)">条 ›</span></div>
             </div>`;
           }).join('')}
         </div>
@@ -9620,7 +9316,12 @@ const targetPeer = self.cur; // ← 新增
     });
     setTimeout(()=>paintContactAvatars(v),40);
   },
-    onBack(){
+
+  onBack(){
+    if (this._chatObserver) {
+      this._chatObserver.disconnect();
+      this._chatObserver = null;
+    }
     if(this.view==='chat'){this.view='list';Promise.resolve(this.render($('#appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));return true;}
     if(this.view==='heart'){
       if(this.heartPeer){this.heartPeer=null;this.heartView($('#appBody'));return true;}
@@ -12022,7 +11723,7 @@ ${userDirectRule}
       self.render(v).catch(e => showErr('E-RENDER-001', { err: e }));
     }
 
-    const handleCustomSend = () => {
+        const handleCustomSend = () => {
       let raw = v.querySelector('#w_act').value.trim();
       if (!raw || raw === '（）' || raw === '()') return toast('请输入行动内容');
       let correction = '';
@@ -13502,130 +13203,129 @@ async function paintContactAvatars(root){
   const p = store.profile() || {};
   const meName = p.name || '我';
 
-  // 1. 全局挂载玩家自己的专属头像
+  // ===== 1. 玩家自己的头像（严格限定到玩家专属节点，绝不与联系人混用） =====
   const userAvatarData = await AssetUtil.loadAsset('avatar:__user__');
-  if (userAvatarData) {
-    const applyUser = (el) => {
-      if (!el || el._avatarApplied === userAvatarData) return;
-      el.style.backgroundImage = `url("${userAvatarData}")`;
-      el.style.backgroundSize = 'cover';
-      el.style.backgroundPosition = 'center';
-      el.textContent = '';
-      el._avatarApplied = userAvatarData;
-    };
-
-    // 涵盖：FaceTime画中画、群聊我的消息、短信我的气泡、推特/IG我发的动态与评论、关系网雷达中心圆
-    scope.querySelectorAll('#ft_user_pip, .av-msg.me .av-av, .bubwrap.me .user-av, [data-user-av="me"]').forEach(applyUser);
+    const applyImg = (el, data) => {
+    if (!el || !data) return;
+    if (el.dataset.avatarApplied === data) return; // ✅ 防重判定：如果已经是这张图，不再触发 DOM 变更，彻底切断 MutationObserver 循环
     
-        // 仅给「发帖人/联系人姓名完全等于玩家名」的卡片挂玩家头像
-    scope.querySelectorAll('.post').forEach(card => {
-      const headEl = card.querySelector(':scope > .h');
-      const nmEl = headEl ? headEl.querySelector('.nm') : null;
-      if (nmEl && nmEl.textContent.trim() === meName) {
-        headEl.querySelectorAll('.av').forEach(applyUser);
+    el.style.backgroundImage = `url("${data}")`;
+    el.style.backgroundSize = 'cover';
+    el.style.backgroundPosition = 'center';
+    el.style.backgroundRepeat = 'no-repeat';
+    
+    // ✅ 关键保护：只移除非红点的纯文字节点，绝对不碰里面的未读红点 span！
+    Array.from(el.childNodes).forEach(node => {
+      if (node.nodeType === 3) node.remove(); // 仅删除姓名首字文本
+      else if (node.nodeType === 1 && !node.classList.contains('badge') && !node.getAttribute('style')?.includes('background:var(--red')) {
+        // 如果不是红点角标，隐藏或清空
       }
     });
-    scope.querySelectorAll('.chatrow, .rel-card').forEach(card => {
-      const nmEl = card.querySelector('.nm');
-      if (nmEl && nmEl.textContent.trim() === meName) {
-        card.querySelectorAll('.av').forEach(applyUser);
-      }
-    });
+    el.dataset.avatarApplied = data;
+  };
 
-    // 雷达图中心“你”圆形
-    const relCenterCircle = scope.querySelector('.rel-center circle');
-    if (relCenterCircle) {
-      const svg = relCenterCircle.closest('svg');
-      if (svg && !svg.querySelector('#userPattern')) {
-        const defs = svg.querySelector('defs') || svg.insertBefore(document.createElementNS('http://www.w3.org/2000/svg', 'defs'), svg.firstChild);
-        const pat = document.createElementNS('http://www.w3.org/2000/svg', 'pattern');
-        pat.setAttribute('id', 'userPattern');
-        pat.setAttribute('width', '1');
-        pat.setAttribute('height', '1');
-        pat.setAttribute('patternContentUnits', 'objectBoundingBox');
-        pat.innerHTML = `<image href="${userAvatarData}" preserveAspectRatio="xMidYMid slice" width="1" height="1"/>`;
-        defs.appendChild(pat);
-        relCenterCircle.setAttribute('fill', 'url(#userPattern)');
-        const centerTxt = svg.querySelector('.rel-center text');
-        if (centerTxt) centerTxt.style.display = 'none';
+  if (userAvatarData) {
+  // 严格限定：只匹配带有 data-user-av="me" 的节点，以及明确的玩家气泡
+  scope.querySelectorAll('[data-user-av="me"]').forEach(el => applyImg(el, userAvatarData));
+  scope.querySelectorAll('.bubwrap.me > div > .user-av, .bubwrap.me .user-av').forEach(el => applyImg(el, userAvatarData));
+  scope.querySelectorAll('.av-msg.me .av-av').forEach(el => applyImg(el, userAvatarData));
+  
+  // 关系网雷达中心保留
+  const relCenterCircle = scope.querySelector('.rel-center circle');
+  if (relCenterCircle) {
+    const svg = relCenterCircle.closest('svg');
+    if (svg && !svg.querySelector('#userPattern')) {
+      const defs = svg.querySelector('defs') || svg.insertBefore(document.createElementNS('http://www.w3.org/2000/svg','defs'), svg.firstChild);
+      const pat = document.createElementNS('http://www.w3.org/2000/svg','pattern');
+      pat.setAttribute('id','userPattern');
+      pat.setAttribute('width','1'); pat.setAttribute('height','1');
+      pat.setAttribute('patternContentUnits','objectBoundingBox');
+      pat.innerHTML = `<image href="${userAvatarData}" preserveAspectRatio="xMidYMid slice" width="1" height="1"/>`;
+      defs.appendChild(pat);
+      relCenterCircle.setAttribute('fill','url(#userPattern)');
+      const centerTxt = svg.querySelector('.rel-center text');
+      if (centerTxt) centerTxt.style.display = 'none';
+    }
+  }
+}
+
+  // ===== 2. 当前对话页顶栏头像：只用"当前对话对象"的头像，不进联系人循环 =====
+  if (apps.messages && apps.messages.view === 'chat' && apps.messages.cur) {
+    const peer = apps.messages.cur;
+    const peerAvatar = await AssetUtil.loadAsset('avatar:' + peer);
+    if (peerAvatar) {
+      // 顶栏那个 24px 头像：带 data-chat-head 标记，或退回"第一个非 user-av/them-av 的 .av"
+      let headAv = scope.querySelector('[data-chat-head-av]');
+      if (!headAv) {
+        const cands = scope.querySelectorAll('#appBody .av');
+        for (const el of cands) {
+          if (el.classList.contains('user-av') || el.classList.contains('them-av')) continue;
+          if (el.closest('.bubwrap')) continue;
+          headAv = el; break;
+        }
       }
+      if (headAv) applyImg(headAv, peerAvatar);
+      // 对方气泡头像
+      scope.querySelectorAll('.bubwrap.them .them-av').forEach(el => applyImg(el, peerAvatar));
     }
   }
 
-  // 2. 全局挂载所有联系人头像
-  for(const c of list){
+  // ===== 3. 其余按联系人逐个挂载（严格作用域，不碰对话页顶栏） =====
+  for (const c of list) {
     const data = await AssetUtil.loadAsset('avatar:' + c.name);
-    if(!data) continue;
+    if (!data) continue;
+    const esel = CSS.escape(c.name);
 
-    const setAvatar = (el) => {
-      if(!el || el._avatarApplied === data) return;
-      el.style.backgroundImage = `url("${data}")`;
-      el.style.backgroundSize = 'cover';
-      el.style.backgroundPosition = 'center';
-      el.textContent = '';
-      el._avatarApplied = data;
-    };
+    // 短信列表
+    scope.querySelectorAll(`.chatrow[data-n="${esel}"] .av`).forEach(el => applyImg(el, data));
 
-        // ① 短信列表
-    scope.querySelectorAll(`.chatrow[data-n="${CSS.escape(c.name)}"] .av`).forEach(setAvatar);
-    // 短信对话页：仅当正打开此人对话时，给顶栏头像 + 对方气泡头像挂图
-    if(apps.messages && apps.messages.view === 'chat' && apps.messages.cur === c.name){
-      // 顶栏小头像（对话页标题栏里那个 24px 的 .av）
-      scope.querySelectorAll('#view .body .av, #view .body #m_bl + .av').forEach(el => {
-        // 排除玩家自己气泡里的头像
-        if(!el.classList.contains('user-av')) setAvatar(el);
-      });
-      // 对方（them）气泡左侧头像
-      scope.querySelectorAll('.bubwrap.them .av.them-av, .bubwrap.them .them-av').forEach(setAvatar);
-    }
-
-    // ② 关系网联系人卡片
+    // 关系网联系人卡片
     scope.querySelectorAll('.rel-card').forEach(card => {
-      if(card.querySelector(`[data-chat="${CSS.escape(c.name)}"], [data-rel="${CSS.escape(c.name)}"]`) || (card.querySelector('b') && card.querySelector('b').textContent.trim() === c.name)){
-        card.querySelectorAll('.av').forEach(setAvatar);
+      const hit = card.querySelector(`[data-chat="${esel}"], [data-rel="${esel}"]`);
+      const bEl = card.querySelector('b');
+      if (hit || (bEl && bEl.textContent.trim() === c.name)) {
+        card.querySelectorAll('.av').forEach(el => applyImg(el, data));
       }
     });
 
-    // ③ FaceTime 通话对方头像
-    if(apps.facetime && apps.facetime.peer === c.name){
-      scope.querySelectorAll('#view #appBody .av:not(#ft_user_pip)').forEach(setAvatar);
-    }
+    // FaceTime：仅当通话对象就是该联系人
+    if (apps.facetime && apps.facetime.peer === c.name) {
+  scope.querySelectorAll('#appBody .av:not(#ft_user_pip):not(.user-av):not([data-user-av])').forEach(el => {
+    if (!el.closest('.bubwrap.me') && !el.closest('.bubwrap')) applyImg(el, data);
+  });
+}
 
-    // ④ 复仇者频道顶部横栏、群聊消息、@弹窗
-    scope.querySelectorAll(`.av-chip-compact[data-avm="${CSS.escape(c.name)}"] .ring`).forEach(setAvatar);
-    scope.querySelectorAll(`.rel-card[data-avat="${CSS.escape(c.name)}"] .av`).forEach(setAvatar);
+    // 复仇者频道
+    scope.querySelectorAll(`.av-chip-compact[data-avm="${esel}"] .ring`).forEach(el => applyImg(el, data));
+    scope.querySelectorAll(`.rel-card[data-avat="${esel}"] .av`).forEach(el => applyImg(el, data));
     scope.querySelectorAll('.gmsg, .av-msg:not(.me)').forEach(msg => {
       const gnm = msg.querySelector('.gnm, .av-nm');
-      if(gnm && gnm.textContent.includes(c.name)){
-        msg.querySelectorAll('.gav, .av-av').forEach(setAvatar);
+      if (gnm && gnm.textContent.includes(c.name)) {
+        msg.querySelectorAll('.gav, .av-av').forEach(el => applyImg(el, data));
       }
     });
 
-        // ⑤ 推特 / Instagram 动态卡片：仅给「发帖人姓名完全等于此联系人」的那张卡挂头像
+    // 推特 / IG：仅当发帖人姓名精确相等
     scope.querySelectorAll('.post').forEach(post => {
       const headEl = post.querySelector(':scope > .h');
-      if(!headEl) return;
+      if (!headEl) return;
       const nmEl = headEl.querySelector('.nm');
-      if(!nmEl) return;
-      const posterName = nmEl.textContent.trim();
-      if(posterName !== c.name) return;          // 必须精确相等，否则不动
-      // 只给帖子头部那个头像挂图，不碰评论区任何头像
-      headEl.querySelectorAll('.av').forEach(setAvatar);
+      if (!nmEl || nmEl.textContent.trim() !== c.name) return;
+      headEl.querySelectorAll('.av').forEach(el => applyImg(el, data));
     });
 
-    // ⑥ 关系网雷达图 SVG 节点挂载圆形头像
-    scope.querySelectorAll(`.rel-node[data-n="${CSS.escape(c.name)}"]`).forEach(node => {
+    // 关系网雷达节点
+    scope.querySelectorAll(`.rel-node[data-n="${esel}"]`).forEach(node => {
       const circle = node.querySelector('circle');
       const svg = node.closest('svg');
       if (circle && svg) {
         const patId = 'pat_' + c.name.replace(/[^\w]/g, '_');
         if (!svg.querySelector('#' + patId)) {
-          const defs = svg.querySelector('defs') || svg.insertBefore(document.createElementNS('http://www.w3.org/2000/svg', 'defs'), svg.firstChild);
-          const pat = document.createElementNS('http://www.w3.org/2000/svg', 'pattern');
+          const defs = svg.querySelector('defs') || svg.insertBefore(document.createElementNS('http://www.w3.org/2000/svg','defs'), svg.firstChild);
+          const pat = document.createElementNS('http://www.w3.org/2000/svg','pattern');
           pat.setAttribute('id', patId);
-          pat.setAttribute('width', '1');
-          pat.setAttribute('height', '1');
-          pat.setAttribute('patternContentUnits', 'objectBoundingBox');
+          pat.setAttribute('width','1'); pat.setAttribute('height','1');
+          pat.setAttribute('patternContentUnits','objectBoundingBox');
           pat.innerHTML = `<image href="${data}" preserveAspectRatio="xMidYMid slice" width="1" height="1"/>`;
           defs.appendChild(pat);
         }
@@ -24853,7 +24553,6 @@ self._livePaint = paint; // 挂载到实例上，供任何异步回调随时刷�
         inp.value = '@' + el.dataset.avat + ' ' + inp.value; inp.focus(); d.remove();
       });
     };
-  paint();
   },
 
   /* ---------- ② 场景开场话题库界面 ---------- */
@@ -26433,6 +26132,26 @@ function showLoginModal(onSuccess, errorMsg = '', isDeviceLimit = false) {
       delete curCfg.text;
       store.setCfg(curCfg);
     }
+    // 一次性迁移：为所有自定义联系人补齐 en 字段 + 注入 WORLD.cast，解决英文模式显示中文名与角色卡缺失
+    try{
+      const _cs=store.contacts();let _ch=false;
+      _cs.forEach(c=>{
+        if(!c.en){
+          const preset=WORLD.cast[c.name];
+          c.en=(preset&&preset.en)||c.name;
+          _ch=true;
+        }
+        if(!WORLD.cast[c.name]){
+          WORLD.cast[c.name]={
+            en:c.en||c.name,
+            role:c.job||'自定义人物',
+            voice:c.voice||c.desc||'按简介设定说话',
+            taboo:'不 OOC；不剧透未来；不模仿其他联系人。'
+          };
+        }
+      });
+      if(_ch)store.setContacts(_cs);
+    }catch(e){}
 
     SFX.on = store.get('sfxOn', true);
     applyAppearance();
