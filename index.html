@@ -5705,17 +5705,61 @@ apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:'zh',
 const topDisplayName = c.remark ? `${c.remark} (${c.name})` : c.name;
 
 // 2. 正常拼接进顶栏：
-v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%">
-  <div style="flex-shrink:0;padding:8px 12px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:6px">
-    <button class="back" id="m_bl" style="color:var(--cyan);font-size:24px">‹</button>
-    <div class="av" style="width:28px;height:28px;font-size:12px">${esc(self.cur[0])}</div>
-    <div style="flex:1;min-width:0;font-weight:700;font-size:13.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+const chatFontSize = store.get('chat_font_size', 11.5); // 默认 11.5px 优雅紧凑尺寸
+
+v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-fs:${chatFontSize}px">
+  <style>
+    /* 聊天视口全量等比紧凑缩放体系 */
+    #thread { gap: 6px !important; padding: 8px 10px !important; }
+    #thread .bub {
+      font-size: var(--chat-fs, 11.5px) !important;
+      line-height: 1.4 !important;
+      padding: calc(var(--chat-fs) * 0.45) calc(var(--chat-fs) * 0.8) !important;
+      border-radius: 12px !important;
+    }
+    #thread .bubwrap { max-width: 82% !important; }
+    #thread .bubwrap .who {
+      font-size: calc(var(--chat-fs) * 0.82) !important;
+      margin-bottom: 1px !important;
+      padding-left: 2px !important;
+    }
+    #thread .av.user-av, #thread .av.them-av {
+      width: calc(var(--chat-fs) * 2.1) !important;
+      height: calc(var(--chat-fs) * 2.1) !important;
+      font-size: calc(var(--chat-fs) * 0.9) !important;
+    }
+    #thread .action-bar { font-size: 8.5px !important; margin-top: 1px !important; }
+    #thread .gift-card, #thread .pay-card, #thread .hb-card {
+      width: clamp(180px, 58vw, 216px) !important;
+      border-radius: 10px !important;
+    }
+    #thread .gift-card .gc-top, #thread .pay-card .pc-bd, #thread .hb-card .hb-bd { padding: 7px 9px !important; }
+    #thread .gift-card .gc-ico { width: 32px !important; height: 32px !important; font-size: 18px !important; }
+    #thread .gift-card .gc-nm { font-size: 12px !important; }
+    #thread .gift-card .gc-msg { font-size: 10.5px !important; padding: 4px 8px 6px !important; }
+    #thread .pay-card .pc-amt { font-size: 14px !important; }
+    #thread .hb-card .hb-ico { width: 34px !important; height: 34px !important; font-size: 11px !important; }
+  </style>
+
+  <div style="flex-shrink:0;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:5px">
+    <button class="back" id="m_bl" style="color:var(--cyan);font-size:22px;padding:0 2px">‹</button>
+    <div class="av" style="width:26px;height:26px;font-size:11px">${esc(self.cur[0])}</div>
+    <div style="flex:1;min-width:0;font-weight:700;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
       ${esc(topDisplayName)}
     </div>
-    <button class="btn ghost sm" id="m_lang" style="padding:3px 8px;font-size:10px">${self.langMode==='zh'?'中 / EN':'EN / 译'}</button>
-    <button class="btn ghost sm" id="m_transall" style="padding:3px 8px;font-size:10px">全屏对照</button>
-    <button class="btn ghost sm" id="m_sum" style="padding:3px 8px;font-size:10px" title="总结聊天记录">📋 总结</button>
-    <button class="back" id="m_clr" style="color:var(--red);font-size:14px" title="清空">🗑</button>
+    
+    <!-- 语言切换：状态极度鲜明 -->
+    <button class="btn sm ${self.langMode==='en'?'gold':'ghost'}" id="m_lang" style="padding:3px 6px;font-size:10px;flex-shrink:0">
+      ${self.langMode==='en' ? '🇺🇸 纯英文' : '🇨🇳 纯中文'}
+    </button>
+    
+    <!-- 全屏字号与紧凑度调节按钮 -->
+    <button class="btn ghost sm" id="m_font_scaler" style="padding:3px 6px;font-size:10px;flex-shrink:0" title="调整聊天字号与紧凑度">
+      🔤 ${chatFontSize}px
+    </button>
+
+    <button class="btn ghost sm" id="m_sum" style="padding:3px 6px;font-size:10px;flex-shrink:0" title="总结聊天记录">📋 总结</button>
+    <button class="back" id="m_clr" style="color:var(--red);font-size:13px;padding:0 2px" title="清空">🗑</button>
   </div>
   ${notice?`<div class="notice">🔒 ${esc(notice)}</div>`:''}
   <div id="thread" style="flex:1"></div>
@@ -5809,39 +5853,37 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%">
         </div>`;
       }
 
-      // 常规文本气泡（加 String 保护）
+           // 常规文本气泡（加 String 保护）
       const safeContent = String(m.content || '');
       let contentHtml = '';
-      if(self.langMode==='en' && m.role==='them'){
-        const match = safeContent.match(/\*"([^"]+)"\*[（(]([^）)]+)[）)]/) || safeContent.match(/"([^"]+)"\s*[（(]([^）)]+)[）)]/);
-        if(match){
-          contentHtml = `<div style="font-family:var(--font-en);font-style:italic;color:var(--gold);font-size:13.5px;letter-spacing:0.5px;margin-bottom:6px">${esc(match[1])}</div>
-                         <div style="border-top:1px dashed var(--line);padding-top:5px;font-size:12.5px;color:var(--text);opacity:0.85">${esc(match[2])}</div>`;
+
+      if (self.langMode === 'en') {
+        // 🌟 纯英文模式：如果历史记录里有中英混排，强力提取并只展示纯英文！
+        let pureEn = safeContent;
+        const enMatch = pureEn.match(/\*"([^"]+)"\*[（(][^）)]+[）)]/) || pureEn.match(/"([^"]+)"\s*[（(][^）)]+[）)]/);
+        if (enMatch) {
+          pureEn = enMatch[1];
         } else {
-          contentHtml = fmt(safeContent);
+          // 剥离中文括号与汉字
+          pureEn = pureEn.replace(/[（\(][\u4e00-\u9fa5\s，。！？、]+[）\)]/g, '')
+                         .replace(/<br\s*\/?>[\u4e00-\u9fa5\s，。！？、]+/g, '')
+                         .replace(/[\u4e00-\u9fa5]/g, '')
+                         .trim();
         }
+        if (!pureEn) pureEn = safeContent; // 极端兜底
+        contentHtml = `<div style="font-family:var(--font-en);font-style:italic;font-size:1.05em;letter-spacing:0.3px;line-height:1.4">${esc(pureEn)}</div>`;
       } else {
-        contentHtml = fmt(safeContent);
-      }
-
-            // 中文模式下双保险清洗：杜绝任何形式的英汉并排或换行重复
-      let finalContent = contentHtml;
-      if (self.langMode === 'zh') {
-        // ① 清理成对的 *"English"*(中文)
-        finalContent = finalContent.replace(/\*"[^"]+"\*[（(]([^）)]+)[）)]/g, '$1')
-                                   .replace(/"[A-Za-z0-9 ,.'!?\-:]{2,}"\s*[（(]([^）)]+)[）)]/g, '$1');
-
-        // ② 清理截图中的典型 Bug：先来一段纯英文，换行又来一段纯中文
-        // 按换行拆分，只要有包含中文的行，就把纯英文段落彻底剔除！
-        const rawLines = finalContent.split(/<br\s*\/?>|\r?\n/);
-        const hasZhLine = rawLines.some(l => /[\u4e00-\u9fa5]/.test(l));
-        if (hasZhLine) {
-          finalContent = rawLines
-            .filter(l => /[\u4e00-\u9fa5]/.test(l) || !/^[A-Za-z\s,.'!?\-:;]+$/.test(l.trim()))
-            .join('<br>')
-            .trim();
+        // 纯中文模式：剔除英文原句只展示中文
+        let pureZh = safeContent.replace(/\*"[^"]+"\*[（(]([^）)]+)[）)]/g, '$1')
+                                .replace(/"[A-Za-z0-9 ,.'!?\-:]{2,}"\s*[（(]([^）)]+)[）)]/g, '$1');
+        const rawLines = pureZh.split(/<br\s*\/?>|\r?\n/);
+        if (rawLines.some(l => /[\u4e00-\u9fa5]/.test(l))) {
+          pureZh = rawLines.filter(l => /[\u4e00-\u9fa5]/.test(l)).join('<br>').trim();
         }
+        contentHtml = fmt(pureZh);
       }
+
+      const finalContent = contentHtml;
 
      return `<div class="bubwrap ${m.role==='me'?'me':'them'}">
   ${(m.role==='them' && (m.who || self.cur)) ? `<div class="who">${esc(m.who || self.cur)}</div>` : ''}
@@ -5862,9 +5904,68 @@ v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%">
     }).join('');
     th.scrollTop=th.scrollHeight;
 
-    // 绑定切换语言与全屏翻译
-    v.querySelector('#m_lang').onclick=()=>{self.langMode = self.langMode==='zh'?'en':'zh'; toast(self.langMode==='en'?'已切换为英文优先模式（上方英文，下方译文）':'已切换为标准中文对话模式'); self.render(v);};
-    v.querySelector('#m_transall').onclick=()=>{
+        // 1. 切换语言：彻底告别含糊，严格切换
+    v.querySelector('#m_lang').onclick = () => {
+      self.langMode = self.langMode === 'zh' ? 'en' : 'zh';
+      toast(self.langMode === 'en' ? '🇺🇸 已开启【纯英文对话模式】（强制角色100%纯英文回复）' : '🇨🇳 已切换为【纯中文模式】');
+      self.render(v);
+    };
+
+    // 2. 调节聊天字号与全局气泡紧凑度弹窗
+    v.querySelector('#m_font_scaler').onclick = () => {
+      const curSize = store.get('chat_font_size', 11.5);
+      const d = modal(`
+        <h2 style="color:var(--cyan);font-size:15px;margin-top:0">🔤 聊天字号与紧凑度调节</h2>
+        <div class="card" style="padding:12px">
+          <div class="hint" style="margin-bottom:8px">拖动滑块可等比缩放<b>气泡文本、发送者姓名、头像大小以及卡片尺寸</b>。越紧凑同屏展示消息越多。</div>
+          
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span style="font-size:12px;font-weight:700">当前字号：</span>
+            <b id="cfs_label" style="color:var(--gold);font-size:16px;font-family:var(--font-mono)">${curSize}px</b>
+          </div>
+          
+          <input type="range" id="cfs_slider" min="9.5" max="15.5" step="0.5" value="${curSize}" style="width:100%;accent-color:var(--gold)">
+          
+          <div class="hint" style="font-size:11px;margin:10px 0 6px">推荐预设：</div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" class="btn ghost sm" data-cfs-set="10.5" style="font-size:10.5px;padding:3px 7px">极度紧凑 (10.5px)</button>
+            <button type="button" class="btn ghost sm" data-cfs-set="11.5" style="font-size:10.5px;padding:3px 7px">推荐精致 (11.5px)</button>
+            <button type="button" class="btn ghost sm" data-cfs-set="13" style="font-size:10.5px;padding:3px 7px">标准 (13px)</button>
+            <button type="button" class="btn ghost sm" data-cfs-set="14.5" style="font-size:10.5px;padding:3px 7px">宽大 (14.5px)</button>
+          </div>
+
+          <div class="row" style="margin-top:14px;gap:8px">
+            <button class="btn gold sm" id="cfs_confirm">✓ 应用并保存</button>
+            <button class="btn ghost sm" data-close>取消</button>
+          </div>
+        </div>
+      `);
+
+      const slider = d.querySelector('#cfs_slider');
+      const label = d.querySelector('#cfs_label');
+
+      slider.oninput = (e) => {
+        label.textContent = e.target.value + 'px';
+      };
+
+      d.querySelectorAll('[data-cfs-set]').forEach(b => {
+        b.onclick = () => {
+          slider.value = b.dataset.cfsSet;
+          label.textContent = b.dataset.cfsSet + 'px';
+        };
+      });
+
+      d.querySelector('#cfs_confirm').onclick = () => {
+        const newSize = parseFloat(slider.value) || 11.5;
+        store.set('chat_font_size', newSize);
+        d.remove();
+        toast(`聊天字号已调整为 ${newSize}px`);
+        self.render(v);
+      };
+    };
+
+    const transBtn = v.querySelector('#m_transall');
+    if (transBtn) transBtn.onclick=()=>{
       const transList = arr.map(m=>`
         <div style="margin-bottom:12px;padding:8px;background:var(--panel2);border-radius:8px">
           <div style="font-size:11px;color:var(--cyan);font-weight:700">${m.role==='me'?'你':(m.who||self.cur)} · ${m.time||''}</div>
@@ -6420,12 +6521,22 @@ d.querySelector('#c_sv').onclick=()=>{
       content: String(m.content || '').trim()
     }));
 
-  let promptExtra = `你现在扮演【${responder}】。${castText(responder)}`;
+    let promptExtra = `你现在扮演【${responder}】。${castText(responder)}`;
   promptExtra += `\n【回复条数要求】：请务必输出刚好 ${c0.replyCount || 2} 条简短消息，每条之间必须严格用 || 隔开！绝对不要输出空内容！`;
+
+  // 🌟 核心根治：彻底区分纯英文与纯中文模式，绝对禁止混杂
+  if (self.langMode === 'en') {
+    promptExtra += `\n【CRITICAL LANGUAGE DIRECTIVE - 100% PURE ENGLISH ONLY】:
+Current chat is in ENGLISH-ONLY mode. Even if the user spoke Chinese, you MUST reply EXCLUSIVELY in authentic, natural, conversational English fitting your character persona!
+ABSOLUTELY DO NOT output any Chinese characters, translations, or pinyin. Not a single Chinese word is allowed! Violating this rule will crash the interface!`;
+  } else {
+    promptExtra += `\n【当前处于纯中文模式】：必须 100% 使用地道自然的纯中文口语回复，严禁输出任何英文字词与英文翻译！`;
+  }
+
   if (isTonyProxy) {
-    promptExtra += `\n【重要形式要求】：由【${proxyAI}】进行语音转文字代录发送！代发格式必须严格遵循："｛语音转文字｝……"`;
-  } else if (self.langMode === 'zh') {
-    promptExtra += `\n【当前处于纯中文模式】：严禁输出任何英文字符，输出纯中文短消息！`;
+    promptExtra += self.langMode === 'en'
+      ? `\n[MANDATORY FORMAT]: Dictated via [${proxyAI}] speech-to-text! Must strictly begin with: "{Voice to text} ..."`
+      : `\n【重要形式要求】：由【${proxyAI}】进行语音转文字代录发送！代发格式必须严格遵循："｛语音转文字｝……"`;
   }
 
   const sys = buildSystem('chat', promptExtra);
@@ -6466,14 +6577,28 @@ d.querySelector('#c_sv').onclick=()=>{
     res = localReply(responder, text);
   }
 
-  // 清洗后按 || 或 ||| 切分；若切分后为空，回退到换行或整段保底
-  const cleaned = cleanSlur(String(res)).trim();
+    // 清洗后按 || 或 ||| 切分；若切分后为空，回退到换行或整段保底
+  let cleaned = cleanSlur(String(res)).trim();
+
+  // 🌟 纯英文模式硬拦截：如果模型输出了带有中文译文的格式（如 "English" (中文)），自动剥离中文只保留英文原句！
+  if (self.langMode === 'en') {
+    // 剥离中文括号或全角括号
+    cleaned = cleaned.replace(/[（\(][\u4e00-\u9fa5\s，。！？、]+[）\)]/g, '')
+                     .replace(/["“”]?([A-Za-z0-9\s,.'!?\-:;]+)["“”]?\s*[（\(].*?[）\)]/g, '$1')
+                     .replace(/\r?\n+[\u4e00-\u9fa5\s，。！？、]{2,}/g, '') // 剔除换行跟在后面的整段中文翻译
+                     .replace(/[\u4e00-\u9fa5]/g, '') // 彻底物理抹除任何残余汉字
+                     .trim();
+    if (!cleaned) {
+      cleaned = "Got it. Let's talk about that later in the lab.";
+    }
+  }
+
   let msgs = cleaned.split(/\|\|\|?/).map(x => x.trim()).filter(Boolean);
   if (!msgs.length) {
     msgs = cleaned.split(/\r?\n/).map(x => x.replace(/^[\-·•\d\.\)\s]+/, '').trim()).filter(Boolean);
   }
   if (!msgs.length) {
-    msgs = [cleaned || localReply(responder, text)];
+    msgs = [cleaned || (self.langMode === 'en' ? "Understood." : localReply(responder, text))];
   }
 
   for (let i = 0; i < msgs.length; i++) {
