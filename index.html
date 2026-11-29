@@ -1858,6 +1858,24 @@ document.getElementById('bootErr')?.remove();
    ============================================================ */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* 统一的联系人头像首字：优先取英文名首字母，自定义联系人没英文名才回退到中文首字 */
+function avatarInitial(name) {
+  if (!name) return '?';
+  // 1. 优先查内置角色卡的英文名
+  const preset = WORLD.cast[name];
+  if (preset && preset.en) {
+    const m = String(preset.en).trim().match(/[A-Za-z]/);
+    if (m) return m[0].toUpperCase();
+  }
+  // 2. 查自定义联系人的 en 字段
+  const c = (store.contacts() || []).find(x => x.name === name);
+  if (c && c.en) {
+    const m = String(c.en).trim().match(/[A-Za-z]/);
+    if (m) return m[0].toUpperCase();
+  }
+  // 3. 兜底：中文首字
+  return String(name).trim()[0] || '?';
+}
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);requestAnimationFrame(()=>t.classList.add('show'));setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),300);},2300);}
 /* ============================================================
    全局错误可见层：码表 / 去重 / 堆叠 / 脱敏诊断日志（仅主脚本使用）
@@ -8030,7 +8048,7 @@ apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:store.get('cha
           const _enName = (WORLD.cast[c.name] && WORLD.cast[c.name].en) || c.en || '';
           const displayName = c.remark ? c.remark : (_enName || c.name);
           const unread = chatUnreadCount(c.name);
-          return `<div class="chatrow" data-n="${esc(c.name)}"><div class="av" style="position:relative">${esc(c.name[0])}${unread>0?`<span style="position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--red,#e23636);color:#fff;font-size:9.5px;line-height:16px;text-align:center;font-weight:700;border:1.5px solid var(--bg);box-shadow:0 1px 4px rgba(0,0,0,.35)">${unread>99?'99+':unread}</span>`:''}</div>
+                    return `<div class="chatrow" data-n="${esc(c.name)}"><div class="av" style="position:relative">${esc(avatarInitial(c.name))}${unread>0?`<span style="position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--red,#e23636);color:#fff;font-size:9.5px;line-height:16px;text-align:center;font-weight:700;border:1.5px solid var(--bg);box-shadow:0 1px 4px rgba(0,0,0,.35)">${unread>99?'99+':unread}</span>`:''}</div>
           <div style="flex:1;min-width:0"><div class="nm">${esc(displayName)}${c.isTony?' <span class="tag">核心</span>':''}${isAI(c.name)?' <span class="tag gold">保密权限</span>':''}${c.cond==='jarvis'&&f.ultronAfter?' <span class="tag red">幻视代回</span>':''}</div>
           <div class="ds">${esc(String(previewText).slice(0,42))}</div></div><span style="color:var(--muted)">好感 ${c.affinity||0} ›</span></div>`;}).join('')}`;
       v.querySelectorAll('.chatrow').forEach(r=>r.onclick=()=>{self.cur=r.dataset.n;self.view='chat';clearChatUnread(r.dataset.n);self.render(v);});
@@ -8095,7 +8113,7 @@ apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:store.get('cha
 
       <div style="flex-shrink:0;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:4px">
         <button class="back" id="m_bl" style="color:var(--cyan);font-size:20px;padding:0 2px;line-height:1">‹</button>
-        <div class="av" data-chat-head-av="1" style="width:24px;height:24px;font-size:10.5px">${esc(self.cur[0])}</div>
+                <div class="av" data-chat-head-av="1" style="width:24px;height:24px;font-size:10.5px">${esc(avatarInitial(self.cur))}</div>
         <div style="flex:1;min-width:0;font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
           ${esc(topDisplayName)}
         </div>
@@ -8221,7 +8239,7 @@ apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:store.get('cha
         <div style="display:flex;align-items:flex-end;gap:6px;${m.role==='me'?'flex-direction:row-reverse;':''}">
           ${m.role==='me'
             ? `<div class="av user-av" style="width:26px;height:26px;border-radius:50%;font-size:11px;flex-shrink:0;background:linear-gradient(135deg,var(--cyan),#1479bd);color:#fff;display:flex;align-items:center;justify-content:center;margin-bottom:2px">${esc((store.profile()||{}).name||'我')[0]}</div>`
-            : `<div class="av them-av" style="width:26px;height:26px;border-radius:50%;font-size:11px;flex-shrink:0;background:linear-gradient(135deg,var(--cyan),var(--gold));color:#04121a;display:flex;align-items:center;justify-content:center;margin-bottom:2px">${esc((m.who || self.cur || '?')[0])}</div>`
+            : `<div class="av them-av" style="width:26px;height:26px;border-radius:50%;font-size:11px;flex-shrink:0;background:linear-gradient(135deg,var(--cyan),var(--gold));color:#04121a;display:flex;align-items:center;justify-content:center;margin-bottom:2px">${esc(avatarInitial(m.who || self.cur))}</div>`
           }
           <div class="bub ${m.role==='me'?'me':'them'}">${finalContent}</div>
         </div>
@@ -9295,7 +9313,7 @@ Separate multiple messages with || (two bars). NEVER output Chinese alone. NEVER
             const voices=hv[c.name]||[];
             const latest=voices[0];
             return `<div class="card" data-hvpeer="${esc(c.name)}" style="padding:11px 12px;margin:0;cursor:pointer;display:flex;align-items:center;gap:11px">
-              <div class="av" style="width:40px;height:40px;font-size:15px">${esc(c.name[0])}</div>
+                            <div class="av" style="width:40px;height:40px;font-size:15px">${esc(avatarInitial(c.name))}</div>
               <div style="flex:1;min-width:0">
                 <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">
                   <span style="font-weight:700;font-size:13.5px">${esc(c.name)}</span>
@@ -9384,7 +9402,7 @@ function socialApp(platform,title,hasImg){
   const psList = store.posts()[platform] || [];
   list.innerHTML = psList.map((p, i) => `
       <div class="post" data-i="${i}">
-        <div class="h"><div class="av" style="width:36px;height:36px;font-size:14px">${esc((p.name||'?')[0])}</div><div><div class="nm">${esc(p.name)}</div><div class="hd">${esc(p.handle||'@user')}</div></div></div>
+                <div class="h"><div class="av" style="width:36px;height:36px;font-size:14px">${esc(avatarInitial(p.name))}</div><div><div class="nm">${esc(p.name)}</div><div class="hd">${esc(p.handle||'@user')}</div></div></div>
         ${hasImg?(p.img?`<img src="${esc(p.img)}">`:(p.imgPrompt?`<div data-gen="${i}" style="aspect-ratio:1.4;background:var(--panel2);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;color:var(--muted);cursor:pointer;margin-bottom:10px"><div style="font-size:28px">🖼️</div><div style="font-size:12px">点击生成配图</div></div>`:'')):''}
         <div class="tx">${fmt(p.text)}</div>
         <div class="ft"><span data-like="${i}" class="${p.liked?'on':''}">♡ ${p.likes||0}</span><span>💬 ${(p.comments||[]).length}</span><span data-repost="${i}" style="margin-left:auto;color:var(--cyan)">⇄ 转载给托尼</span></div>
@@ -12084,7 +12102,7 @@ apps.contacts={title:'关系网',tab:'radar',
         const r=14,col=n.rel?(n.close>=140?'var(--gold)':n.close>=70?'var(--cyan)':'var(--muted)'):'var(--line)';
         return `<g class="rel-node" data-n="${esc(n.c.name)}">
           <circle cx="${n.x}" cy="${n.y}" r="${r}" fill="var(--panel2)" stroke="${col}" stroke-width="2"/>
-          <text x="${n.x}" y="${n.y+4}" text-anchor="middle" font-size="12" font-weight="700">${esc(n.c.name[0])}</text>
+                    <text x="${n.x}" y="${n.y+4}" text-anchor="middle" font-size="12" font-weight="700">${esc(avatarInitial(n.c.name))}</text>
           <text x="${n.x}" y="${n.y+r+12}" text-anchor="middle" font-size="9" fill="var(--muted)">${esc(n.c.name.slice(0,5))}</text>
         </g>`;
       }).join('');
@@ -12126,7 +12144,7 @@ apps.contacts={title:'关系网',tab:'radar',
           <div class="hint" style="margin-top:8px">全部联系人已收录。点卡片进入短信；点「设关系」定义你与 TA 的关系（影响所有剧情）。</div></div>
        ${vis.map(c=>{const pct=Math.min(100,(c.affinity||0)/2);const rel=relationOf(c.name);
           return `<div class="rel-card">
-            <div class="rh"><div class="av">${esc(c.name[0])}</div>
+                        <div class="rh"><div class="av">${esc(avatarInitial(c.name))}</div>
               <div style="flex:1;min-width:0">
                 <div style="font-weight:700;font-size:13.5px">${esc(c.name)}${c.isTony?' <span class="tag">核心</span>':''}${isAI(c.name)?' <span class="tag gold">保密</span>':''}${c.cond==='jarvis'&&f.ultronAfter?' <span class="tag red">幻视代回</span>':''}</div>
                 <div class="hint" style="margin:2px 0 0">${esc(c.desc||'')}</div>
@@ -13276,8 +13294,12 @@ async function paintContactAvatars(root){
     if (!data) continue;
     const esel = CSS.escape(c.name);
 
-    // 短信列表
-    scope.querySelectorAll(`.chatrow[data-n="${esel}"] .av`).forEach(el => applyImg(el, data));
+        // 短信列表：用 JS 遍历比对，避开 CSS.escape 对中文中间点号转义导致选择器失配
+    scope.querySelectorAll('.chatrow').forEach(row => {
+      if (row.dataset && row.dataset.n === c.name) {
+        row.querySelectorAll('.av').forEach(el => applyImg(el, data));
+      }
+    });
 
     // 关系网联系人卡片
     scope.querySelectorAll('.rel-card').forEach(card => {
@@ -13288,12 +13310,32 @@ async function paintContactAvatars(root){
       }
     });
 
-    // FaceTime：仅当通话对象就是该联系人
-    if (apps.facetime && apps.facetime.peer === c.name) {
-  scope.querySelectorAll('#appBody .av:not(#ft_user_pip):not(.user-av):not([data-user-av])').forEach(el => {
-    if (!el.closest('.bubwrap.me') && !el.closest('.bubwrap')) applyImg(el, data);
-  });
-}
+       // FaceTime：严格限定仅当玩家当前正处于 FaceTime App 内且正在通话时，才给视频画面挂载对方头像
+    if (
+      apps.facetime &&
+      apps.facetime.peer === c.name &&
+      apps.facetime.inCall === true &&
+      currentApp === 'facetime'
+    ) {
+      // 精准限定：仅选取 FaceTime 视频画面中代表对方的那个大头像 `.av`
+      // 排除玩家画中画 `#ft_user_pip`、玩家气泡 `.user-av`、所有气泡内头像
+      const ftScope = scope.querySelector('#appBody') || scope;
+      ftScope.querySelectorAll('.av').forEach(el => {
+        // 玩家自身头像节点一律跳过
+        if (el.id === 'ft_user_pip') return;
+        if (el.classList.contains('user-av')) return;
+        if (el.hasAttribute('data-user-av')) return;
+        // 气泡内头像一律跳过（气泡内头像由短信 App 单独处理）
+        if (el.closest('.bubwrap')) return;
+        if (el.closest('.chatrow')) return;
+        if (el.closest('.post')) return;
+        if (el.closest('.rel-card')) return;
+        if (el.closest('.av-msg')) return;
+        if (el.closest('.av-chip-compact')) return;
+        // 剩余的才是 FaceTime 视频画面中代表对方的大头像
+        applyImg(el, data);
+      });
+    }
 
     // 复仇者频道
     scope.querySelectorAll(`.av-chip-compact[data-avm="${esel}"] .ring`).forEach(el => applyImg(el, data));
@@ -16935,7 +16977,7 @@ async userSpeak(v, text){
       </div>
 
       <div style="position:relative;border-radius:18px;overflow:hidden;background:radial-gradient(circle at 50% 30%,#16384c,#0a1119 70%);height:290px;border:1px solid var(--line);display:flex;flex-direction:column;align-items:center;justify-content:center;gap:8px">
-        <div class="av" style="width:78px;height:78px;font-size:30px;box-shadow:0 0 35px rgba(53,208,255,.35)">${esc((self.peer||'?')[0])}</div>
+                <div class="av" style="width:78px;height:78px;font-size:30px;box-shadow:0 0 35px rgba(53,208,255,.35)">${esc(avatarInitial(self.peer))}</div>
         <div style="font-family:var(--font-serif);font-size:15px;font-weight:700;color:#fff">${esc(self.peer)}</div>
         <div class="eyebrow" id="ft_state" style="font-size:11px;color:${self.inCall?'var(--cyan)':'var(--muted)'}">
           ${self.inCall ? 'CONNECTED · ' + String(Math.floor(self._seconds/60)).padStart(2,'0') + ':' + String(self._seconds%60).padStart(2,'0') : 'CALL READY'}
@@ -24360,8 +24402,8 @@ apps.avengers = {
         <div class="av-head-compact">
           <span style="font-size:10px;font-weight:700;color:var(--cyan);white-space:nowrap;letter-spacing:1px">AVENGERS</span>
           <div class="av-roster-compact">
-            ${mem.map(m => `<div class="av-chip-compact ${cfg.muted.includes(m.name) || m.absent ? 'off' : ''}" data-avm="${esc(m.name)}" title="${esc(m.name)}${m.absent ? ' · (不在频道)' : ''}">
-              <div class="ring" style="background:${esc(m.color)}">${esc(m.short[0])}</div>
+                        ${mem.map(m => `<div class="av-chip-compact ${cfg.muted.includes(m.name) || m.absent ? 'off' : ''}" data-avm="${esc(m.name)}" title="${esc(m.name)}${m.absent ? ' · (不在频道)' : ''}">
+              <div class="ring" style="background:${esc(m.color)}">${esc(avatarInitial(m.name))}</div>
               <label>${esc(m.short)}</label>
             </div>`).join('')}
           </div>
@@ -24469,7 +24511,7 @@ const paint = () => {
     const rc = m.react || {};
     return `
       <div class="av-msg ${isMe ? 'me' : ''}">
-        <div class="av-av" style="background:${esc(m.color || '#35d0ff')}">${esc(String(m.short || m.name || '?')[0])}</div>
+                <div class="av-av" style="background:${esc(m.color || '#35d0ff')}">${esc(avatarInitial(m.name || m.short || '?'))}</div>
         <div class="av-bd">
           ${isMe ? '' : `
             <div class="av-nm">
@@ -24540,7 +24582,7 @@ self._livePaint = paint; // 挂载到实例上，供任何异步回调随时刷�
         <div class="card" style="padding:10px">${mem.map(m => `
           <div class="rel-card" data-avat="${esc(m.name)}" style="padding:8px;margin-bottom:6px">
             <div class="rh">
-              <div class="av" style="width:28px;height:28px;font-size:11px;background:${esc(m.color)}">${esc(m.short[0])}</div>
+                            <div class="av" style="width:28px;height:28px;font-size:11px;background:${esc(m.color)}">${esc(avatarInitial(m.name))}</div>
               <div style="flex:1"><b style="font-size:12px">${esc(m.name)}</b>
                 <span class="hint" style="font-size:10px;margin-left:6px">${m.faction ? esc(m.faction) : '在线'}</span>
               </div>
@@ -24728,7 +24770,7 @@ parsed.forEach((item, i) => {
         const muted = cfg.muted.includes(m.name);
         return `<div class="rel-card" style="padding:10px;margin-bottom:6px;${muted || m.absent ? 'opacity:.55;filter:grayscale(.4);' : ''}">
           <div class="rh">
-            <div class="av" style="width:30px;height:30px;font-size:12px;background:${esc(m.color)}">${esc(m.short[0])}</div>
+                       <div class="av" style="width:30px;height:30px;font-size:12px;background:${esc(m.color)}">${esc(avatarInitial(m.name))}</div>
             <div style="flex:1;min-width:0">
               <div style="font-weight:700;font-size:13px">${esc(m.name)}
                 ${m.absent ? '<span class="tag">不在频道</span>' : muted ? '<span class="tag">已静音</span>' : '<span class="tag green">在线</span>'}
@@ -24903,7 +24945,7 @@ renderTopic(body, v) {
     if (!thread) return null;
     const d = document.createElement('div');
     d.className = 'av-typing';
-    d.innerHTML = `<div class="av-av" style="width:20px;height:20px;font-size:9.5px;background:${esc(m.color)}">${esc(m.short[0])}</div>
+        d.innerHTML = `<div class="av-av" style="width:20px;height:20px;font-size:9.5px;background:${esc(m.color)}">${esc(avatarInitial(m.name || m.short))}</div>
       <span>${esc(m.short)} 正在输入</span><i></i><i></i><i></i>`;
     thread.appendChild(d);
     thread.scrollTop = thread.scrollHeight;
