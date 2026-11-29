@@ -2006,6 +2006,13 @@ const SLUR_RULES=[
 function cleanSlur(s){
   let t=String(s??'');
   SLUR_RULES.forEach(([re,rep])=>{t=t.replace(re,rep);});
+  // 统一称呼规范：避免生成「小辣椒·波茨」等混用，正式文本统一为「佩珀·波茨」
+  try{
+    if(flags().pepperExists){
+      t = t.replace(/小辣椒[·\s]*波茨/g,'佩珀·波茨')  // 「小辣椒·波茨」→「佩珀·波茨」
+           .replace(/小辣椒/g,'佩珀');                 // 其余单独「小辣椒」→「佩珀」
+    }
+  }catch(e){}
   return t;
 }
 /* ============================================================
@@ -7928,7 +7935,9 @@ apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:'zh',
         <div class="hint" style="margin-top:8px">当前宇宙：${esc(eraName())} · 托尼 ${f.tonyAge} 岁 · 好感上限 200</div></div></div>
         ${cs.map(c=>{const last=(chats[c.name]||[]).slice(-1)[0];
           const previewText = last ? (last.content || (last.isGift ? '［礼物］' + (last.giftName||'') : (last.isPay ? '［转账］' : (last.isRedPacket ? '［红包］' : '')))) : (c.desc || '');
-          const displayName = c.remark ? `${c.remark} (${c.name})` : c.name;
+          // 优先只显示备注名；无备注则显示角色英文姓名；再无则显示中文名
+          const _enName = (WORLD.cast[c.name] && WORLD.cast[c.name].en) || c.en || '';
+          const displayName = c.remark ? c.remark : (_enName || c.name);
           const unread = chatUnreadCount(c.name);
           return `<div class="chatrow" data-n="${esc(c.name)}"><div class="av" style="position:relative">${esc(c.name[0])}${unread>0?`<span style="position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--red,#e23636);color:#fff;font-size:9.5px;line-height:16px;text-align:center;font-weight:700;border:1.5px solid var(--bg);box-shadow:0 1px 4px rgba(0,0,0,.35)">${unread>99?'99+':unread}</span>`:''}</div>
           <div style="flex:1;min-width:0"><div class="nm">${esc(displayName)}${c.isTony?' <span class="tag">核心</span>':''}${isAI(c.name)?' <span class="tag gold">保密权限</span>':''}${c.cond==='jarvis'&&f.ultronAfter?' <span class="tag red">幻视代回</span>':''}</div>
@@ -7951,7 +7960,8 @@ apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:'zh',
     if(self.cur==='贾维斯'&&f.ultronAfter){responder='幻视';notice='奥创事件后：贾维斯已升格为幻视，不再直接回复。发给贾维斯的消息由幻视代回。';}
 
     // 1. 将名字计算提到 v.innerHTML 之前：
-const topDisplayName = c.remark ? `${c.remark} (${c.name})` : c.name;
+const _topEn = (WORLD.cast[c.name] && WORLD.cast[c.name].en) || c.en || '';
+const topDisplayName = c.remark ? c.remark : (_topEn || c.name);
 
 // 2. 正常拼接进顶栏：
 const chatFontSize = store.get('chat_font_size', 11.5); // 默认 11.5px 优雅紧凑尺寸
@@ -26420,14 +26430,16 @@ function showLoginModal(onSuccess, errorMsg = '', isDeviceLimit = false) {
     EnvLog.init();
     FT.init().then(() => ftIndexAll());
     
-    const hasState = !!store.state();
+        const hasState = !!store.state();
     if(hasState){ seedContacts(); seedMails(); seedNews(); seedChats(); }
     renderGrid();
+    applyCustomWallpaper();   // 启动即挂载自定义壁纸，无需先进 App
     Milestones.bootCheck();
     
     if(hasState){ try{ fireCalendarTriggers(); }catch(e){} }
 
     bootReactorIntro(() => {
+   applyCustomWallpaper();
       if(((store.state()||{}).affinity||0) >= 151 && !store.get('bootFxSeen',[]).includes('t5')){
         setTimeout(() => bootAnimation(AFF_TIERS[4]), 320);
       }
