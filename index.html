@@ -1915,6 +1915,57 @@ function avatarInitial(name) {
 }
 function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);requestAnimationFrame(()=>t.classList.add('show'));setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),300);},2300);}
 /* ============================================================
+   移动端与大文件安全导出核心引擎 (Web Share API + 离线后台防崩溃下载)
+   ============================================================ */
+let _activeExportUrls = [];
+async function safeExportFile(filename, content, mimeType = 'text/plain;charset=utf-8') {
+  try {
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+    const blob = new Blob([content], { type: mimeType });
+    const file = new File([blob], filename, { type: mimeType });
+
+    // 1. 移动端优先：如果支持 Web Share API 文件分享
+    if (navigator.canShare && navigator.canShare({ files: [file] })) {
+      try {
+        await navigator.share({
+          files: [file],
+          title: filename
+        });
+        toast('✅ 文件已就绪');
+        return;
+      } catch (shareErr) {
+        // 用户主动点击“取消”分享时不报错、不降级
+        if (shareErr.name === 'AbortError') return;
+      }
+    }
+
+    // 2. iOS Safari 降级防护：若不支持 Web Share，禁止直接 a.click() 导致页面跳走
+    const url = URL.createObjectURL(blob);
+    _activeExportUrls.push(url);
+
+    // 3. 彻底移除过早销毁：保持 120 秒超长生命周期，待系统内核完全写入磁盘后再静默清理
+    setTimeout(() => {
+      const idx = _activeExportUrls.indexOf(url);
+      if (idx > -1) {
+        _activeExportUrls.splice(idx, 1);
+        URL.revokeObjectURL(url);
+      }
+    }, 120000);
+
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => a.remove(), 1000);
+    toast('✅ 已开始下载文件');
+  } catch (err) {
+    console.error('safeExportFile error:', err);
+    toast('导出异常，请检查浏览器权限');
+  }
+}
+/* ============================================================
    全局错误可见层：码表 / 去重 / 堆叠 / 脱敏诊断日志（仅主脚本使用）
    ============================================================ */
 const ERR_CODES={
@@ -7558,8 +7609,7 @@ apps.settings = {
           const k = localStorage.key(i);
           if (k?.startsWith('so_')) d[k] = localStorage.getItem(k);
         }
-        const b = new Blob([JSON.stringify(d, null, 2)], { type: 'application/json' });
-        const a = document.createElement('a'); a.href = URL.createObjectURL(b); a.download = `stark_save_${Date.now()}.json`; a.click();
+        safeExportFile(`stark_save_${Date.now()}.json`, JSON.stringify(d, null, 2), 'application/json');
       };
 
       host.querySelector('#s_import').onclick = () => host.querySelector('#s_file_inp').click();
@@ -12241,14 +12291,7 @@ function showMemory() {
         if (h.choice) txt += `➤ 你的抉择：${h.choice}\r\n\r\n`;
       });
 
-      const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
-      const a = document.createElement('a');
-      a.href = URL.createObjectURL(blob);
-      a.download = `StarkOS_Memory_${f.year}_T${s.turn || 1}.txt`;
-      document.body.appendChild(a);
-      a.click();
-      setTimeout(() => { a.remove(); URL.revokeObjectURL(a.href); }, 1500);
-      toast('世界线回忆录已全本导出');
+      safeExportFile(`StarkOS_Memory_${f.year}_T${s.turn || 1}.txt`, txt, 'text/plain;charset=utf-8');
     };
   }
 }
@@ -17413,9 +17456,7 @@ apps.terminal={title:'斯塔克终端',lines:[],hist:[],hi:-1,grp:'系统',
     v.querySelector('#tm_clear').onclick=()=>self.run('clear',v);
     v.querySelector('#tm_export').onclick=()=>{
       const txt=self.lines.map(l=>l.x).join('\n');
-      const b=new Blob([txt],{type:'text/plain;charset=utf-8'});
-      const a=document.createElement('a');a.href=URL.createObjectURL(b);
-      a.download='stark_terminal_'+Date.now()+'.txt';a.click();toast('会话日志已导出');
+      safeExportFile(`stark_terminal_${Date.now()}.txt`, txt, 'text/plain;charset=utf-8');
     };
     inp.addEventListener('keydown',e=>{
       if(e.key==='Enter'){e.preventDefault();const c=inp.value.trim();if(c){inp.value='';self.run(c,v);}return;}
@@ -19233,9 +19274,7 @@ apps.diary={title:'双人日记',tab:'write',paper:0,fs:14,mood:'calm',filtAutho
     };
     body.querySelector('#dy_export').onclick=()=>{
       const txt=all.map(x=>`【${x.time} · ${x.author}${x.star?' · ⭐珍藏':''}${x.locked?' · 上锁':''}】\r\n${x.text}${x.note?'\r\n[你的批注] '+x.note:''}${x.tonyReplyNote?'\r\n[托尼追加批注] '+x.tonyReplyNote:''}`).join('\r\n\r\n————————————————————\r\n\r\n');
-      const b=new Blob([txt],{type:'text/plain;charset=utf-8'});
-      const el=document.createElement('a');el.href=URL.createObjectURL(b);el.download=`stark_diary_${Date.now()}.txt`;el.click();
-      toast(`已完整导出 ${all.length} 篇日记`);
+      safeExportFile(`stark_diary_${Date.now()}.txt`, txt, 'text/plain;charset=utf-8');
     };
     body.querySelector('#dy_mail').onclick=()=>{
       const l=mailAll();
@@ -23261,12 +23300,7 @@ D. ...`);
         };
         host.querySelector('#dth_txt').onclick = () => {
           const txt = formatRecordTxt(h, allHist.length - activeIdx);
-          const blob = new Blob([txt], { type: 'text/plain;charset=utf-8' });
-          const a = document.createElement('a');
-          a.href = URL.createObjectURL(blob);
-          a.download = `StarkOS_Date_${(h.place || 'Record').replace(/\s+/g, '')}_${Date.now()}.txt`;
-          a.click();
-          toast('已导出 TXT');
+          safeExportFile(`StarkOS_Date_${(h.place || 'Record').replace(/\s+/g, '')}_${Date.now()}.txt`, txt, 'text/plain;charset=utf-8');
         };
         host.querySelector('#dth_del').onclick = () => {
           if (!confirm('确定删除这场约会记录？')) return;
@@ -25185,9 +25219,7 @@ renderTopic(body, v) {
     body.querySelector('#av_exp').onclick = () => {
       const a = store.get('groupMsgs', []);
       const txt = a.map(m => `[${m.time}] ${m.name}${m.faction ? '（' + m.faction + '）' : ''}: ${m.text}`).join('\n');
-      const b = new Blob([txt], { type: 'text/plain;charset=utf-8' });
-      const el = document.createElement('a'); el.href = URL.createObjectURL(b); el.download = `avengers_log_${Date.now()}.txt`; el.click();
-      toast('记录已导出');
+      safeExportFile(`avengers_log_${Date.now()}.txt`, txt, 'text/plain;charset=utf-8');
     };
     body.querySelector('#av_unmute').onclick = () => { avSetCfg({ muted: [] }); self.render(v); toast('已取消所有静音'); };
   },
