@@ -8156,7 +8156,7 @@ apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:store.get('cha
           const _enName = (WORLD.cast[c.name] && WORLD.cast[c.name].en) || c.en || '';
           const displayName = c.remark ? c.remark : (_enName || c.name);
           const unread = chatUnreadCount(c.name);
-                    return `<div class="chatrow" data-n="${esc(c.name)}"><div class="av" style="position:relative">${esc(avatarInitial(c.name))}${unread>0?`<span style="position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--red,#e23636);color:#fff;font-size:9.5px;line-height:16px;text-align:center;font-weight:700;border:1.5px solid var(--bg);box-shadow:0 1px 4px rgba(0,0,0,.35)">${unread>99?'99+':unread}</span>`:''}</div>
+         return `<div class="chatrow" data-n="${esc(c.name)}"><div class="av" style="position:relative;overflow:hidden">${AssetUtil.getAvatarInner(c.name, avatarInitial(c.name))}${unread>0?`<span style="position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--red,#e23636);color:#fff;font-size:9.5px;line-height:16px;text-align:center;font-weight:700;border:1.5px solid var(--bg);box-shadow:0 1px 4px rgba(0,0,0,.35)">${unread>99?'99+':unread}</span>`:''}</div>
           <div style="flex:1;min-width:0"><div class="nm">${esc(displayName)}${c.isTony?' <span class="tag">核心</span>':''}${isAI(c.name)?' <span class="tag gold">保密权限</span>':''}${c.cond==='jarvis'&&f.ultronAfter?' <span class="tag red">幻视代回</span>':''}</div>
           <div class="ds">${esc(String(previewText).slice(0,42))}</div></div><span style="color:var(--muted)">好感 ${c.affinity||0} ›</span></div>`;}).join('')}`;
       v.querySelectorAll('.chatrow').forEach(r=>r.onclick=()=>{self.cur=r.dataset.n;self.view='chat';clearChatUnread(r.dataset.n);self.render(v);});
@@ -8368,10 +8368,11 @@ try {
         ${(m.role==='them' && (m.who || self.cur)) ? `<div class="who">${esc(contactDisplayName(m.who || self.cur))}</div>` : ''}
         <div style="display:flex;align-items:flex-end;gap:6px;${m.role==='me'?'flex-direction:row-reverse;':''}">
           ${m.role==='me'
-            ? `<div class="av user-av" style="width:26px;height:26px;border-radius:50%;font-size:11px;flex-shrink:0;background:linear-gradient(135deg,var(--cyan),#1479bd);color:#fff;display:flex;align-items:center;justify-content:center;margin-bottom:2px">${esc((store.profile()||{}).name||'我')[0]}</div>`
-            : `<div class="av them-av" style="width:26px;height:26px;border-radius:50%;font-size:11px;flex-shrink:0;background:linear-gradient(135deg,var(--cyan),var(--gold));color:#04121a;display:flex;align-items:center;justify-content:center;margin-bottom:2px">${esc(avatarInitial(m.who || self.cur))}</div>`
+            ? `<div class="av user-av" style="width:26px;height:26px;border-radius:50%;font-size:11px;flex-shrink:0;background:linear-gradient(135deg,var(--cyan),#1479bd);color:#fff;display:flex;align-items:center;justify-content:center;margin-bottom:2px;overflow:hidden">${AssetUtil.getAvatarInner('avatar:__user__', (store.profile()||{}).name||'我')}</div>`
+            : `<div class="av them-av" style="width:26px;height:26px;border-radius:50%;font-size:11px;flex-shrink:0;background:linear-gradient(135deg,var(--cyan),var(--gold));color:#04121a;display:flex;align-items:center;justify-content:center;margin-bottom:2px;overflow:hidden">${AssetUtil.getAvatarInner(m.who || self.cur, avatarInitial(m.who || self.cur))}</div>`
           }
           <div class="bub ${m.role==='me'?'me':'them'}">${finalContent}</div>
+        </div>
         </div>
         <div class="action-bar">
           <span class="tm">${esc(m.time||'')}</span>
@@ -13390,6 +13391,7 @@ db.init().catch(()=>{});
 const AssetUtil={
   MAX_WALL:3*1024*1024,   // 壁纸 3MB
   MAX_AVATAR:1*1024*1024, // 头像 1MB
+  _memCache:{},           // 内存常驻缓存，0延迟同步读取
   async pickImage(opts){
     opts=opts||{};
     return new Promise((res,rej)=>{
@@ -13414,9 +13416,40 @@ const AssetUtil={
       inp.click();
     });
   },
-  async saveAsset(id,dataUrl){await db.put('assets',{id,data:dataUrl,t:Date.now()});},
-  async loadAsset(id){const r=await db.get('assets',id);return r?r.data:null;},
-  async delAsset(id){await db.del('assets',id);},
+  async saveAsset(id,dataUrl){
+    this._memCache[id]=dataUrl;
+    await db.put('assets',{id,data:dataUrl,t:Date.now()});
+  },
+  async loadAsset(id){
+    if(this._memCache[id]) return this._memCache[id];
+    const r=await db.get('assets',id);
+    if(r && r.data) this._memCache[id]=r.data;
+    return r?r.data:null;
+  },
+  async delAsset(id){
+    delete this._memCache[id];
+    await db.del('assets',id);
+  },
+  // 预热所有头像到内存中（开屏时自动执行）
+  async preloadAvatars(){
+    try{
+      const all=await db.all('assets');
+      (all||[]).forEach(row=>{
+        if(row && row.id && row.data && row.id.startsWith('avatar:')){
+          this._memCache[row.id]=row.data;
+        }
+      });
+    }catch(e){}
+  },
+  // 核心：直接同步输出头像内容（有图直接出 <img>，无图出文字），0毫秒闪烁
+  getAvatarInner(nameOrKey, defaultChar){
+    const key = nameOrKey.startsWith('avatar:') ? nameOrKey : ('avatar:' + nameOrKey);
+    const cached = this._memCache[key];
+    if(cached){
+      return `<img src="${cached}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;pointer-events:none">`;
+    }
+    return esc(defaultChar || '?');
+  }
 };
 
 /* 应用自定义壁纸（覆盖 .wall 的 background） */
@@ -26388,7 +26421,8 @@ function showLoginModal(onSuccess, errorMsg = '', isDeviceLimit = false) {
 (function boot(){
   checkAuthGate(async () => {
     // 核心修复：必须先等待 IndexedDB 中的全量历史（store_full_history & store_state）预热加载完毕，绝不用 localStorage 的残缺旧数据覆盖！
-    await store.initStorage();
+   await store.initStorage();
+    await AssetUtil.preloadAvatars(); // 👈 加上这行：开机将所有头像缓存至内存中，全站零延迟
     // 只有验证通过且大容量存储同步完成后，才开始执行原有系统的初始化
     const ap = store.get('appearance', {});
     if(!ap.theme){ ap.theme = (localStorage.getItem('so_theme')==='dark') ? 'graphite' : 'malibu'; store.set('appearance', ap); }
