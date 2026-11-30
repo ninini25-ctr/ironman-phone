@@ -9037,20 +9037,28 @@ Separate multiple messages with || (two bars). NEVER output Chinese alone. NEVER
     if (!rawMsgs.length) rawMsgs = cleaned.split(/\r?\n\r?\n/).map(x => x.trim()).filter(Boolean);
     if (!rawMsgs.length) rawMsgs = [cleaned || localReply(responder, text)];
 
-    const parsedMsgs = [];
+   const parsedMsgs = [];
+    const needBilingual = (self.langMode === 'en' && self.showInBubbleTrans);
+    const pendingTranslate = []; // 英文模式+全屏翻译开启时，缺译文的条目延迟补译
+
     rawMsgs.forEach(rawMsg => {
       let enText = rawMsg, zhTrans = '';
 
       if (rawMsg.includes('|||')) {
+        // 标准双语格式：英文 ||| 中文
         const parts = rawMsg.split('|||').map(x => x.trim());
         enText = parts[0] || '';
         zhTrans = parts.slice(1).join(' ').trim();
       } else {
+        // 尝试匹配 *"English"*（中文）这种电影对白格式
         const bm = rawMsg.match(/\*?"([^"]+)"\*?\s*[（(]([^）)]+)[）)]/);
-        if (bm) { enText = bm[1].trim(); zhTrans = bm[2].trim(); }
-        else if (self.langMode === 'en') {
+        if (bm) {
+          enText = bm[1].trim();
+          zhTrans = bm[2].trim();
+        } else if (self.langMode === 'en') {
+          // 英文模式下的智能拆分：按换行与语言类型分组
           const lines = rawMsg.split(/\r?\n+/).map(l => l.trim()).filter(Boolean);
-          const enLines = lines.filter(l => !/[\u4e00-\u9fa5]/.test(l));
+          const enLines = lines.filter(l => !/[\u4e00-\u9fa5]/.test(l) && /[A-Za-z]/.test(l));
           const zhLines = lines.filter(l => /[\u4e00-\u9fa5]/.test(l));
           if (enLines.length) enText = enLines.join(' ');
           if (zhLines.length) zhTrans = zhLines.join(' ').replace(/^["“”'‘]+|["“”'’]+$/g, '');
@@ -9063,6 +9071,30 @@ Separate multiple messages with || (two bars). NEVER output Chinese alone. NEVER
 
       if (zhTrans && !/[\u4e00-\u9fa5]/.test(zhTrans)) zhTrans = '';
       if (zhTrans && zhTrans.replace(/\s/g, '') === enText.replace(/\s/g, '')) zhTrans = '';
+
+      // ========== 关键修复开始 ==========
+      if (self.langMode === 'en') {
+        // 英文模式下：
+        // 1. 如果 enText 本身就是纯中文（AI 漏掉了 |||，只给了中文），说明 AI 没按双语格式输出
+        const enIsPureChinese = /^[\u4e00-\u9fa5\s，。！？、：；""''（）]+$/.test(enText);
+        if (enIsPureChinese) {
+          if (needBilingual) {
+            // 开了全屏翻译：把这条纯中文消息放进待翻译队列，稍后用 summary 通道回译成英文
+            pendingTranslate.push({ zhOnly: enText, idx: parsedMsgs.length });
+            // 占位推入（显示为"正在生成英文…"，不入库）
+            parsedMsgs.push({ enText: enText, zhTrans: '', _needEn: true });
+          } else {
+            // 关了全屏翻译：允许纯中文消息直接入库
+            parsedMsgs.push({ enText: enText, zhTrans: '' });
+          }
+          return;
+        }
+        // 2. 如果是英文消息但缺中文译文，且开了全屏翻译：丢进待译队列
+        if (!zhTrans && needBilingual && /[A-Za-z]/.test(enText)) {
+          pendingTranslate.push({ enOnly: enText, idx: parsedMsgs.length });
+        }
+      }
+      // ========== 关键修复结束 ==========
 
       if (self.langMode === 'zh') {
         if (zhTrans && /[\u4e00-\u9fa5]/.test(zhTrans)) enText = zhTrans;
@@ -9084,6 +9116,61 @@ Separate multiple messages with || (two bars). NEVER output Chinese alone. NEVER
 
       parsedMsgs.push({ enText, zhTrans });
     });
+
+    // ========== 补译阶段：英文模式 + 开启全屏翻译时，补齐缺失的英文/译文 ==========
+    if (needBilingual && pendingTranslate.length) {
+      try {
+        const translateSys = `你是漫威影视对白翻译官。严格按以下格式回答：
+对于每一条编号的句子，若是中文则输出符合${responder}人设的地道英文台词；若是英文则输出地道中文翻译。
+每行格式严格为：序号 ||| 结果。不要任何解释。`;
+        const translateReq = pendingTranslate.map((p, i) => 
+          `${i} ||| ${p.zhOnly || p.enOnly}`
+        ).join('\n');
+        const translateRes = await callAI(
+          [{ role: 'user', content: translateReq }],
+          translateSys,
+          'summary'
+        );
+        const translateMap = {};
+        String(translateRes || '').split(/\r?\n/).forEach(line => {
+          const parts = line.split('|||').map(s => s.trim());
+          if (parts.length >= 2) {
+            const i = parseInt(parts[0]);
+            const t = parts[1].replace(/^[0-9A-Za-z\.\s、]+/, '').trim();
+            if (!isNaN(i) && t) translateMap[i] = t;
+          }
+        });
+        pendingTranslate.forEach((p, i) => {
+          const target = parsedMsgs[p.idx];
+          if (!target) return;
+          const translated = translateMap[i];
+          if (!translated) return;
+          if (p.zhOnly) {
+            // 原本是纯中文，补英文：把中文作为 zhTrans，英文作为 enText
+            target.zhTrans = p.zhOnly;
+            target.enText = translated;
+            delete target._needEn;
+          } else if (p.enOnly) {
+            // 原本是纯英文缺中文，补中文：直接把译文放进 zhTrans
+            target.zhTrans = translated;
+          }
+        });
+        // 兜底：如果有些占位条目翻译失败，就剔除掉，避免出现纯中文气泡
+        for (let i = parsedMsgs.length - 1; i >= 0; i--) {
+          if (parsedMsgs[i]._needEn) parsedMsgs.splice(i, 1);
+        }
+      } catch (err) {
+        // 翻译请求失败：剔除所有占位条目，避免纯中文气泡入库
+        for (let i = parsedMsgs.length - 1; i >= 0; i--) {
+          if (parsedMsgs[i]._needEn) parsedMsgs.splice(i, 1);
+        }
+      }
+    }
+    // ========== 补译阶段结束 ==========
+
+    if (!parsedMsgs.length) {
+      parsedMsgs.push({ enText: localReply(responder, text), zhTrans: '' });
+    }
 
     if (!parsedMsgs.length) {
       parsedMsgs.push({ enText: localReply(responder, text), zhTrans: '' });
