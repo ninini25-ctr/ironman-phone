@@ -8373,7 +8373,6 @@ try {
           }
           <div class="bub ${m.role==='me'?'me':'them'}">${finalContent}</div>
         </div>
-        </div>
         <div class="action-bar">
           <span class="tm">${esc(m.time||'')}</span>
           ${m.role==='me'?`<span class="read-tick ${m.read?'':'pending'}">${m.read?'已读':'已送达'}</span>`:''}
@@ -13443,10 +13442,13 @@ const AssetUtil={
   },
   // 核心：直接同步输出头像内容（有图直接出 <img>，无图出文字），0毫秒闪烁
   getAvatarInner(nameOrKey, defaultChar){
-    const key = nameOrKey.startsWith('avatar:') ? nameOrKey : ('avatar:' + nameOrKey);
-    const cached = this._memCache[key];
+    if (!nameOrKey) return esc(defaultChar || '?');
+    // 去除 (代录)、(代回)、(Proxy) 等后缀，还原真实角色名
+    let base = String(nameOrKey).replace(/[\s（\(].*?[）\)]/g, '').replace(/代录/g, '').trim();
+    const key = base.startsWith('avatar:') ? base : ('avatar:' + base);
+    const cached = this._memCache[key] || this._memCache[nameOrKey];
     if(cached){
-      return `<img src="${cached}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;pointer-events:none">`;
+      return `< img src="${cached}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;pointer-events:none">`;
     }
     return esc(defaultChar || '?');
   }
@@ -13471,6 +13473,8 @@ async function paintContactAvatars(root){
   const userAvatarData = await AssetUtil.loadAsset('avatar:__user__');
     const applyImg = (el, data) => {
     if (!el || !data) return;
+    // 如果已经由 getAvatarInner 同步渲染了 img 标签，不再做异步背景替换，彻底杜绝闪烁！
+    if (el.querySelector('img')) return;
     if (el.dataset.avatarApplied === data) return; // ✅ 防重判定：如果已经是这张图，不再触发 DOM 变更，彻底切断 MutationObserver 循环
     
     el.style.backgroundImage = `url("${data}")`;
