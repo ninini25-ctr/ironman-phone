@@ -8062,6 +8062,25 @@ apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:store.get('cha
 
     clearChatUnread(self.cur);
 
+// 🧹 自动清理历史中因切分 Bug 残留下来的开头带 "|" 的假消息气泡
+try {
+  const allChats = store.chats();
+  const currentList = allChats[self.cur];
+  if (Array.isArray(currentList)) {
+    const cleanedList = currentList.filter(m => {
+      if (m && m.role === 'them' && typeof m.content === 'string') {
+        // 如果某条消息仅仅是以 "|" 开头的纯中文，说明是旧代码切烂的残留翻译，直接过滤剔除
+        if (/^\s*\|\s*[\u4e00-\u9fa5]/.test(m.content)) return false;
+      }
+      return true;
+    });
+    if (cleanedList.length !== currentList.length) {
+      allChats[self.cur] = cleanedList;
+      store.setChats(allChats);
+    }
+  }
+} catch(e) {}
+
     // ✅ 修复点：安全提取联系人对象，彻底防止 c 未定义崩溃
     const c = store.contacts().find(x => x.name === self.cur) || { name: self.cur };
     self.showInBubbleTrans = chatTransOn(self.cur);
@@ -8509,17 +8528,32 @@ ${langRule}
     }
 
     let cleaned = cleanSlur(String(res || '')).replace(/\*/g, '').trim();
-    let rawMsgs = cleaned.split('||').map(x => x.trim()).filter(Boolean);
-    if (!rawMsgs.length) rawMsgs = cleaned.split(/\r?\n/).map(x => x.replace(/^[\-·•\d\.\)\s]+/, '').trim()).filter(Boolean);
-    if (!rawMsgs.length) rawMsgs = [String(localReply(who, '') || '…').trim()];
+// 使用正则切分，避免误伤 |||
+let rawMsgs = cleaned.split(/(?<!\|)\|\|(?!\|)|\r?\n\r?\n/).map(x => x.trim()).filter(Boolean);
+if (!rawMsgs.length) rawMsgs = [String(localReply(who, '') || '…').trim()];
 
-        const parsed = [];
-    rawMsgs.forEach(raw => {
-      let enText = raw, zhTrans = '';
-      if (raw.includes('|||')) {
-        const p2 = raw.split('|||').map(x => x.trim());
-        enText = p2[0] || ''; zhTrans = p2.slice(1).join(' ').trim();
-      } else {
+const parsed = [];
+rawMsgs.forEach(raw => {
+  let enText = raw.replace(/^[\|\s]+/, '').trim(), zhTrans = '';
+  if (!enText) return;
+  if (enText.includes('|||')) {
+    const p2 = enText.split('|||').map(x => x.trim());
+    enText = p2[0] || ''; zhTrans = p2.slice(1).join(' ').trim();
+  } else {
+    const bm = enText.match(/\*?"([^"]+)"\*?\s*[（(]([^）)]+)[）)]/);
+    if (bm) { enText = bm[1].trim(); zhTrans = bm[2].trim(); }
+  }
+  enText = enText.replace(/^\s*["“”'*|]+|["“”'*|]+\s*$/g, '').trim();
+  zhTrans = zhTrans.replace(/^\s*["“”'*|]+|["“”'*|]+\s*$/g, '').trim();
+  if (!enText) return;
+
+  // 英文模式下坚决阻断切出来的纯中文独立成句
+  if (self.langMode === 'en' && /^[\u4e00-\u9fa5\s，。！？、：；""''（）《》·—…]+$/.test(enText)) {
+    if (parsed.length && !parsed[parsed.length - 1].zhTrans) {
+      parsed[parsed.length - 1].zhTrans = enText;
+    }
+    return;
+  } else {
         const bm = raw.match(/\*?"([^"]+)"\*?\s*[（(]([^）)]+)[）)]/);
         if (bm) { enText = bm[1].trim(); zhTrans = bm[2].trim(); }
       }
@@ -9033,144 +9067,80 @@ Separate multiple messages with || (two bars). NEVER output Chinese alone. NEVER
     } catch (e) {}
 
     let cleaned = cleanSlur(String(res)).trim();
-    let rawMsgs = cleaned.split('||').map(x => x.trim()).filter(Boolean);
-    if (!rawMsgs.length) rawMsgs = cleaned.split(/\r?\n\r?\n/).map(x => x.trim()).filter(Boolean);
-    if (!rawMsgs.length) rawMsgs = [cleaned || localReply(responder, text)];
 
-   const parsedMsgs = [];
-    const needBilingual = (self.langMode === 'en' && self.showInBubbleTrans);
-    const pendingTranslate = []; // 英文模式+全屏翻译开启时，缺译文的条目延迟补译
+// 核心修复：严禁直接 split('||')！使用正则匹配独立的双竖线，避开三竖线 |||
+// 匹配前后都不是竖线的 ||，或者换行符作为多条消息分隔
+let rawMsgs = cleaned.split(/(?<!\|)\|\|(?!\|)|\r?\n\r?\n/).map(x => x.trim()).filter(Boolean);
+if (!rawMsgs.length) rawMsgs = [cleaned || localReply(responder, text)];
 
-    rawMsgs.forEach(rawMsg => {
-      let enText = rawMsg, zhTrans = '';
+const parsedMsgs = [];
+const isEnMode = (self.langMode === 'en');
 
-      if (rawMsg.includes('|||')) {
-        // 标准双语格式：英文 ||| 中文
-        const parts = rawMsg.split('|||').map(x => x.trim());
-        enText = parts[0] || '';
-        zhTrans = parts.slice(1).join(' ').trim();
-      } else {
-        // 尝试匹配 *"English"*（中文）这种电影对白格式
-        const bm = rawMsg.match(/\*?"([^"]+)"\*?\s*[（(]([^）)]+)[）)]/);
-        if (bm) {
-          enText = bm[1].trim();
-          zhTrans = bm[2].trim();
-        } else if (self.langMode === 'en') {
-          // 英文模式下的智能拆分：按换行与语言类型分组
-          const lines = rawMsg.split(/\r?\n+/).map(l => l.trim()).filter(Boolean);
-          const enLines = lines.filter(l => !/[\u4e00-\u9fa5]/.test(l) && /[A-Za-z]/.test(l));
-          const zhLines = lines.filter(l => /[\u4e00-\u9fa5]/.test(l));
-          if (enLines.length) enText = enLines.join(' ');
-          if (zhLines.length) zhTrans = zhLines.join(' ').replace(/^["“”'‘]+|["“”'’]+$/g, '');
-        }
-      }
+rawMsgs.forEach(rawMsg => {
+  let enText = rawMsg, zhTrans = '';
 
-      enText = enText.replace(/\r?\n+/g, ' ').replace(/^\s*["“”'*]+|["“”'*]+\s*$/g, '').trim();
-      zhTrans = zhTrans.replace(/\r?\n+/g, ' ').replace(/^\s*["“”'*]+|["“”'*]+\s*$/g, '').trim();
-      if (!enText) return;
+  // 清除可能漏进来的前置残余竖线
+  rawMsg = rawMsg.replace(/^[\|\s]+/, '').trim();
+  if (!rawMsg) return;
 
-      if (zhTrans && !/[\u4e00-\u9fa5]/.test(zhTrans)) zhTrans = '';
-      if (zhTrans && zhTrans.replace(/\s/g, '') === enText.replace(/\s/g, '')) zhTrans = '';
-
-      // ========== 关键修复开始 ==========
-      if (self.langMode === 'en') {
-        // 英文模式下：
-        // 1. 如果 enText 本身就是纯中文（AI 漏掉了 |||，只给了中文），说明 AI 没按双语格式输出
-        const enIsPureChinese = /^[\u4e00-\u9fa5\s，。！？、：；""''（）]+$/.test(enText);
-        if (enIsPureChinese) {
-          if (needBilingual) {
-            // 开了全屏翻译：把这条纯中文消息放进待翻译队列，稍后用 summary 通道回译成英文
-            pendingTranslate.push({ zhOnly: enText, idx: parsedMsgs.length });
-            // 占位推入（显示为"正在生成英文…"，不入库）
-            parsedMsgs.push({ enText: enText, zhTrans: '', _needEn: true });
-          } else {
-            // 关了全屏翻译：允许纯中文消息直接入库
-            parsedMsgs.push({ enText: enText, zhTrans: '' });
-          }
-          return;
-        }
-        // 2. 如果是英文消息但缺中文译文，且开了全屏翻译：丢进待译队列
-        if (!zhTrans && needBilingual && /[A-Za-z]/.test(enText)) {
-          pendingTranslate.push({ enOnly: enText, idx: parsedMsgs.length });
-        }
-      }
-      // ========== 关键修复结束 ==========
-
-      if (self.langMode === 'zh') {
-        if (zhTrans && /[\u4e00-\u9fa5]/.test(zhTrans)) enText = zhTrans;
-        zhTrans = '';
-        enText = enText.replace(/\([A-Za-z\s,.'!?\-]+\)/g, '').trim();
-      }
-
-      const key = enText.replace(/\s+/g, '').slice(0, 24);
-      if (key.length >= 10 && otherRecent.has(key)) return;
-      if (parsedMsgs.length && parsedMsgs[parsedMsgs.length-1].enText === enText) return;
-
-      if (self.langMode === 'zh') {
-        const myKey = enText.replace(/\s+/g,'').slice(0,30);
-        const dup = (store.chats()[targetPeer]||[]).slice(-6).some(m=>
-          m.content && m.content.replace(/\s+/g,'').slice(0,30) === myKey
-        );
-        if (dup) return;
-      }
-
-      parsedMsgs.push({ enText, zhTrans });
-    });
-
-    // ========== 补译阶段：英文模式 + 开启全屏翻译时，补齐缺失的英文/译文 ==========
-    if (needBilingual && pendingTranslate.length) {
-      try {
-        const translateSys = `你是漫威影视对白翻译官。严格按以下格式回答：
-对于每一条编号的句子，若是中文则输出符合${responder}人设的地道英文台词；若是英文则输出地道中文翻译。
-每行格式严格为：序号 ||| 结果。不要任何解释。`;
-        const translateReq = pendingTranslate.map((p, i) => 
-          `${i} ||| ${p.zhOnly || p.enOnly}`
-        ).join('\n');
-        const translateRes = await callAI(
-          [{ role: 'user', content: translateReq }],
-          translateSys,
-          'summary'
-        );
-        const translateMap = {};
-        String(translateRes || '').split(/\r?\n/).forEach(line => {
-          const parts = line.split('|||').map(s => s.trim());
-          if (parts.length >= 2) {
-            const i = parseInt(parts[0]);
-            const t = parts[1].replace(/^[0-9A-Za-z\.\s、]+/, '').trim();
-            if (!isNaN(i) && t) translateMap[i] = t;
-          }
-        });
-        pendingTranslate.forEach((p, i) => {
-          const target = parsedMsgs[p.idx];
-          if (!target) return;
-          const translated = translateMap[i];
-          if (!translated) return;
-          if (p.zhOnly) {
-            // 原本是纯中文，补英文：把中文作为 zhTrans，英文作为 enText
-            target.zhTrans = p.zhOnly;
-            target.enText = translated;
-            delete target._needEn;
-          } else if (p.enOnly) {
-            // 原本是纯英文缺中文，补中文：直接把译文放进 zhTrans
-            target.zhTrans = translated;
-          }
-        });
-        // 兜底：如果有些占位条目翻译失败，就剔除掉，避免出现纯中文气泡
-        for (let i = parsedMsgs.length - 1; i >= 0; i--) {
-          if (parsedMsgs[i]._needEn) parsedMsgs.splice(i, 1);
-        }
-      } catch (err) {
-        // 翻译请求失败：剔除所有占位条目，避免纯中文气泡入库
-        for (let i = parsedMsgs.length - 1; i >= 0; i--) {
-          if (parsedMsgs[i]._needEn) parsedMsgs.splice(i, 1);
-        }
+  if (rawMsg.includes('|||')) {
+    const parts = rawMsg.split('|||').map(x => x.trim());
+    enText = parts[0] || '';
+    zhTrans = parts.slice(1).join(' ').trim();
+  } else {
+    // 尝试匹配 *"English"*（中文）这种影视台词格式
+    const bm = rawMsg.match(/\*?"([^"]+)"\*?\s*[（(]([^）)]+)[）)]/);
+    if (bm) {
+      enText = bm[1].trim();
+      zhTrans = bm[2].trim();
+    } else if (isEnMode) {
+      // 英文模式下如果没有 |||，检查是否分行输出了英文和中文
+      const lines = rawMsg.split(/\r?\n+/).map(l => l.trim()).filter(Boolean);
+      const enLines = lines.filter(l => !/[\u4e00-\u9fa5]/.test(l) && /[A-Za-z]/.test(l));
+      const zhLines = lines.filter(l => /[\u4e00-\u9fa5]/.test(l));
+      if (enLines.length && zhLines.length) {
+        enText = enLines.join(' ');
+        zhTrans = zhLines.join(' ');
       }
     }
-    // ========== 补译阶段结束 ==========
+  }
 
-    if (!parsedMsgs.length) {
-      parsedMsgs.push({ enText: localReply(responder, text), zhTrans: '' });
+  // 清理两端残留引号、括号与多余符号
+  enText = enText.replace(/\r?\n+/g, ' ').replace(/^\s*["“”'*|]+|["“”'*|]+\s*$/g, '').trim();
+  zhTrans = zhTrans.replace(/\r?\n+/g, ' ').replace(/^\s*["“”'*|]+|["“”'*|]+\s*$/g, '').trim();
+  if (!enText) return;
+
+  // 清理无效中文或与英文完全重合的情况
+  if (zhTrans && !/[\u4e00-\u9fa5]/.test(zhTrans)) zhTrans = '';
+  if (zhTrans && zhTrans.replace(/\s/g, '') === enText.replace(/\s/g, '')) zhTrans = '';
+
+  // 🚨 核心拦截防线 1：英文模式下，绝对禁止纯中文作为独立气泡输出！
+  if (isEnMode) {
+    const isPureChinese = /^[\u4e00-\u9fa5\s，。！？、：；""''（）《》·—…]+$/.test(enText);
+    if (isPureChinese) {
+      // 如果是一句纯中文，而且上一条消息恰好缺翻译，把它挂到上一条的翻译里
+      if (parsedMsgs.length && !parsedMsgs[parsedMsgs.length - 1].zhTrans) {
+        parsedMsgs[parsedMsgs.length - 1].zhTrans = enText;
+      }
+      // 坚决丢弃，绝对不让它作为一个独立气泡发出来！
+      return;
     }
+  }
+
+  // 中文模式下：如果有提取出中文翻译则用中文，并清理英文
+  if (self.langMode === 'zh') {
+    if (zhTrans && /[\u4e00-\u9fa5]/.test(zhTrans)) enText = zhTrans;
+    zhTrans = '';
+    enText = enText.replace(/\([A-Za-z\s,.'!?\-]+\)/g, '').trim();
+  }
+
+  // 🚨 核心拦截防线 2：去重与邻近重复过滤
+  const key = enText.replace(/\s+/g, '').slice(0, 24);
+  if (key.length >= 8 && otherRecent.has(key)) return;
+  if (parsedMsgs.length && parsedMsgs[parsedMsgs.length - 1].enText === enText) return;
+
+  parsedMsgs.push({ enText, zhTrans });
+});
 
     if (!parsedMsgs.length) {
       parsedMsgs.push({ enText: localReply(responder, text), zhTrans: '' });
