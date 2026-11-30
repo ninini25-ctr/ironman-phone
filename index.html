@@ -1858,6 +1858,43 @@ document.getElementById('bootErr')?.remove();
    ============================================================ */
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+/* 统一的联系人对外展示名：优先备注名 -> 其次英文名 -> 兜底中文名（智能保留代录/代回后缀） */
+function contactDisplayName(rawWho) {
+  if (!rawWho) return '';
+  const s = String(rawWho).trim();
+  
+  // 识别代录/代回后缀
+  let baseName = s;
+  let suffix = '';
+  if (s.includes('代录')) {
+    baseName = s.replace(/代录/g, '').trim();
+    suffix = ' (Dictated)';
+  } else if (s.includes('（代回）') || s.includes('(代回)')) {
+    baseName = s.replace(/[（\(]代回[）\)]/g, '').trim();
+    suffix = ' (Proxy)';
+  }
+
+  const c = (store.contacts() || []).find(x => x.name === baseName);
+  let nameOut = '';
+
+  // 1. 优先使用玩家设置的备注名
+  if (c && c.remark && c.remark.trim()) {
+    nameOut = c.remark.trim();
+  } else {
+    // 2. 其次查内置设定库 WORLD.cast 或联系人中的英文名
+    const preset = WORLD.cast[baseName];
+    if (preset && preset.en && preset.en.trim()) {
+      nameOut = preset.en.trim();
+    } else if (c && c.en && c.en.trim()) {
+      nameOut = c.en.trim();
+    } else {
+      // 3. 兜底使用中文名
+      nameOut = baseName;
+    }
+  }
+
+  return nameOut + suffix;
+}
 /* 统一的联系人头像首字：优先取英文名首字母，自定义联系人没英文名才回退到中文首字 */
 function avatarInitial(name) {
   if (!name) return '?';
@@ -8133,15 +8170,18 @@ apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:store.get('cha
 
     clearChatUnread(self.cur);
 
-// 🧹 自动清理历史中因切分 Bug 残留下来的开头带 "|" 的假消息气泡
+// 🧹 自动清理历史中因切分 Bug 或截断残留下来的垃圾气泡
 try {
   const allChats = store.chats();
   const currentList = allChats[self.cur];
   if (Array.isArray(currentList)) {
     const cleanedList = currentList.filter(m => {
       if (m && m.role === 'them' && typeof m.content === 'string') {
-        // 如果某条消息仅仅是以 "|" 开头的纯中文，说明是旧代码切烂的残留翻译，直接过滤剔除
-        if (/^\s*\|\s*[\u4e00-\u9fa5]/.test(m.content)) return false;
+        const txt = m.content.trim();
+        // 1. 过滤带 "|" 开头的旧切断残留
+        if (/^\s*\|\s*[\u4e00-\u9fa5]/.test(txt)) return false;
+        // 2. 过滤像 "Just let"、"Just" 这种小于 10 个字符且只有 1~2 个词的截断历史残片
+        if (txt.toLowerCase() === 'just let' || txt.toLowerCase() === 'just') return false;
       }
       return true;
     });
@@ -8242,7 +8282,7 @@ try {
         const gMsg = m.giftMsg || '';
         const isMe = m.role === 'me';
         return `<div class="bubwrap ${isMe?'me':'them'}">
-          ${(!isMe && (m.who || self.cur)) ? `<div class="who">${esc(m.who || self.cur)}</div>` : ''}
+          ${(m.role === 'them' && (m.who || self.cur)) ? `<div class="who">${esc(contactDisplayName(m.who || self.cur))}</div>` : ''}
           <div class="gift-card ${isMe?'me':'them'}">
             <div class="gc-top">
               <div class="gc-ico">${gIco}</div>
@@ -8266,7 +8306,7 @@ try {
         const isMe = m.role === 'me';
         const claimed = !!m.claimed;
         return `<div class="bubwrap ${isMe?'me':'them'}">
-          ${(!isMe && (m.who || self.cur)) ? `<div class="who">${esc(m.who || self.cur)}</div>` : ''}
+          ${(m.role === 'them' && (m.who || self.cur)) ? `<div class="who">${esc(contactDisplayName(m.who || self.cur))}</div>` : ''}
           <div class="pay-card ${claimed?'claimed':''}" data-claim-pay="${i}">
             <div class="pc-bd">
               <div class="pc-ico">${claimed ? '✓' : '$'}</div>
@@ -9069,6 +9109,7 @@ rawMsgs.forEach(raw => {
     } catch (e) {}
 
     let promptExtra = `【回复条数要求】：请务必输出刚好 ${c0.replyCount || 2} 条简短消息，每条之间必须严格用 || 隔开！绝对不要输出空内容！`;
+promptExtra += `\n【句子完整性绝对铁律】：每条消息必须是结构完整、意思表达清楚的整句话，有头有尾，绝对严禁在中途打断或输出只写了几个单词的残句断句！`;
     promptExtra += memBlock;
 
     const isZh = self.langMode === 'zh';
@@ -9205,12 +9246,25 @@ rawMsgs.forEach(rawMsg => {
     enText = enText.replace(/\([A-Za-z\s,.'!?\-]+\)/g, '').trim();
   }
 
-  // 🚨 核心拦截防线 2：去重与邻近重复过滤
-  const key = enText.replace(/\s+/g, '').slice(0, 24);
-  if (key.length >= 8 && otherRecent.has(key)) return;
-  if (parsedMsgs.length && parsedMsgs[parsedMsgs.length - 1].enText === enText) return;
+  // 🚨 核心拦截防线 3：残缺截断碎片强制过滤
+if (isEnMode) {
+  const cleanEn = enText.replace(/\{Voice to text\}|\{语音转文字\}/gi, '').trim();
+  const wordCount = cleanEn.split(/\s+/).filter(Boolean).length;
+  // 如果英文单词少于 3 个，且长度小于 14 个字符（如 "Just let" 这种明显生成被中断的断句残片），坚决丢弃！
+  if (wordCount < 3 && cleanEn.length < 14) {
+    console.warn('[拦截到被截断的残缺英文气泡]:', enText);
+    return;
+  }
+} else {
+  // 中文模式下少于 2 个字且不是纯表情的残句同样丢弃
+  if (enText.length < 2 && !/[👍🔥❤️👋]/.test(enText)) return;
+}
 
-  parsedMsgs.push({ enText, zhTrans });
+const key = enText.replace(/\s+/g, '').slice(0, 24);
+if (key.length >= 8 && otherRecent.has(key)) return;
+if (parsedMsgs.length && parsedMsgs[parsedMsgs.length - 1].enText === enText) return;
+
+parsedMsgs.push({ enText, zhTrans });
 });
 
     if (!parsedMsgs.length) {
