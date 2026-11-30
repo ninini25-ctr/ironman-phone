@@ -4032,8 +4032,8 @@ function activeNames(){
 function seedContacts(force){
   const old=store.contacts();
   if(!force&&old.length)return;
-  const aff={};old.forEach(c=>aff[c.name]=c.affinity||0);
-  store.setContacts(BASE_CONTACTS.map(c=>({...c,affinity:aff[c.name]??c.affinity})));
+  const oldMap={};old.forEach(c=>oldMap[c.name]=c);
+  store.setContacts(BASE_CONTACTS.map(c=>({...c, ...(oldMap[c.name]||{})})));
 }
 function seedMails(){
   if(store.get('mails',null))return;
@@ -8329,7 +8329,7 @@ try {
         const isMe = m.role === 'me';
         const claimed = !!m.claimed;
         return `<div class="bubwrap ${isMe?'me':'them'}">
-          ${(!isMe && (m.who || self.cur)) ? `<div class="who">${esc(m.who || self.cur)}</div>` : ''}
+          ${(!isMe && (m.who || self.cur)) ? `<div class="who">${esc(contactDisplayName(m.who || self.cur))}</div>` : ''}
           <div class="hb-card ${claimed?'claimed':''}" data-claim-hb="${i}">
             <div class="hb-bd">
               <div class="hb-ico">${claimed ? '已拆开' : '福'}</div>
@@ -8365,7 +8365,7 @@ try {
       }
 
       return `<div class="bubwrap ${m.role==='me'?'me':'them'}">
-        ${(m.role==='them' && (m.who || self.cur)) ? `<div class="who">${esc(m.who || self.cur)}</div>` : ''}
+        ${(m.role==='them' && (m.who || self.cur)) ? `<div class="who">${esc(contactDisplayName(m.who || self.cur))}</div>` : ''}
         <div style="display:flex;align-items:flex-end;gap:6px;${m.role==='me'?'flex-direction:row-reverse;':''}">
           ${m.role==='me'
             ? `<div class="av user-av" style="width:26px;height:26px;border-radius:50%;font-size:11px;flex-shrink:0;background:linear-gradient(135deg,var(--cyan),#1479bd);color:#fff;display:flex;align-items:center;justify-content:center;margin-bottom:2px">${esc((store.profile()||{}).name||'我')[0]}</div>`
@@ -8545,44 +8545,75 @@ try {
       };
     });
 
-    // 检查主动搭话
-    const contactObj = store.contacts().find(x => x.name === self.cur) || {};
-    const isProactiveEnabled = (contactObj.proactive !== false) && store.get('proactive', true);
+    // 检查主动搭话（基于游戏虚拟世界时间计算流逝）
+const contactObj = store.contacts().find(x => x.name === self.cur) || {};
+const isProactiveEnabled = (contactObj.proactive !== false) && store.get('proactive', true);
 
-    if (isProactiveEnabled && apiCfg('story').apiKey) {
-      let shouldTrigger = false;
-      let elapsedMinutes = 0;
-      const triggerType = contactObj.proacTrigger || 'immediate';
-      const lastMsg = arr[arr.length - 1];
+if (isProactiveEnabled && apiCfg('story').apiKey) {
+  let shouldTrigger = false;
+  let elapsedMinutes = 0;
+  const triggerType = contactObj.proacTrigger || 'immediate';
 
-      if (!arr.length) {
-        shouldTrigger = true;
-      } else if (triggerType === 'time' && lastMsg) {
-        const lastTime = lastMsg.timestamp || (lastMsg.time ? new Date(lastMsg.time).getTime() : 0);
-        if (lastTime > 0) {
-          elapsedMinutes = Math.floor((Date.now() - lastTime) / (1000 * 60));
-          if (elapsedMinutes >= (contactObj.idleMin || 30)) shouldTrigger = true;
-        }
-      } else if (triggerType === 'turn') {
-        const curTurn = (store.state() || {}).turn || 1;
-        const lastTurn = contactObj.lastChatTurn || 0;
-        if (curTurn - lastTurn >= (contactObj.idleTurns || 3)) shouldTrigger = true;
+  if (triggerType === 'immediate') {
+    // 即时模式：仅当当前聊天记录彻底为空时，开局打一次招呼
+    if (!arr.length) shouldTrigger = true;
+  } else if (triggerType === 'time') {
+    // 时间模式：基于游戏虚拟/自定义世界时间计算玩家上次发言后的流逝
+    const curVirtualTs = getVirtualDate().getTime(); // 当前虚拟世界当前毫秒数
+    
+    // 倒序寻找玩家（role === 'me'）最后一次发言的消息；若没有玩家发言则取最后一条消息
+    let lastMsg = null;
+    for (let i = arr.length - 1; i >= 0; i--) {
+      if (arr[i].role === 'me') { lastMsg = arr[i]; break; }
+    }
+    if (!lastMsg && arr.length) lastMsg = arr[arr.length - 1];
+
+    if (lastMsg) {
+      let lastMsgTs = 0;
+      // 优先解析统一世界时间字符串，格式如 "2008/01/01 15:17"
+      if (lastMsg.time) {
+        const parsed = new Date(String(lastMsg.time).replace(/-/g, '/')).getTime();
+        if (!isNaN(parsed) && parsed > 0) lastMsgTs = parsed;
+      }
+      // 若字符串未成功解析，降级取记录时附带的 timestamp
+      if (!lastMsgTs && lastMsg.timestamp) {
+        lastMsgTs = lastMsg.timestamp;
       }
 
-      if (shouldTrigger && !self._triggering) {
-        self._triggering = true;
-        setTimeout(() => {
-          self.autoHello(v, elapsedMinutes);
-          self._triggering = false;
-          const csList = store.contacts();
-          const targetC = csList.find(x => x.name === self.cur);
-          if (targetC) { 
-            targetC.lastChatTurn = (store.state() || {}).turn || 1; 
-            store.setContacts(csList); 
-          }
-        }, 600);
+      if (lastMsgTs > 0) {
+        // 计算当前虚拟世界时间与玩家上次回复时间的差值（毫秒转分钟）
+        elapsedMinutes = Math.floor((curVirtualTs - lastMsgTs) / 60000);
+        const targetIdleMin = parseInt(contactObj.idleMin) || 30;
+
+        // 只有当前虚拟时间真正超过了设定的间隔分钟数，才触发主动消息
+        if (elapsedMinutes >= targetIdleMin) {
+          shouldTrigger = true;
+        }
       }
     }
+  } else if (triggerType === 'turn') {
+    // 回合模式：根据世界线推进回合差判定
+    const curTurn = (store.state() || {}).turn || 1;
+    const lastTurn = contactObj.lastChatTurn || 0;
+    if (curTurn - lastTurn >= (contactObj.idleTurns || 3)) {
+      shouldTrigger = true;
+    }
+  }
+
+  if (shouldTrigger && !self._triggering) {
+    self._triggering = true;
+    setTimeout(() => {
+      self.autoHello(v, elapsedMinutes);
+      self._triggering = false;
+      const csList = store.contacts();
+      const targetC = csList.find(x => x.name === self.cur);
+      if (targetC) { 
+        targetC.lastChatTurn = (store.state() || {}).turn || 1; 
+        store.setContacts(csList); 
+      }
+    }, 600);
+  }
+}
 
     // ✅ 修复点：添加 MutationObserver，彻底保证动态增加新气泡时头像不消失
     if (window.MutationObserver && th) {
