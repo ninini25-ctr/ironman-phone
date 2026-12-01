@@ -310,6 +310,12 @@ em{color:var(--gold);font-style:normal;background:linear-gradient(transparent 62
 .chatrow{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line);cursor:pointer;}
 .av{width:44px;height:44px;border-radius:50%;flex-shrink:0;display:flex;align-items:center;justify-content:center;
   font-weight:700;font-size:16px;color:#04121a;background:linear-gradient(135deg,var(--cyan),var(--gold));font-family:var(--font-en);}
+/* 头像外挂未读角标：挂在头像外层 wrapper 上，绝不被头像 overflow:hidden 裁剪 */
+.avwrap{position:relative;flex-shrink:0;width:44px;height:44px;}
+.avwrap .av{width:100%;height:100%;}
+.ubadge{position:absolute;top:-5px;right:-5px;min-width:17px;height:17px;padding:0 4px;border-radius:9px;
+  background:var(--red,#e23636);color:#fff;font-size:9.5px;line-height:16px;text-align:center;font-weight:700;
+  border:1.5px solid var(--bg);box-shadow:0 1px 4px rgba(0,0,0,.4);z-index:3;pointer-events:none;box-sizing:content-box;}
 .chatrow .nm {
   font-weight: 650;
   font-size: 14.5px;
@@ -9991,7 +9997,7 @@ apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:store.get('cha
           const _enName = (WORLD.cast[c.name] && WORLD.cast[c.name].en) || c.en || '';
           const displayName = c.remark ? c.remark : (_enName || c.name);
           const unread = chatUnreadCount(c.name);
-         return `<div class="chatrow" data-n="${esc(c.name)}"><div class="av" style="position:relative;overflow:hidden">${AssetUtil.getAvatarInner(c.name, avatarInitial(c.name))}${unread>0?`<span style="position:absolute;top:-4px;right:-4px;min-width:16px;height:16px;padding:0 3px;border-radius:8px;background:var(--red,#e23636);color:#fff;font-size:9.5px;line-height:16px;text-align:center;font-weight:700;border:1.5px solid var(--bg);box-shadow:0 1px 4px rgba(0,0,0,.35)">${unread>99?'99+':unread}</span>`:''}</div>
+         return `<div class="chatrow" data-n="${esc(c.name)}"><div class="avwrap"><div class="av" style="overflow:hidden">${AssetUtil.getAvatarInner(c.name, avatarInitial(c.name))}</div>${unread>0?`<span class="ubadge">${unread>99?'99+':unread}</span>`:''}</div>
           <div style="flex:1;min-width:0"><div class="nm">${esc(displayName)}${c.isTony?' <span class="tag">核心</span>':''}${isAI(c.name)?' <span class="tag gold">保密权限</span>':''}${c.cond==='jarvis'&&f.ultronAfter?' <span class="tag red">幻视代回</span>':''}</div>
           <div class="ds">${esc(String(previewText).slice(0,42))}</div></div><span style="color:var(--muted)">好感 ${c.affinity||0} ›</span></div>`;}).join('')}`;
       v.querySelectorAll('.chatrow').forEach(r=>r.onclick=()=>{self.cur=r.dataset.n;self.view='chat';clearChatUnread(r.dataset.n);self.render(v);});
@@ -11433,6 +11439,145 @@ parsedMsgs.push({ enText: stripSpeakerTag(enText), zhTrans: stripSpeakerTag(zhTr
 };
 
 /* ============================================================
+   社交动态健壮解析器（Twitter / Instagram 共用）
+   解决三类历史 Bug：
+   ① 模型输出多行正文时被逐行丢弃 → 正文被截断
+   ② 模型按字面输出「正文：」「评论：」等标签 → 标签残留进正文
+   ③ 模型未严格按 ||| 单行格式输出 → 帖子数量不足
+   ============================================================ */
+/* 去除段首的序号 / 列表符号 / markdown 包裹 / 「正文：」等标签字样 */
+function socialStripLabels(s){
+  return String(s||'')
+    .replace(/^[\s\-–—*•·>]+/,'')
+    .replace(/^\(?\d{1,2}\)?\s*[.、)）]\s*/,'')
+    .replace(/^#+\s*/,'')
+    .replace(/^\*+|\*+$/g,'')
+    .replace(/^[\s"“'【\[]*(?:正文|帖子内容|帖子|内容|body|post|text)[】\]]*\s*[:：]\s*/i,'')
+    .trim();
+}
+/* 判断某段文本是否「长得像 @账号」 */
+function socialLooksHandle(s){
+  const t=String(s||'').trim();
+  if(!t||t.length>32)return false;
+  if(t.startsWith('@'))return t.length>1&&!/\s/.test(t.slice(1));
+  return /^[A-Za-z0-9_.\-]{2,30}$/.test(t); // 纯 ASCII 词 → 可能是漏写 @ 的账号
+}
+/* 判断某段文本是否是评论串（用于把渗入正文的评论剥离出去） */
+function socialHasCommentMark(s,contactNames){
+  const t=String(s||'').trim();
+  if(!t)return false;
+  if(t.includes(';;'))return true;
+  if(/^(?:评论|回复|热评|留言|comments?|replies?)\s*[】\]]?\s*[:：]/i.test(t))return true;
+  if(/^@[A-Za-z0-9_.\-\u4e00-\u9fa5]+\s*[:：]/.test(t))return true;
+  const m=t.match(/^([^：:]{1,20})[:：]\s*\S/); // 「具名联系人：内容」形态
+  if(m){const u=m[1].trim().replace(/^@/,'');if(contactNames&&contactNames.some(n=>n===u||n.includes(u)||u.includes(n)))return true;}
+  return false;
+}
+/* 解析评论串：兼容 ;; / 换行分隔，剥离「评论：」标签 */
+function socialParseComments(cstr,contactNames,me){
+  const out=[];
+  String(cstr||'').split(/;;|\n/).forEach(part=>{
+    let c=socialStripLabels(part);
+    if(!c)return;
+    c=c.replace(/^(?:评论|热评|留言|comments?|replies?)\s*[】\]]?\s*[:：]\s*/i,'').replace(/^[-–—•*·]+\s*/,'');
+    if(!c)return;
+    const k1=c.indexOf(':'),k2=c.indexOf('：');
+    let p0;
+    if(k1>-1&&k2>-1)p0=Math.min(k1,k2);else p0=Math.max(k1,k2);
+    if(p0<=0)return;
+    let user=c.slice(0,p0).replace(/^@/,'').replace(/["“”'「」【】]/g,'').trim();
+    let text=c.slice(p0+1).trim();
+    if(!user||!text)return;
+    if(user.length>24||/[。，！？；、]/.test(user))return; // 用户名里不该有句读
+    if(user===me)return; // 绝不能替玩家生成评论
+    out.push({user,text});
+  });
+  return out;
+}
+/* 把正文段按中英文边界智能拼接（中文不留空格，英文留空格） */
+function socialJoinText(a,b){
+  if(!a)return b;if(!b)return a;
+  const la=a.slice(-1),fb=b[0];
+  return (/[A-Za-z0-9]/.test(la)&&/[A-Za-z0-9]/.test(fb))?a+' '+b:a+b;
+}
+/* 主解析：按「含 ||| 的行」切块，后续无 ||| 的行自动并入当前帖子（正文续行 / 评论行） */
+function socialParseFeed(res,opt){
+  const {n=99,me='',contactNames=[],title='Twitter'}=opt||{};
+  const raw=String(res||'').replace(/\r/g,'');
+  const lines=raw.split('\n');
+  const blocks=[];
+  let cur=null;
+  for(const line of lines){
+    const t=line.trim();
+    if(!t)continue;
+    if(t.includes('|||')){cur={head:t,tail:[]};blocks.push(cur);}
+    else if(cur)cur.tail.push(t); // 正文续行 / 评论行，后面再分类
+  }
+  const feed=[];
+  for(const b of blocks){
+    if(feed.length>=n)break;
+    const segs=b.head.split('|||').map(x=>x.trim());
+    if(segs.length<2)continue;
+    let name=socialStripLabels(segs[0])||'匿名用户';
+    let idx=1,handle='';
+    if(segs.length>=3&&socialLooksHandle(segs[1])){handle=segs[1];idx=2;}
+    // 从 idx 起区分正文段与评论段（首段默认是正文）
+    const bodySegs=[],cmtSegs=[];
+    let cmtMode=false;
+    for(let i=idx;i<segs.length;i++){
+      const s=segs[i];
+      if(!cmtMode&&i>idx&&socialHasCommentMark(s,contactNames))cmtMode=true;
+      (cmtMode?cmtSegs:bodySegs).push(s);
+    }
+    // 尾行分类：像评论的进评论，其余并入正文续行
+    for(const t of(b.tail||[])){
+      const s=String(t).replace(/\*\*/g,'').trim();
+      if(cmtMode||socialHasCommentMark(s,contactNames))cmtSegs.push(s);
+      else bodySegs.push(s);
+    }
+    let text=bodySegs.map(x=>socialStripLabels(x)).filter(Boolean).reduce(socialJoinText,'');
+    if(!text)continue;
+    // 兜底清洗：正文若仍残留评论分隔符（旧格式渗入），截断到首个 ;;
+    if(text.includes(';;'))text=text.split(';;')[0].trim();
+    if(!handle){
+      handle='@'+String(name).replace(/[^\u4e00-\u9fa5A-Za-z0-9_]/g,'').toLowerCase().slice(0,12)||'@user';
+    }else if(!handle.startsWith('@'))handle='@'+handle;
+    const comments=socialParseComments(cmtSegs.join('\n'),contactNames,me);
+    if(name&&text)feed.push({name,handle,text,comments});
+  }
+  /* 兜底 2：模型完全没按 ||| 格式时，改按「发帖人：/正文：/评论：」标签式解析 */
+  if(!feed.length){
+    let pc=null;const lab=[];
+    for(const line of raw.split('\n')){
+      const t=line.replace(/\*\*/g,'').trim();
+      if(!t)continue;
+      const nm=t.match(/^(?:发帖人|作者|用户名?|user)\s*[：:]\s*(.+)$/i);
+      if(nm){pc={name:nm[1].replace(/\s*[（(]\s*@?\S+\s*[)）]\s*$/,'').trim()||'匿名用户',handle:'',textLines:[],cmtLines:[]};lab.push(pc);continue;}
+      if(!pc)continue;
+      if(!pc.textLines.length&&!pc.cmtLines.length){
+        const hd=t.match(/^@([A-Za-z0-9_.\-]{2,30})\s*$/);
+        if(hd){pc.handle='@'+hd[1];continue;}
+      }
+      if(!pc.cmtLines.length){
+        const tx=t.match(/^(?:正文|内容|帖子)\s*[：:]\s*(.*)$/);
+        if(tx){pc.textLines.push(tx[1]);continue;}
+      }
+      if(/^(?:评论|热评|留言|comments?)\s*[：:]?\s*/i.test(t)){pc.cmtLines.push(t.replace(/^(?:评论|热评|留言|comments?)\s*[：:]?\s*/i,''));continue;}
+      (pc.cmtLines.length?pc.cmtLines:pc.textLines).push(t);
+    }
+    for(const p of lab){
+      if(feed.length>=n)break;
+      let text=p.textLines.map(x=>socialStripLabels(x)).filter(Boolean).reduce(socialJoinText,'');
+      if(!text)continue;
+      if(text.includes(';;'))text=text.split(';;')[0].trim();
+      const handle=p.handle||('@'+String(p.name).replace(/[^\u4e00-\u9fa5A-Za-z0-9_]/g,'').toLowerCase().slice(0,12)||'@user');
+      feed.push({name:p.name,handle,text,comments:socialParseComments(p.cmtLines.join('\n'),contactNames,me)});
+    }
+  }
+  return feed;
+}
+
+/* ============================================================
    Twitter / Instagram（保留发布、刷新、评论、点赞、生图全部按钮 + 转载）
    ============================================================ */
 function socialApp(platform,title,hasImg){
@@ -11461,7 +11606,7 @@ function socialApp(platform,title,hasImg){
   const ps = store.posts();
   let dirtyFixed = false;
   (ps[platform] || []).forEach(p => {
-    if (p.text && (p.text.includes(';;') || (p.text.includes('@') && p.text.includes(':')))) {
+    if (p.text && (p.text.includes(';;') || /(?:^|\s)@[A-Za-z0-9_.\-\u4e00-\u9fa5]+\s*[:：]/.test(p.text))) {
       const rawComments = p.text.split(';;').map(c => {
         const idx = c.indexOf(':') > -1 ? c.indexOf(':') : c.indexOf('：');
         if (idx < 0) return null;
@@ -11674,72 +11819,30 @@ buildSystem('social'),()=>{
         return lines.join('\n');};
       const cc=getCommentCount();
       const contactNames=visibleContacts().map(c=>c.name).slice(0,8).join('、');
-      try{const res=await ai([{role:'user',content:`生成 ${n} 条${title}动态。发帖人可含托尼·斯塔克／初代复联／斯塔克工业员工／号角日报，以及英文网名的普通网友；内容符合 ${yr} 年。每条附 ${cc} 条评论，其中至少 2 条为具名角色（${contactNames}）之间的互评对话（A 回复 B，B 再回复 A）。${hasImg?'并给英文生图Prompt。':''}
+      try{const me=store.profile().name||'我';
+        const contactArr=visibleContacts().map(c=>c.name);
+        const res=await ai([{role:'user',content:`生成 ${n} 条${title}动态，严格一行一条、共 ${n} 行，评论也必须写在同一行的行尾。发帖人可含托尼·斯塔克／初代复联／斯塔克工业员工／号角日报，以及英文网名的普通网友；内容符合 ${yr} 年，每帖正文 40~120 字。${hasImg?'并为每帖附英文生图Prompt。':''}
 ${handleRule}
-格式每行：发帖人 ||| @账号 ||| 正文 ||| 评论者1:内容 ;; 评论者2:内容 ;; ...（共${cc}条评论）`}],buildSystem('social'),fb,'social');
-        const ps=store.posts();ps[platform]=ps[platform]||[];const nw=[];
-        const me=store.profile().name||'我';
-res.split('\n').filter(l => l.includes('|||')).slice(0, n).forEach(l => {
-  const pt = l.split('|||').map(x => x.trim()).filter(Boolean);
-  if (pt.length < 2) return;
-
-  let name = pt[0] || '匿名用户';
-  let handle = '';
-  let text = '';
-  let cstr = '';
-
-  // 核心修复：智能判定是否漏掉了 @账号
-  if (pt.length >= 4) {
-    // 标准 4 段式
-    handle = pt[1];
-    text = pt[2];
-    cstr = pt.slice(3).join('|||');
-  } else if (pt.length === 3) {
-    // 3 段式：检测第二段是否包含 @
-    if (pt[1].startsWith('@')) {
-      handle = pt[1];
-      text = pt[2];
-    } else {
-      // 模型漏掉了 @handle，pt[1] 是正文，pt[2] 是评论串！
-      handle = '@' + name.replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, '').toLowerCase().slice(0, 10);
-      text = pt[1];
-      cstr = pt[2];
-    }
-  } else if (pt.length === 2) {
-    handle = '@' + name.replace(/[^a-zA-Z0-9_\u4e00-\u9fa5]/g, '').toLowerCase().slice(0, 10);
-    text = pt[1];
-  }
-
-  // 确保 handle 始终带 @
-  if (!handle.startsWith('@')) handle = '@' + handle;
-
-  // 解析评论并防止评论串渗入正文
-  const comments = (cstr || '').split(';;').map(c => {
-    const k = c.indexOf(':'), k2 = c.indexOf('：');
-    const p0 = k > -1 ? k : k2;
-    if (p0 < 0) return null;
-    return { user: c.slice(0, p0).trim(), text: c.slice(p0 + 1).trim() };
-  }).filter(c => c && c.user && c.text && c.user !== me);
-
-  // 二次防渗入：如果正文依然残留评论标记（如 @xxx:...），自动截断清洗
-  if (text.includes(';;') || /@\w+[:：]/.test(text)) {
-    const splitted = text.split(/;;|(?=@\w+[:：])/);
-    text = splitted[0].replace(/@\w+[:：].*$/, '').trim() || '（更新了动态）';
-  }
-
-  if (name && text) {
-    nw.push({
-      name,
-      handle,
-      text,
-      imgPrompt: hasImg ? 'Cinematic Marvel-style photo, dramatic blue and gold lighting' : '',
-      likes: Math.floor(Math.random() * 300) + 10,
-      comments,
-      time: nowTime()
-    });
-  }
-});
-        if(!nw.length)throw new Error('未按格式返回');
+每行格式（四段，用“ ||| ”分隔）：发帖人 ||| @账号 ||| 帖子正文 ||| 评论者:评论内容 ;; 评论者:评论内容 ;; ...（共${cc}条评论，其中至少 2 条为具名角色（${contactNames}）之间的互评对话，A 回复 B、B 再回复 A）
+【硬性格式要求】①每条帖子独占一行，正文禁止换行；②不要输出「正文：」「评论：」等任何标签字样，直接写内容；③除这 ${n} 行外不要输出任何其他文字。`}],buildSystem('social'),fb,'social');
+        // ★ 健壮解析：兼容 ||| 分段 / 标签式 / 多行正文，剔除「正文：」残留，剥离渗入正文的评论
+        let feed=socialParseFeed(res,{n,me,contactNames:contactArr,title}).slice(0,n);
+        if(!feed.length)throw new Error('未按格式返回');
+        // 模型少给了几条 → 用本地兜底内容补齐，保证「设置几条就出几条」
+        if(feed.length<n){
+          const extra=socialParseFeed(fb(),{n:n-feed.length,me,contactNames:contactArr,title});
+          feed=feed.concat(extra.slice(0,n-feed.length));
+        }
+        const ps=store.posts();ps[platform]=ps[platform]||[];
+        const nw=feed.map(pf=>({
+          name:pf.name.startsWith('@')?pf.name.slice(1):pf.name,
+          handle:pf.handle,
+          text:pf.text,
+          imgPrompt: hasImg ? 'Cinematic Marvel-style photo, dramatic blue and gold lighting' : '',
+          likes: Math.floor(Math.random() * 300) + 10,
+          comments: pf.comments||[],
+          time: nowTime()
+        }));
         ps[platform]=[...nw,...ps[platform]];store.setPosts(ps);self.render(v);
       }catch(e){toast('刷新失败：'+e.message);self.render(v);}};
   }};
@@ -15541,7 +15644,7 @@ const AssetUtil={
     const key = base.startsWith('avatar:') ? base : ('avatar:' + base);
     const cached = this._memCache[key] || this._memCache[nameOrKey];
     if(cached){
-      return `< img src="${cached}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;pointer-events:none">`;
+      return `<img src="${cached}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;pointer-events:none">`;
     }
     return esc(defaultChar || '?');
   }
