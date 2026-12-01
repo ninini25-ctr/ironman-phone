@@ -2552,6 +2552,22 @@ function nowTime(){
 function storyMsgTime(){
   return nowTime();
 }
+/* ── 主动搭话统一时间坐标 ──────────────────────────────────────────────
+   nowTime()/storyMsgTime() 的年份来自 flags().year（世界线年份，可能是 2008），
+   而 getVirtualDate() 是「现实年份 + clock_offset」（2026）。旧代码拿后者减前者，
+   算出几十万分钟的假流逝，使「间隔 N 分钟」判定永远成立 → 主动消息无限刷屏。
+   这两个函数把「消息时间字符串」与「当前世界时间」放到同一坐标系里比较。 */
+function chatVirtualNow(){
+  const w = worldClock();
+  return new Date(w.y, (w.m || 1) - 1, w.d || 1, w.hh || 0, w.min || 0, 0, 0).getTime();
+}
+function chatVirtualTs(m){
+  if(!m) return 0;
+  const x = String(m.time || '').match(/^(\d{4})[\/\-.](\d{1,2})[\/\-.](\d{1,2})\s+(\d{1,2}):(\d{2})/);
+  if(!x) return 0;
+  const ts = new Date(Number(x[1]), Number(x[2]) - 1, Number(x[3]), Number(x[4]), Number(x[5]), 0, 0).getTime();
+  return isFinite(ts) && ts > 0 ? ts : 0;
+}
 function todayStr(){
   const w = worldClock();
   return w.y + '年' + w.m + '月' + w.d + '日';
@@ -2773,6 +2789,37 @@ function wlMergeHistory(base, chains, fpOf, stat){
   return out;
 }
 /* @endpure */
+
+/* ── 异步生成结果的唯一安全提交口 ──────────────────────────────────────
+   render 开头的 s 是 store.state() 的「深拷贝快照」，而剧情生成是一次 await ai(...)。
+   旧版在生成结束后直接 store.setState(s)，会把生成期间发生的任何写入整体回滚：
+   · archiveCurrentTurn 刚 push 的这一幕 history
+   · advanceCurrentAnchorTurn 写入的锚点流转 / pastEvents / 时间跃迁
+   · 记忆压缩、剧情短信等异步写入
+   于是出现「第二回合剧情凭空消失」「锚点3丢失、锚点4接锚点2结尾」且概率不稳定。
+   这里始终从 store 重读最新 state，只合并本幕生成字段；若回合已推进
+   或已有更新的生成任务，则直接丢弃旧结果，绝不覆盖新状态。 */
+function wlCommitGeneratedState(snapTurn, generated, genSeq){
+  if (genSeq != null && Number(apps.worldline._genSeq) !== Number(genSeq)) return false;
+  const fresh = store.state() || {};
+  if (Number(fresh.turn) !== Number(snapTurn)) return false;
+  const FIELDS = ['story','options','lastDelta','affinity','lastGainTurn',
+    '_anchorReadyToComplete','curYear','gameYear','customYear','curMonth','curDay',
+    'era','_timeSkipAppliedTurn','_timeSkipBefore'];
+  FIELDS.forEach(k => {
+    if (Object.prototype.hasOwnProperty.call(generated, k)) fresh[k] = generated[k];
+    else if (k === '_timeSkipBefore') delete fresh[k];
+  });
+  delete fresh.localOnly;
+  store.setState(fresh);
+  return true;
+}
+/* 当前幕正文是否已落盘：流式输出期间只在 DOM 上刷新，state 里仍为空，
+   此时若允许玩家点选项 / 推进锚点，archiveCurrentTurn 会归档到空正文 → 整幕丢失。 */
+function wlStoryReady(){
+  const s = store.state() || {};
+  return String(s.story == null ? '' : s.story).trim().length > 0;
+}
 
 /* 构造「当前这一幕」的回忆记录。幂等：同一 turn + 同一正文已归档时返回 null。
    推进至下一锚点 / 选择选项两条路径共用，杜绝旁路过桥时整幕剧情凭空消失。 */
@@ -3040,7 +3087,7 @@ const store = {
           h._anchorsSnap = h._anchorsSnap.map(a => ({ id: a.id, curTurns: a.curTurns, maxTurns: a.maxTurns, done: a.done }));
         }
       });
-      this._mem[k] = v;
+      try { this._mem[k] = JSON.parse(JSON.stringify(v)); } catch (_) { this._mem[k] = v; }   // 瘦身后再深拷贝，隔离调用方对象
       db.put('assets', { id: 'store_full_history', val: v.history, t: Date.now() }).catch(() => {});
     }
 
@@ -4088,7 +4135,8 @@ ${p.notes?'· 补充备注：'+p.notes:''}`;
    A. [必须是玩家第一人称行动/对话]
    B. [必须是玩家第一人称行动/对话]
    C. [必须是玩家第一人称行动/对话]
-   D. [必须是玩家第一人称行动/对话]`;
+   D. [必须是玩家第一人称行动/对话]
+6. 【长线历史记忆铁律】：当上下文提供【全部世界线剧情总结记忆】时，历史一律以该压缩总结为准（它已覆盖此前所有回合），必须优先参考且不得与之矛盾；严禁逐回合复述、严禁索要或读取全部历史原文，正文只推进当前这一幕。`;
     })(),
     chat:(()=>{
       const cObj = (store.contacts()||[]).find(x => x.name === (opts.solo || '')) || {};
@@ -5979,28 +6027,28 @@ const arcadeCore = (function () {
       {targetSec:30,failAngle:30,gravity:20,windScale:1.65,itemEvery:6, coinBase:15,label:'方舟稳定器'}
     ],
     workshop: [
-      {size:3,hints:3,moveLimit:16,par:8, timeLimit:100,coinBase:6, label:'3×3 工具箱'},
-      {size:4,hints:3,moveLimit:20,par:11,timeLimit:110,coinBase:7, label:'4×4 零件箱'},
-      {size:4,hints:3,moveLimit:19,par:10,timeLimit:110,coinBase:8, label:'4×4 精密盒'},
-      {size:5,hints:2,moveLimit:26,par:14,timeLimit:120,coinBase:9, label:'5×5 防震箱'},
-      {size:5,hints:2,moveLimit:25,par:13,timeLimit:120,coinBase:10,label:'5×5 复合仓'},
-      {size:6,hints:2,moveLimit:32,par:18,timeLimit:130,coinBase:11,label:'6×6 战略仓'},
-      {size:6,hints:2,moveLimit:31,par:17,timeLimit:130,coinBase:12,label:'6×6 层叠箱'},
-      {size:7,hints:1,moveLimit:38,par:22,timeLimit:140,coinBase:13,label:'7×7 模块库'},
-      {size:7,hints:1,moveLimit:37,par:21,timeLimit:140,coinBase:14,label:'7×7 深仓'},
-      {size:8,hints:1,moveLimit:44,par:26,timeLimit:150,coinBase:15,label:'8×8 方舟总库'}
+      {size:3,hints:2,moveLimit:12,par:8, timeLimit:90, coinBase:6, label:'3×3 工具箱'},
+      {size:4,hints:2,moveLimit:15,par:11,timeLimit:100,coinBase:7, label:'4×4 零件箱'},
+      {size:4,hints:2,moveLimit:14,par:10,timeLimit:100,coinBase:8, label:'4×4 精密盒'},
+      {size:5,hints:2,moveLimit:20,par:14,timeLimit:110,coinBase:9, label:'5×5 防震箱'},
+      {size:5,hints:2,moveLimit:19,par:13,timeLimit:110,coinBase:10,label:'5×5 复合仓'},
+      {size:6,hints:2,moveLimit:25,par:18,timeLimit:120,coinBase:11,label:'6×6 战略仓'},
+      {size:6,hints:2,moveLimit:24,par:17,timeLimit:120,coinBase:12,label:'6×6 层叠箱'},
+      {size:7,hints:1,moveLimit:30,par:22,timeLimit:130,coinBase:13,label:'7×7 模块库'},
+      {size:7,hints:1,moveLimit:29,par:21,timeLimit:130,coinBase:14,label:'7×7 深仓'},
+      {size:8,hints:1,moveLimit:35,par:26,timeLimit:135,coinBase:15,label:'8×8 方舟总库'}
     ],
     tuner: [
-      {tolerance:8,  lockSpeed:2.2,drift:0,    timeLimit:50,coinBase:7, label:'1970 · 备忘录'},
-      {tolerance:7,  lockSpeed:2.1,drift:0,    timeLimit:49,coinBase:8, label:'1991 · 旧磁带'},
-      {tolerance:6,  lockSpeed:2.0,drift:0,    timeLimit:48,coinBase:9, label:'2008 · 求救信标'},
-      {tolerance:6,  lockSpeed:1.9,drift:0.02, timeLimit:47,coinBase:10,label:'2010 · 博览会'},
-      {tolerance:5,  lockSpeed:1.8,drift:0.04, timeLimit:46,coinBase:11,label:'2012 · 虫洞频段'},
-      {tolerance:5,  lockSpeed:1.7,drift:0.06, timeLimit:45,coinBase:12,label:'2015 · 奥创余波'},
-      {tolerance:4,  lockSpeed:1.6,drift:0.08, timeLimit:44,coinBase:13,label:'2016 · 内战频段'},
-      {tolerance:4,  lockSpeed:1.5,drift:0.10, timeLimit:43,coinBase:14,label:'2018 · 终局余波'},
-      {tolerance:3,  lockSpeed:1.4,drift:0.12, timeLimit:42,coinBase:15,label:'2020 · 湖畔清晨'},
-      {tolerance:3,  lockSpeed:1.3,drift:0.14, timeLimit:41,coinBase:16,label:'2023 · 回声归档'}
+      {tolerance:8,  lockSpeed:2.2,drift:0,    timeLimit:58,coinBase:7, label:'1970 · 备忘录'},
+      {tolerance:7,  lockSpeed:2.1,drift:0,    timeLimit:57,coinBase:8, label:'1991 · 旧磁带'},
+      {tolerance:6,  lockSpeed:2.0,drift:0,    timeLimit:56,coinBase:9, label:'2008 · 求救信标'},
+      {tolerance:6,  lockSpeed:1.9,drift:0.02, timeLimit:55,coinBase:10,label:'2010 · 博览会'},
+      {tolerance:5,  lockSpeed:1.8,drift:0.04, timeLimit:54,coinBase:11,label:'2012 · 虫洞频段'},
+      {tolerance:5,  lockSpeed:1.7,drift:0.06, timeLimit:53,coinBase:12,label:'2015 · 奥创余波'},
+      {tolerance:4,  lockSpeed:1.6,drift:0.08, timeLimit:52,coinBase:13,label:'2016 · 内战频段'},
+      {tolerance:4,  lockSpeed:1.5,drift:0.10, timeLimit:51,coinBase:14,label:'2018 · 终局余波'},
+      {tolerance:3,  lockSpeed:1.4,drift:0.12, timeLimit:50,coinBase:15,label:'2020 · 湖畔清晨'},
+      {tolerance:3,  lockSpeed:1.3,drift:0.14, timeLimit:49,coinBase:16,label:'2023 · 回声归档'}
     ]
   });
 
@@ -6123,13 +6171,33 @@ const arcadeCore = (function () {
   function starsOf(g){ return ({S:3,A:2,B:1,C:1})[g] || 0; }
   function gradeOf(S, cfg){
     const c = cfg || {};
-    const ratio = S.target > 0 ? S.score / S.target : 0;
-    let pts = 0;
-    if(ratio >= 1.25) pts += 2; else if(ratio >= 1) pts += 1;
-    if(S.misses === 0) pts += 2; else if(S.misses === 1) pts += 1;
     const par = c.par || c.moveLimit || Infinity;
-    if(S.moves <= par) pts += 2; else if(S.moves <= par * 1.5) pts += 1;
-    if(c.timeLimit && S.elapsed <= c.timeLimit * 0.6) pts += 1;
+    /* 步数制玩法（反应堆光路 circuit / 战甲废件收纳 workshop）既没有营业额 target，
+       circuit 连 timeLimit 也没有。旧版统一套用「得分 / 默认 target=1000」+「剩余时限」
+       评价，理论满分都拿不到，S 级 3 星不可达。这里改为按标准步数 Par 与
+       提示使用率计算成就分：完美、无失误、步数内、不用提示即可稳定拿满。 */
+    const stepBased = !!c.par && !Number(c.target);
+    let pts = 0;
+    if(stepBased){
+      const ratio = isFinite(par) && par > 0 ? S.moves / par : 1;
+      if(ratio <= 0.7) pts += 3; else if(ratio <= 1) pts += 2; else if(ratio <= 1.5) pts += 1;
+      if(S.misses === 0) pts += 2; else if(S.misses === 1) pts += 1;
+      const used = Math.max(0, Number(S.hintsUsed) || 0);
+      if(S.misses <= 1){
+        if(used === 0) pts += 2; else if(used === 1) pts += 1;
+      }
+      if(ratio <= 1 && used === 0 && S.misses === 0 && S.score >= 1000) pts += 1;
+    } else {
+      /* 营业额 / 计时类玩法沿用原有评分（kitchen 的 1.25 倍目标阈值不变） */
+      const ratio = S.target > 0 ? S.score / S.target : 0;
+      const hi = Number(c.target) > 0 ? 1.25 : 1.0;
+      const mid = Number(c.target) > 0 ? 1 : 0.8;
+      if(ratio >= hi) pts += 2; else if(ratio >= mid) pts += 1;
+      if(S.misses === 0) pts += 2; else if(S.misses === 1) pts += 1;
+      if(S.moves <= par) pts += 2; else if(S.moves <= par * 1.5) pts += 1;
+      if(c.timeLimit && S.elapsed <= c.timeLimit * 0.6) pts += 1;
+      else if(!c.timeLimit && isFinite(par) && S.moves <= par * 0.75) pts += 1;
+    }
     return pts >= 6 ? 'S' : pts >= 4 ? 'A' : pts >= 2 ? 'B' : 'C';
   }
   function finish(S, win, reason, extra){
@@ -6144,17 +6212,23 @@ const arcadeCore = (function () {
     n.stars = win ? starsOf(n.grade) : 0;
     return {ok:true, session:n};
   }
+  /* 经济平衡 v4：旧版关卡系数线性放大到 6 倍、评级再 ×2、无尽又加 coinBase，
+     高关一局可发上百币，而兑换价仅 5/8/12，比例彻底失衡。
+     现在：基础封顶 12、关卡系数收敛到 1~1.45、评级 ×1~1.5、重复通关 ×0.25、
+     单局硬封顶 16 枚。首通 50 关总量约 500 枚，兑换价同步上调到 12/20/30。 */
+  const COIN_CAP_PER_RUN = 16;
   function rewardOf(S, cfg, progress){
     const empty = {coins:0,stars:0,tip:0,firstClear:false,grade:S?S.grade:'C'};
     if(!S || !S.result || !S.result.win) return empty;
     const c = cfg || {};
     const g = progress && progress.games ? progress.games[S.gameId] : null;
     const firstClear = !(g && g.cleared && g.cleared[S.level]);
-    const mult = ({S:2,A:1.6,B:1.3,C:1})[S.grade] || 1;
-    /* 重复通关收益减半：保留可重玩性，同时避免无限刷同一关导致经济通胀 */
-    const repeatFactor = firstClear ? 1 : 0.5;
-    const lvlFactor = 1 + Math.min(Math.max(0, S.level - 1), 20) * 0.25;
-    const coins = Math.max(1, Math.round((c.coinBase || 6) * lvlFactor * mult * repeatFactor));
+    const mult = ({S:1.5,A:1.2,B:1,C:1})[S.grade] || 1;
+    /* 重复通关收益降到 1/4：保留可重玩性，杜绝反复刷同一关刷币 */
+    const repeatFactor = firstClear ? 1 : 0.25;
+    const lvlFactor = 1 + Math.min(Math.max(0, S.level - 1), 9) * 0.05;
+    const base = Math.min(Number(c.coinBase) || 6, 12);
+    const coins = Math.max(1, Math.min(COIN_CAP_PER_RUN, Math.round(base * lvlFactor * mult * repeatFactor)));
     return {
       coins:coins, stars:S.stars, grade:S.grade,
       tip:firstClear ? (c.tip || 0) : 0, firstClear:firstClear
@@ -6314,15 +6388,20 @@ const arcadeCore = (function () {
     return {size:size, cells:null, solution:[], path:[], solvable:false, startSolved:false, seed:seed};
   }
 
+  /* 12 种复合形状：长条导轨 / T 型三通 / 十字核心 / L 型弯管 / Z 型异构件等 */
   const SHAPES = [
     {key:'I3',name:'激光导管',color:'#35d0ff',cells:[[0,0],[0,1],[0,2]]},
     {key:'O4',name:'反应堆盒',color:'#f5b942',cells:[[0,0],[0,1],[1,0],[1,1]]},
     {key:'L3',name:'L型支架', color:'#4fd08a',cells:[[0,0],[1,0],[1,1]]},
     {key:'I2',name:'钛金螺栓',color:'#e23636',cells:[[0,0],[0,1]]},
     {key:'O1',name:'稳压晶体',color:'#a78bfa',cells:[[0,0]]},
-    {key:'T4',name:'三通接口',color:'#ff8a3d',cells:[[0,0],[0,1],[0,2],[1,1]]},
-    {key:'L4',name:'弧形甲板',color:'#5fe6d2',cells:[[0,0],[1,0],[2,0],[2,1]]},
-    {key:'S4',name:'错位齿轮',color:'#e284a1',cells:[[0,1],[0,2],[1,0],[1,1]]}
+    {key:'T4',name:'T型三通', color:'#ff8a3d',cells:[[0,0],[0,1],[0,2],[1,1]]},
+    {key:'L4',name:'L型弯管', color:'#5fe6d2',cells:[[0,0],[1,0],[2,0],[2,1]]},
+    {key:'S4',name:'错位齿轮',color:'#e284a1',cells:[[0,1],[0,2],[1,0],[1,1]]},
+    {key:'I4',name:'长条导轨',color:'#7fb2ff',cells:[[0,0],[0,1],[0,2],[0,3]]},
+    {key:'X5',name:'十字核心',color:'#f7d774',cells:[[0,1],[1,0],[1,1],[1,2],[2,1]]},
+    {key:'Z4',name:'Z型异构件',color:'#c39bff',cells:[[0,0],[0,1],[1,1],[1,2]]},
+    {key:'P5',name:'复合舱盖',color:'#69d9b0',cells:[[0,0],[0,1],[1,0],[1,1],[2,0]]}
   ];
   function rotateCells(cells, r){
     let s = cells.map(p => [p[0], p[1]]);
@@ -6334,7 +6413,28 @@ const arcadeCore = (function () {
   }
   function generatePacking(size, seed){
     const rng = makeRng(seed), total = size*size;
-    for(let attempt=0;attempt<120;attempt++){
+    const kindTarget = Math.min(7, Math.max(4, 4 + Math.max(0, size - 4)));
+    const O1 = SHAPES.find(s => s.key === 'O1');
+    const small = SHAPES.filter(s => s.cells.length <= 2);
+    /* 每局随机抽 4~7 种形状组成本局零件库；强制含 1 格 O1 与一种 2 格小件，
+       既保证小箱体也能出现足够多的独立零件，又保证任何空隙都能补上、100% 有解。 */
+    const makeKit = () => {
+      const shuffled = SHAPES.slice();
+      for(let i = shuffled.length - 1; i > 0; i--){
+        const j = Math.floor(rng() * (i + 1));
+        const t = shuffled[i]; shuffled[i] = shuffled[j]; shuffled[j] = t;
+      }
+      const kit = shuffled.slice(0, kindTarget);
+      small.forEach(sp => {
+        if(kit.some(x => x.key === sp.key)) return;
+        const idx = kit.findIndex(x => x.cells.length > 2);
+        if(idx >= 0) kit[idx] = sp;
+      });
+      if(!kit.some(x => x.key === 'O1')) kit[0] = O1;
+      return kit;
+    };
+    for(let attempt=0;attempt<240;attempt++){
+      const kit = makeKit();
       const grid = new Array(total).fill(null);
       const placed = [];
       let pid = 0, filled = 0, dead = false;
@@ -6342,8 +6442,13 @@ const arcadeCore = (function () {
         const emptyIdx = grid.findIndex(x => x === null);
         if(emptyIdx < 0) break;
         const er = Math.floor(emptyIdx/size), ec = emptyIdx%size;
+        const used = {};
+        placed.forEach(p => { used[p.name] = (used[p.name] || 0) + 1; });
+        const maxSame = Math.max(2, Math.ceil((total / 3) / kit.length * 2));
         const cands = [];
-        SHAPES.forEach(sp => {
+        kit.forEach(sp => {
+          /* 2×2 反应堆盒整局最多 1 个：在候选源头拦截，任何兜底路径都绕不过 */
+          if(sp.key === 'O4' && (used[sp.name] || 0) >= 1) return;
           for(let r=0;r<4;r++){
             const rc = rotateCells(sp.cells, r);
             const ok = rc.every(p => {
@@ -6355,31 +6460,57 @@ const arcadeCore = (function () {
           }
         });
         if(!cands.length){ dead = true; break; }
-        cands.sort((a,b) => b.rc.length - a.rc.length);
-        const pick = cands[Math.floor(rng() * Math.min(3, cands.length))];
+        /* 形状出现频次惩罚因子 1/(1+n²·1.2)：出现越多权重越低；
+           强力禁止最近 2 件重复同名；异形件加权、单格晶体仅作补空隙兜底。 */
+        const recent = placed.slice(-2).map(p => p.name);
+        const eligible = cands.filter(x => (used[x.sp.name] || 0) < maxSame);
+        let pool = eligible.filter(x => recent.indexOf(x.sp.name) < 0);
+        if(!pool.length) pool = eligible;
+        if(!pool.length) pool = cands.slice();
+        const weighted = [];
+        pool.forEach(x => {
+          const n = used[x.sp.name] || 0;
+          const penalty = 1 / (1 + n * n * 1.2);
+          const base = x.sp.key === 'O1' ? 1 : (x.sp.key === 'O4' ? 2 : 4 + x.rc.length);
+          const w = Math.max(1, Math.round(base * penalty));
+          for(let k = 0; k < w; k++) weighted.push(x);
+        });
+        const pick = weighted[Math.floor(rng() * weighted.length)];
         const id = 'p' + (pid++);
         pick.rc.forEach(p => { grid[(er+p[0])*size+(ec+p[1])] = id; });
         filled += pick.rc.length;
-        placed.push({id:id, name:pick.sp.name, color:pick.sp.color,
-          cells:pick.sp.cells.map(p => [p[0],p[1]]), solR:pick.r, r:Math.floor(rng()*4)});
+        /* 初始旋转尽量偏离标准解，迫使玩家旋转异形件 */
+        let r0 = Math.floor(rng() * 4);
+        if(rng() < 0.8 && r0 === pick.r) r0 = (r0 + 1 + Math.floor(rng() * 3)) % 4;
+        placed.push({id:id, key:pick.sp.key, name:pick.sp.name, color:pick.sp.color,
+          cells:pick.sp.cells.map(p => [p[0],p[1]]), solR:pick.r, r:r0});
       }
       if(filled === total && !dead){
+        const kinds = {};
+        placed.forEach(p => { kinds[p.name] = 1; });
+        const kindCount = Object.keys(kinds).length;
+        /* 保证每局 4~7 种形状：库上限 7 种，结果至少 min(4, 库种类) 种，
+           不达标就换一套零件库重新生成；kindTarget>=4 且必含小件，必定可达。 */
+        if(kindCount < Math.min(4, kit.length)) continue;
         const solCells = {};
         grid.forEach((id,i) => { (solCells[id] = solCells[id] || []).push(i); });
         for(let i=placed.length-1;i>0;i--){
           const j = Math.floor(rng()*(i+1));
           const t = placed[i]; placed[i] = placed[j]; placed[j] = t;
         }
-        return {size:size, parts:placed, solution:grid, solCells:solCells, solvable:true, seed:seed};
+        return {size:size, parts:placed, solution:grid, solCells:solCells,
+          solvable:true, seed:seed, shapeKinds:kindCount, shapeKit:kit.length};
       }
     }
+    /* 极端兜底：O1 保证有解，正常不会走到；仍保持可解与铺满 */
     const parts = [], solCells = {}, solution = [];
     for(let i=0;i<total;i++){
       const id = 'f'+i;
       parts.push({id:id,name:'稳压晶体',color:'#a78bfa',cells:[[0,0]],solR:0,r:0});
       solCells[id] = [i]; solution.push(id);
     }
-    return {size:size, parts:parts, solution:solution, solCells:solCells, solvable:true, seed:seed};
+    return {size:size, parts:parts, solution:solution, solCells:solCells,
+      solvable:true, seed:seed, shapeKinds:1, shapeKit:1};
   }
 
   /* ---------- 离线审计：源码级静态检查，零运行时代价 ---------- */
@@ -6548,6 +6679,7 @@ const arcadeCore = (function () {
     transition:transition, levelConfig:levelConfig, createSession:createSession,
     addScore:addScore, tick:tick, useMove:useMove, isTimeUp:isTimeUp, isDead:isDead,
     gradeOf:gradeOf, finish:finish, rewardOf:rewardOf, settle:settle,
+    COIN_CAP_PER_RUN:COIN_CAP_PER_RUN,
     normalizeProgress:normalizeProgress, makeRng:makeRng,
     traceCircuit:traceCircuit, generateCircuit:generateCircuit,
     rotateCells:rotateCells, generatePacking:generatePacking,
@@ -6615,11 +6747,11 @@ const ARCADE_META = {
     keys:'长按 ◀ / ▶ 或键盘 ← / → · 松开立即停止施力'},
   workshop:{name:'战甲废件收纳', ico:'▦', tag:'空间拼图', unit:'盒',
     desc:'旋转并摆放战甲模块，严丝合缝填满防震收纳箱。',
-    rules:['箱体保证有解；点击已放置的格子可取出该零件。','放置次数与提示次数有限，次数耗尽或超时即整理失败。','封箱越快、提示用得越少，评级越高。'],
+    rules:['箱体保证有解；零件库共 12 种复合形状，每局随机抽 4~7 种（含长条导轨 / T 型三通 / 十字核心 / L 型弯管 / Z 型异构件），多数需旋转才能落位；点击已放置的格子可取出该零件。','放置次数与提示次数有限，次数耗尽或超时即整理失败。','评级按标准步数 Par 与提示使用率计算：步数内、无失误、不用提示可拿 3 星。'],
     keys:'选零件 → 旋转 → 点网格落位'},
   tuner:{name:'时代波段微调', ico:'≋', tag:'波形锁定', unit:'%',
     desc:'同时对齐频率与振幅，让两条波重合直至信号锁定。',
-    rules:['右上锁定条需持续保持在容差内才会增长，偏离会回落。','高关卡容差更窄、目标波缓慢漂移，且限时更短。','锁定 100% 即解密一段时空记忆；超时或失锁次数过多则失败。'],
+    rules:['右上锁定条需持续保持在容差内才会增长，偏离会回落。','高关卡容差更窄、目标波缓慢漂移，且限时更短；匹配度阈值随容差放宽，会调即可锁定。','锁定 100% 即解密 1 段主回响记忆并附赠至多 2 段片段；记忆永久存入本机档案，可翻阅文字或播放本机语音合成的音频档案。'],
     keys:'拖动两个滑块 · 高关卡需持续微调跟随漂移'}
 };
 const ARCADE_BADGES = [
@@ -6993,7 +7125,7 @@ ArcadeHost.prototype.viewBriefing = function(){
     </div>
     <div class="arc-panel tint">
       <div class="arc-eyebrow">REWARD PREVIEW</div>
-      <div class="arc-sub" style="margin-top:6px">通关按评级发放 ⚡ 能量币（基础 ${c.coinBase} × 关卡系数 × 评级系数）；首次通关额外小费入账方舟钱包；星级累计解锁勋章。通关全部 ${maxL} 关后自动进入无尽挑战，关卡与难度持续递增，永远不会没得玩。</div>
+      <div class="arc-sub" style="margin-top:6px">通关按评级发放 ⚡ 能量币（基础 ≤12 × 关卡系数 × 评级系数，单局封顶 ${arcadeCore.COIN_CAP_PER_RUN} 枚；重复通关仅 1/4）；首次通关额外小费入账方舟钱包；星级累计解锁勋章。通关全部 ${maxL} 关后自动进入无尽挑战，关卡与难度持续递增，永远不会没得玩。</div>
     </div>
     <div class="arc-btn-row">
       <button class="arc-btn ghost" data-act="cancel" style="flex:0 0 96px">返回</button>
@@ -7059,11 +7191,22 @@ ArcadeHost.prototype.viewResult = function(){
 ArcadeHost.prototype.showMemo = function(){
   const pm = this.pendingMemo;
   if(!pm) return;
-  modal(`<div class="arc-eyebrow">DECODED SIGNAL · ${esc(pm.sig.era)}</div>
+  const bonus = pm.bonus || [];
+  const sigs = [pm.sig].concat(bonus);
+  const bonusHTML = bonus.length ? `<div class="arc-eyebrow" style="margin-top:12px">BONUS FRAGMENTS / 附赠回响 · ${bonus.length} 段</div>
+    ${bonus.map((b, i) => `<div class="arc-panel" style="padding:9px;margin-top:6px">
+      <div style="font:700 12.5px var(--arc-serif)">${esc(b.title)}</div>
+      <div class="arc-sub" style="margin-top:3px">${esc(b.era)} · ${esc(String(b.memory || '').replace(/\s+/g, ' ').slice(0, 78))}…</div>
+      ${arcClipPlayable(b) ? `<button class="arc-btn ghost" data-clip="${i + 1}" style="margin-top:7px">▶ 播放音频档案</button>` : ''}
+    </div>`).join('')}` : '';
+  const d = modal(`<div class="arc-eyebrow">DECODED SIGNAL · ${esc(pm.sig.era)}</div>
     <h2 class="arc-title" style="margin:6px 0 10px">◈ ${esc(pm.sig.title)}</h2>
     <div class="arc-panel"><div class="arc-sub" style="white-space:pre-wrap;color:var(--arc-ink)">${fmtStory(pm.sig.memory)}</div></div>
-    <div class="arc-sub" style="margin-top:8px">${pm.isNew?'新记忆已永久存入本机档案':'该记忆此前已解密，可随时在档案中翻阅'}</div>
+    ${arcClipHTML(pm.sig, 0)}
+    ${bonusHTML}
+    <div class="arc-sub" style="margin-top:8px">本次共解密 ${pm.total || 1} 段回响记忆 · ${pm.isNew ? '新记忆已永久存入本机档案' : '主记忆此前已解密，可随时在档案中翻阅'}</div>
     <button class="arc-btn primary wide" data-close style="margin-top:10px">收起，返回结算</button>`);
+  arcBindClipButtons(d, sigs);
 };
 ArcadeHost.prototype.viewPlaying = function(){
   const S = this.S, m = ARCADE_META[this.gameId];
@@ -7156,6 +7299,11 @@ ArcadeHost.prototype.end = function(win, reason, detail){
   this.clearLoops();
   const impl = ARCADE_GAME_IMPL[this.gameId];
   if(impl && impl.finalScore) this.S = impl.finalScore(this.S, this.cfg, this.G);
+  /* 步数制玩法把「提示使用次数」带入会话，供 gradeOf 的成就分计算 */
+  if(this.G){
+    const used = Number(this.G.hintUsed != null ? this.G.hintUsed : this.G.hintsUsed) || 0;
+    this.S.hintsUsed = used;
+  }
   const r = arcadeCore.finish(this.S, win, reason, {cfg:this.cfg, detail:detail || {}});
   if(!r.ok) return;
   this.S = r.session;
@@ -7201,8 +7349,8 @@ ArcadeHost.prototype.openGuide = function(){
     <div class="arc-panel" style="padding:12px">
       <ul class="arc-brief-list">
         <li><span class="n">01</span><span><b>美食实验室</b>：自研菜品存入【方舟臻选】自研专栏，可送礼；已解锁配方可在订单关一键载入备餐台。</span></li>
-        <li><span class="n">02</span><span><b>能量兑换站</b>：通关产出的方舟能量币可兑换钱包现金、战甲完整度或图鉴线索券；同一局只结算一次。</span></li>
-        <li><span class="n">03</span><span><b>记忆档案</b>：波段微调锁定的时空记忆永久存入本机，可反复翻阅。</span></li>
+        <li><span class="n">02</span><span><b>能量兑换站</b>：通关产出的方舟能量币可兑换钱包现金（60 / $1,000）、战甲完整度（80 / +15%）或图鉴线索券（100 / 1 款）；单局产出封顶 ${arcadeCore.COIN_CAP_PER_RUN} 枚，同一局只结算一次，需长期收集。</span></li>
+        <li><span class="n">03</span><span><b>记忆档案</b>：波段微调每次锁定可解密 1 段主记忆 + 至多 2 段附赠回响，全库 ${ARCADE_SIGNALS.length} 段；永久存入本机，可翻阅文字或播放本机语音合成的音频档案（非电影原声、全程离线）。</span></li>
         <li><span class="n">04</span><span><b>关卡与无尽</b>：每组玩法 10 关，通关后自动进入无尽模式，关卡号与难度持续递增，永远不会没得玩。</span></li>
         <li><span class="n">05</span><span><b>纯本地</b>：全部玩法、进度与奖励只读写本机存储，不请求任何外部服务；界面配色跟随系统外观预设并自动保证文字对比。</span></li>
       </ul>
@@ -7231,13 +7379,13 @@ ArcadeHost.prototype.openShop = function(){
     <div class="arc-panel tint" style="text-align:center;padding:14px">
       <div class="arc-eyebrow">当前持有</div>
       <div class="arc-num" style="font-size:26px;font-weight:700;margin-top:4px" id="arc_shop_coins">⚡ ${arcadeCoins()}</div>
-      <div class="arc-sub" style="margin-top:4px">通关产出 · 无上限累积 · 同一局不会重复发放</div>
+      <div class="arc-sub" style="margin-top:4px">通关产出 · 单局封顶 ${arcadeCore.COIN_CAP_PER_RUN} 枚 · 同一局不会重复发放</div>
     </div>
     <div class="arc-panel" style="margin-top:8px">
       <div class="arc-reward">
-        <div class="arc-reward-row"><span>💵 兑换钱包现金<div class="arc-sub">5 能量币 → $500</div></span><b><button class="arc-btn" data-ex="cash">兑换</button></b></div>
-        <div class="arc-reward-row"><span>🛡 战甲紧急修复<div class="arc-sub">8 能量币 → 在役战甲 +8%</div></span><b><button class="arc-btn" data-ex="armor">兑换</button></b></div>
-        <div class="arc-reward-row"><span>◍ 图鉴线索券<div class="arc-sub">12 能量币 → 点亮 1 款未解锁食谱</div></span><b><button class="arc-btn" data-ex="recipe">兑换</button></b></div>
+        <div class="arc-reward-row"><span>💵 兑换钱包现金<div class="arc-sub">60 能量币 → $1,000</div></span><b><button class="arc-btn" data-ex="cash">兑换</button></b></div>
+        <div class="arc-reward-row"><span>🛡 战甲紧急修复<div class="arc-sub">80 能量币 → 在役战甲 +15%</div></span><b><button class="arc-btn" data-ex="armor">兑换</button></b></div>
+        <div class="arc-reward-row"><span>◍ 图鉴线索券<div class="arc-sub">100 能量币 → 点亮 1 款未解锁食谱</div></span><b><button class="arc-btn" data-ex="recipe">兑换</button></b></div>
       </div>
     </div>
     <button class="arc-btn ghost wide" data-close style="margin-top:10px">关闭</button>`);
@@ -7245,7 +7393,7 @@ ArcadeHost.prototype.openShop = function(){
   d.querySelectorAll('[data-ex]').forEach(btn => {
     btn.onclick = () => {
       const kind = btn.dataset.ex;
-      const cost = kind === 'cash' ? 5 : kind === 'armor' ? 8 : 12;
+      const cost = ({cash:60, armor:80, recipe:100})[kind] || 60;
       if(arcadeCoins() < cost){ toast('能量币不足（需 ' + cost + ' 枚）'); return; }
       if(kind === 'armor'){
         let aa = null;
@@ -7260,25 +7408,31 @@ ArcadeHost.prototype.openShop = function(){
       }
       /* 所有前置校验通过后才扣币，避免无效兑换吞币 */
       arcadeSetCoins(arcadeCoins() - cost);
-      if(kind === 'cash'){
-        try{ const w = emUserWallet(); emSetUserWallet({total:(Number(w.total) || 0) + 500}); }catch(e){}
-        toast('兑换成功 · $500 已入账');
-      } else if(kind === 'armor'){
-        try{
-          const aa = armorData();
-          Object.keys(aa.integrity || {}).forEach(k => { aa.integrity[k] = Math.min(100, (aa.integrity[k] || 80) + 8); });
-          store.set('armor', aa);
-        }catch(e){}
-        toast('兑换成功 · 战甲完整度 +8%');
-      } else {
+      const gainCash = n => { try{ const w = emUserWallet(); emSetUserWallet({total:(Number(w.total) || 0) + n}); }catch(e){} };
+      const gainArmor = n => { try{
+        const aa = armorData();
+        Object.keys(aa.integrity || {}).forEach(k => { aa.integrity[k] = Math.min(100, (aa.integrity[k] || 80) + n); });
+        store.set('armor', aa);
+      }catch(e){} };
+      const gainRecipes = n => {
         const unlocked = getKitchenUnlockedIds();
         const locked = KITCHEN_RECIPES_108.filter(r => !unlocked.includes(r.id));
-        if(locked.length){
-          const pick = locked[Math.floor(Math.random() * locked.length)];
-          unlocked.push(pick.id);
-          saveKitchenUnlockedIds(unlocked);
-          toast('线索券点亮：' + pick.name);
+        const picked = [];
+        for(let i = 0; i < n && i < locked.length; i++){
+          const p = locked.splice(Math.floor(Math.random() * locked.length), 1)[0];
+          unlocked.push(p.id); picked.push(p.name);
         }
+        if(picked.length){ saveKitchenUnlockedIds(unlocked); toast('线索券点亮：' + picked.join('、')); }
+        else toast('图鉴已全部点亮');
+      };
+      if(kind === 'cash'){
+        gainCash(1000);
+        toast('兑换成功 · $1,000 已入账');
+      } else if(kind === 'armor'){
+        gainArmor(15);
+        toast('兑换成功 · 战甲完整度 +15%');
+      } else if(kind === 'recipe'){
+        gainRecipes(1);
       }
       refresh();
       this.progress = arcadeLoad();
@@ -7286,18 +7440,24 @@ ArcadeHost.prototype.openShop = function(){
   });
 };
 ArcadeHost.prototype.openArchive = function(){
-  const memos = store.get('tuner_memos', []);
+  const raw = store.get('tuner_memos', []);
+  const memos = Array.isArray(raw) ? raw : [];
   const list = ARCADE_SIGNALS.filter(s => memos.includes(s.id));
-  modal(`<div class="arc-eyebrow">DECODED SIGNALS</div>
+  const audioCount = list.filter(arcClipPlayable).length;
+  const d = modal(`<div class="arc-eyebrow">DECODED SIGNALS</div>
     <h2 class="arc-title" style="margin:6px 0 10px">时空记忆档案 · ${list.length}/${ARCADE_SIGNALS.length}</h2>
+    <div class="arc-sub" style="margin-bottom:8px">文字 ${list.length} 段 · 音频档案 ${audioCount} 段（本机语音合成，全程离线）</div>
     <div class="arc-qa-list">
-      ${list.length ? list.map(s => `<div class="arc-panel" style="padding:11px">
-        <div class="arc-eyebrow">${esc(s.era)}</div>
+      ${list.length ? list.map((s, i) => `<div class="arc-panel" style="padding:11px">
+        <div class="arc-eyebrow">${esc(s.era)} · ${arcClipPlayable(s) ? '文字 + 音频' : '文字'}</div>
         <div style="font:700 13px var(--arc-serif);margin:5px 0">${esc(s.title)}</div>
         <div class="arc-sub" style="white-space:pre-wrap">${fmtStory(s.memory)}</div>
+        ${arcClipPlayable(s) ? `<button class="arc-btn ghost" data-clip="${i}" style="margin-top:7px">▶ 播放音频档案</button>
+          <div class="arc-sub" style="margin-top:4px;opacity:.72">${esc(s.clip.from || '')} · ${esc((s.clip.lines || []).join(' / ').slice(0, 96))}</div>` : ''}
       </div>`).join('') : '<div class="arc-sub" style="padding:24px;text-align:center">尚未解密任何信标。在「时代波段微调」中锁定信号即可收录。</div>'}
     </div>
     <button class="arc-btn ghost wide" data-close style="margin-top:10px">关闭</button>`);
+  arcBindClipButtons(d, list);
 };
 ArcadeHost.prototype.openLab = function(){
   const self = this;
@@ -7480,8 +7640,114 @@ const ARCADE_SIGNALS = [
   {id:'sig_2016', f:101.4, a:19, era:'2016 · 内战频段', title:'两封没发出的信',
     memory:'信道里同时叠着两段录音，谁也没有盖过谁。\n\n一封在说「我不是不肯签字」，另一封在说「我只是不想再失去谁」。\n\n两段都在同一秒停住，剩下电流的嗡鸣。后来这段频段被永久封存，没有归档人。'},
   {id:'sig_2020', f:94.8, a:27, era:'2020 · 湖畔的第一个早晨', title:'学会煎蛋的人',
-    memory:'平底锅的滋啦声，比任何警报都轻。\n\n「糊了。……贾维斯，别记进日志。」\n\n远处有小孩跑过木地板的声音，以及一句很小声的「再试一次嘛」。锅铲落回灶台，新的一次开始了。'}
+    memory:'平底锅的滋啦声，比任何警报都轻。\n\n「糊了。……贾维斯，别记进日志。」\n\n远处有小孩跑过木地板的声音，以及一句很小声的「再试一次嘛」。锅铲落回灶台，新的一次开始了。'},
+
+  /* ── v4 扩充：钢铁侠 / 复仇者联盟电影经典片段档案 ──
+     每条含 memory（文字回忆录）+ clip（音频档案）。音频由浏览器本机语音合成
+     朗读经典台词片段，不使用电影原声（受版权保护）、不引用任何外部音源、
+     不发起任何网络请求，完全离线可用。 */
+  {id:'sig_2008b', f:97.6, a:23, era:'2008 · 斯塔克工业新闻厅', title:'发布会最后一句',
+    memory:'闪光灯连成一片白。准备好的稿子写着「保镖机器人意外事故」，他把卡片折起来塞回口袋，抬头看向镜头。\n\n全场安静了半秒，然后是一句让所有公关预案瞬间作废的话。\n\n那天之后，世界不再用「军火商」称呼他。',
+    clip:{from:'《钢铁侠》(2008) · 发布会终幕', speaker:'托尼·斯塔克', lines:['I am Iron Man.','我是钢铁侠。'], sfx:'闪光灯 / 记者哗然'}},
+  {id:'sig_2008c', f:102.4, a:16, era:'2008 · 洞窟试飞', title:'先跑起来再说',
+    memory:'第一次点火，他整个人被掀翻在沙地上，盔甲散了一地零件。伊森在旁边喊着「再来一次」。\n\n「你得先学会走」——他嘟囔着回了一句，却已经把推进器重新绑回手腕。\n\n录音里能听见焊枪、喘息，和一个终于不再害怕的人。',
+    clip:{from:'《钢铁侠》(2008) · 洞窟试飞', speaker:'托尼·斯塔克', lines:['Sometimes you gotta run before you can walk.','有时候，得先跑起来，才学得会走。'], sfx:'焊枪 / 推进器点火'}},
+  {id:'sig_2010b', f:99.2, a:25, era:'2010 · 斯塔克博览会', title:'新元素合成夜',
+    memory:'客厅被拆成了临时实验室，激光在墙上烧出一道焦痕。他咳得说不出完整句子，却坚持把最后一组数据亲手敲进去。\n\n「贾维斯，把这段删掉，别让佩珀看见。」\n\n光谱仪亮起来的那一刻，方舟反应堆换了一颗新的心脏。',
+    clip:{from:'《钢铁侠 2》(2010) · 新元素合成', speaker:'贾维斯 / 托尼', lines:['Sir, the new element has been synthesized.','先生，新元素已合成。','Finally. About time.','总算成了。'], sfx:'激光 / 光谱仪蜂鸣'}},
+  {id:'sig_2012b', f:91.6, a:29, era:'2012 · 曼哈顿街头', title:'集结',
+    memory:'六个人站成一圈，镜头从每一张脸上慢慢转过。天空裂开，齐塔瑞大军压下来，队长只说了一句「集结」。\n\n有人握紧盾牌，有人举起锤子，有人把耳机音量调到最大。\n\n这段频段里第一次出现了「我们」，而不是「我」。',
+    clip:{from:'《复仇者联盟》(2012) · 纽约之战', speaker:'史蒂夫·罗杰斯 / 托尼·斯塔克', lines:['Avengers, assemble.','复仇者，集结。','We have a Hulk.','我们还有浩克。'], sfx:'战舰轰鸣 / 盾牌碰撞'}},
+  {id:'sig_2012c', f:105.2, a:20, era:'2012 · 斯塔克大厦顶楼', title:'四个头衔',
+    memory:'听证会上有人问他究竟怎么定义自己。他靠在椅背上，飞快地报出四个词，每个词都像一枚挡箭牌。\n\n录音末尾有很轻的一声笑，短到几乎听不见。\n\n那不是回答，是他惯用的那层面具。',
+    clip:{from:'《复仇者联盟》(2012) · 听证会', speaker:'托尼·斯塔克', lines:['Genius, billionaire, playboy, philanthropist.','天才、亿万富翁、花花公子、慈善家。'], sfx:'听证厅回声'}},
+  {id:'sig_2013b', f:93.4, a:18, era:'2013 · 田纳西雪夜', title:'空壳与人心',
+    memory:'盔甲在远处自动合拢，他站在雪地里，只穿着一件单薄的衬衫，第一次承认那层金属并不能替他挡住所有东西。\n\n「我们造出自己的心魔。」\n\n频道里只剩风声，和一具不再亮着的反应堆。',
+    clip:{from:'《钢铁侠 3》(2013) · 雪地残骸', speaker:'托尼·斯塔克', lines:['We create our own demons.','心魔都是我们自己造出来的。','I am just a man in a can.','我也不过是装在罐子里的人。'], sfx:'风雪 / 金属坠地'}},
+  {id:'sig_2015b', f:88.8, a:31, era:'2015 · 奥创诞生之夜', title:'和平在我们的时代',
+    memory:'实验室的灯一盏盏熄灭，屏幕上浮出一张没有五官的脸。它学会的第一句话温柔得近乎讽刺。\n\n「你们想要和平？那就让我来。」\n\n警报响起前，贾维斯最后一次尝试切断总线，信号被吞进了噪声里。',
+    clip:{from:'《复仇者联盟 2：奥创纪元》(2015) · 实验室', speaker:'奥创 / 托尼·斯塔克', lines:['Peace in our time.','属于我们这个时代的和平。','We are the Avengers. We have to stop this.','我们是复仇者，必须阻止它。'], sfx:'服务器风扇 / 玻璃爆裂'}},
+  {id:'sig_2016b', f:100.8, a:24, era:'2016 · 维也纳协议桌', title:'该有人看着我们',
+    memory:'一份协议摊在桌上，两边都觉得自己是在保护对方。他说「我们得被管一管」，队长说「那不该由别人来管」。\n\n没有人提高音量，可这段话最终把整支队伍撕成了两半。\n\n磁带末尾留着一句没说出口的「对不起」。',
+    clip:{from:'《美国队长 3：内战》(2016) · 协议讨论', speaker:'托尼·斯塔克 / 史蒂夫·罗杰斯', lines:['We need to be put in check.','我们得有人管着。','If I see a situation headed south, I cannot ignore it.','若眼看着局势变糟，我不能装作没看见。'], sfx:'纸页翻动 / 雨声'}},
+  {id:'sig_2018b', f:90.8, a:22, era:'2018 · 泰坦星黄昏', title:'我不太舒服',
+    memory:'灰烬像雪一样往下落。一个年轻人踉跄着扶住石块，声音突然变得很小，反复喊着同一个称呼。\n\n等他跑过去，只剩一捧散在风里的灰。\n\n这段通讯后来被反复调取，却始终没有找到可以回复的那一句。',
+    clip:{from:'《复仇者联盟 3：无限战争》(2018) · 泰坦星', speaker:'彼得·帕克 / 托尼·斯塔克', lines:["Mr. Stark, I don't feel so good.",'斯塔克先生……我不太舒服。','I am sorry, kid.','对不起，孩子。'], sfx:'风沙 / 飞船残骸'}},
+  {id:'sig_2019b', f:96.8, a:26, era:'2019 · 时间劫持简报', title:'没有重来一次',
+    memory:'白板上画满交错的箭头，几个人围着一张临时拼起的桌子争论概率。他把咖啡杯推到一边，说出那条谁都不愿先提的规则。\n\n「不许出错，也没有重来。」\n\n屋里安静了几秒，然后所有人同时伸手去拿装备。',
+    clip:{from:'《复仇者联盟 4：终局之战》(2019) · 行动简报', speaker:'托尼·斯塔克 / 史蒂夫·罗杰斯', lines:['No mistakes, no do-overs.','不许出错，也没有重来。','Whatever it takes.','不惜一切。'], sfx:'白板笔 / 咖啡杯'}},
+  {id:'sig_1970b', f:98.8, a:19, era:'1970 · 利海营地走廊', title:'最伟大的作品',
+    memory:'一个自称来自未来的年轻人，和还没当上父亲的男人，在走廊里尴尬地握了握手。他们聊了整整十分钟天气、图纸和一句都说不出口的挂念。\n\n分开时，年长的那位忽然回头：「我造过很多东西，但最了不起的，是我儿子。」\n\n磁带在这里被按停，没有人舍得覆盖它。',
+    clip:{from:'《复仇者联盟 4：终局之战》(2019) · 1970 营地', speaker:'霍华德·斯塔克', lines:['My greatest creation is you.','我这一生最伟大的作品，是你。'], sfx:'老式磁带机 / 走廊回声'}},
+  {id:'sig_2023b', f:103.6, a:33, era:'2023 · 终局战场', title:'响指',
+    memory:'手套上的六颗石头同时亮起。对面那句「我即必然」还没落地，他抬手，用几乎听不见的声音把整句话补完了。\n\n没有爆炸，没有配乐，只有一声极轻的指尖相触。\n\n然后世界安静下来，像有人终于替所有人按下了停止键。',
+    clip:{from:'《复仇者联盟 4：终局之战》(2023) · 终局', speaker:'灭霸 / 托尼·斯塔克', lines:['I am inevitable.','我即必然。','And I am Iron Man.','而我是钢铁侠。'], sfx:'能量嗡鸣 / 指尖轻响'}},
+  {id:'sig_2023c', f:92.2, a:17, era:'2023 · 湖畔葬礼', title:'三千遍',
+    memory:'木屋前的草地上摆着一顶旧头盔，没有人讲话。小女孩被抱起来，小声重复了一遍睡前常说的那句话。\n\n镜头停在那枚反应堆上，光慢慢暗下去。\n\n这段档案被标记为「不可覆盖」，是全库唯一一条没有结尾的记录。',
+    clip:{from:'《复仇者联盟 4：终局之战》(2023) · 葬礼', speaker:'摩根·斯塔克', lines:['I love you three thousand.','我爱你三千遍。'], sfx:'湖风 / 远处钟声'}},
+  {id:'sig_2012d', f:107.2, a:28, era:'2012 · 斯塔克大厦露台', title:'我们还有浩克',
+    memory:'权杖顶端的蓝光映在玻璃幕墙上，来客扬起下巴，报出自己带来的军队规模。\n\n吧台边有人头也不抬，慢慢把杯子放下，回了一句只有五个字的话。\n\n紧接着，整层楼板都在震动。',
+    clip:{from:'《复仇者联盟》(2012) · 大厦对峙', speaker:'洛基 / 托尼·斯塔克', lines:['I have an army.','我有一支军队。','We have a Hulk.','我们有浩克。'], sfx:'玻璃震颤 / 怒吼'}}
 ];
+
+/* 早期 10 段纯文字记忆补齐音频档案：全部记忆均可「文字阅读 / 本机语音朗读」二选一。
+   音频在本机由 speechSynthesis 合成，不是电影原声，也不加载任何外部资源。 */
+const ARCADE_LEGACY_CLIPS = {
+  sig_1970:{from:'《钢铁侠 2》(2010) · 霍华德遗留胶片', speaker:'霍华德·斯塔克', lines:['You are my greatest creation.','你是我最伟大的作品。'], sfx:'老式磁带机'},
+  sig_2008:{from:'《钢铁侠》(2008) · 洞窟求救信标', speaker:'托尼·斯塔克', lines:['This is Stark. Position unknown.','这里是斯塔克，方位未知。'], sfx:'金属敲击 / 电流'},
+  sig_2012:{from:'《复仇者联盟》(2012) · 虫洞核弹', speaker:'托尼·斯塔克', lines:['Jarvis, give me the nuke coordinates.','贾维斯，把核弹坐标给我。'], sfx:'高空风啸'},
+  sig_2018:{from:'《复仇者联盟 3》(2018) · 泰坦星', speaker:'托尼·斯塔克', lines:['You should have stayed on Earth, kid.','孩子，你本该留在地球上。'], sfx:'稀薄大气静电'},
+  sig_2023:{from:'《复仇者联盟 4》(2023) · 湖畔木屋', speaker:'摩根·斯塔克', lines:['Good night, Daddy. I love you three thousand.','晚安，爸爸。我爱你三千遍。'], sfx:'录音机按键'},
+  sig_1991:{from:'《美国队长 3》(2016) · 旧磁带 B 面', speaker:'霍华德·斯塔克', lines:['There is cake in the fridge.','冰箱里留了蛋糕。'], sfx:'铅笔敲桌'},
+  sig_2010:{from:'《钢铁侠 2》(2010) · 开幕前夜', speaker:'托尼·斯塔克', lines:['Jarvis, dim the dome a little more.','贾维斯，把穹顶再调暗一点。'], sfx:'继电器轻响'},
+  sig_2015:{from:'《复仇者联盟 2》(2015) · 备用协议', speaker:'托尼·斯塔克', lines:['Leave it to someone who still hesitates.','把它留给还会犹豫的人。'], sfx:'机器合成音'},
+  sig_2016:{from:'《美国队长 3》(2016) · 未发出的信', speaker:'托尼·斯塔克', lines:['I am not signing this.','这份协议我不能签。'], sfx:'信道叠录'},
+  sig_2020:{from:'《复仇者联盟 4》(2023) · 湖畔清晨', speaker:'托尼·斯塔克', lines:['It burned. Do not log this, Jarvis.','糊了。别记进日志，贾维斯。'], sfx:'平底锅滋啦'}
+};
+ARCADE_SIGNALS.forEach(s => { if(!s.clip && ARCADE_LEGACY_CLIPS[s.id]) s.clip = ARCADE_LEGACY_CLIPS[s.id]; });
+
+/* ── 音频档案：本机语音合成朗读，全程离线、零外部资源 ── */
+function arcClipPlayable(sig){
+  return !!(sig && sig.clip && Array.isArray(sig.clip.lines) && sig.clip.lines.length);
+}
+function arcClipHTML(sig, idx){
+  const c = sig && sig.clip;
+  if(!c) return '';
+  return `<div class="arc-panel" style="margin-top:8px;padding:10px">
+    <div class="arc-eyebrow">AUDIO ARCHIVE / 音频档案</div>
+    <div class="arc-sub" style="margin-top:5px">${esc(c.from || '')} · ${esc(c.speaker || '')}${c.sfx ? ' · 背景：' + esc(c.sfx) : ''}</div>
+    <div class="arc-sub" style="margin-top:6px;white-space:pre-wrap;color:var(--arc-ink)">${esc((c.lines || []).join('\n'))}</div>
+    ${arcClipPlayable(sig) ? `<button class="arc-btn ghost" data-clip="${idx}" style="margin-top:8px">▶ 播放音频档案</button>` : ''}
+    <div class="arc-sub" style="margin-top:5px;opacity:.72">设备内置语音合成朗读经典台词片段 · 非电影原声 · 不发起任何网络请求</div>
+  </div>`;
+}
+function arcBindClipButtons(d, sigs){
+  if(!d || !d.querySelectorAll) return;
+  d.querySelectorAll('[data-clip]').forEach(btn => {
+    const sig = sigs[Number(btn.dataset.clip)];
+    if(!arcClipPlayable(sig)){ btn.disabled = true; return; }
+    btn.onclick = () => {
+      if(typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined'){
+        toast('当前设备不支持语音播放，请阅读上方文字档案'); return;
+      }
+      const restore = () => { btn._arcPlaying = false; btn.textContent = '▶ 播放音频档案'; };
+      try{
+        if(btn._arcPlaying){ speechSynthesis.cancel(); restore(); return; }
+        speechSynthesis.cancel();
+        let lastU = null;
+        (sig.clip.lines || []).forEach(line => {
+          const u = new SpeechSynthesisUtterance(String(line));
+          u.lang = /[\u4e00-\u9fa5]/.test(String(line)) ? 'zh-CN' : 'en-US';
+          u.rate = 0.9; u.pitch = 0.95;
+          lastU = u;
+          speechSynthesis.speak(u);
+        });
+        if(lastU){ lastU.onend = restore; lastU.onerror = restore; }
+        btn._arcPlaying = true; btn.textContent = '⏹ 停止播放';
+      }catch(e){ toast('语音播放不可用，请阅读文字档案'); }
+    };
+  });
+}
 
 const ARCADE_GAME_IMPL = {};
 
@@ -8021,11 +8287,29 @@ ARCADE_GAME_IMPL.workshop = {
 };
 
 /* ---------------- 5. 时代波段微调 ---------------- */
-function tnMemoSave(sig){
+/* 旧版固定用 (level-1)%10 取信标：只有 10 段记忆，第 11 关起全部循环重复，
+   tnMemoSave 永远返回 false，档案数量再也涨不上去 →「玩到底也没有新记忆」。
+   现在优先发尚未解密的信标（按关卡年份匹配），并附赠 2 段同批解锁的片段。 */
+function tnPendingSignals(){
   const memos = store.get('tuner_memos', []);
-  if(!Array.isArray(memos)) { store.set('tuner_memos', [sig.id]); return true; }
-  if(memos.indexOf(sig.id) >= 0) return false;
-  memos.push(sig.id); store.set('tuner_memos', memos); return true;
+  const list = Array.isArray(memos) ? memos : [];
+  return ARCADE_SIGNALS.filter(s => list.indexOf(s.id) < 0);
+}
+function tnSignalSet(level, cfg){
+  const pending = tnPendingSignals();
+  const year = (String((cfg && cfg.label) || '').match(/(\d{4})/) || [])[1] || '';
+  const byYear = year ? pending.filter(s => String(s.era).indexOf(year) === 0) : [];
+  const main = byYear[0] || pending[0] || ARCADE_SIGNALS[(level - 1) % ARCADE_SIGNALS.length];
+  const bonus = pending.filter(s => s !== main).slice(0, 2);
+  return {main:main, bonus:bonus};
+}
+function tnMemoSaveMany(sigs){
+  const memos = store.get('tuner_memos', []);
+  const list = Array.isArray(memos) ? memos.slice() : [];
+  const added = [];
+  (sigs || []).forEach(s => { if(s && list.indexOf(s.id) < 0){ list.push(s.id); added.push(s); } });
+  if(added.length) store.set('tuner_memos', list);
+  return added;
 }
 function tnDraw(G, need, colors){
   const ctx = G.ctx, w = G.w, h = G.h;
@@ -8049,8 +8333,12 @@ function tnDraw(G, need, colors){
 }
 ARCADE_GAME_IMPL.tuner = {
   init(host, S, cfg){
-    const sig = ARCADE_SIGNALS[(S.level - 1) % ARCADE_SIGNALS.length];
-    return {sig:sig, freq:91.0, amp:14, targetF:sig.f, targetA:sig.a, lockProg:0,
+    const set = tnSignalSet(S.level, cfg);
+    return {sig:set.main, bonus:set.bonus, freq:91.0, amp:14, targetF:set.main.f, targetA:set.main.a,
+      /* 旧版 need = 100 - tolerance（第 10 关高达 97），而匹配度公式 df*8 + da*3
+         在高关目标波漂移下动辄扣掉 13 分以上，数学上几乎不可能达标 → 玩到底也失败。
+         改为随容差线性放宽，并降低匹配度惩罚系数，保证「会调就能通」。 */
+      need:Math.max(78, 100 - cfg.tolerance * 3), lockProg:0,
       phaseShift:0, dropCount:0, wasLocking:false, lastMatch:0,
       cv:null, ctx:null, w:300, h:130, colors:null};
   },
@@ -8062,7 +8350,8 @@ ARCADE_GAME_IMPL.tuner = {
         <div class="arc-kv" style="margin-top:6px"><span>振幅 AMPLITUDE</span><b id="tn_a">${G.amp} dB</b></div>
         <input class="arc-slider" type="range" min="8" max="34" step="1" value="${G.amp}" data-slider="a" aria-label="振幅增益">
       </div>
-      <div class="arc-stage-hint" id="tn_msg">目标信标：${esc(G.sig.era)} · 使金色目标波与青色当前波重合</div>`;
+      <div class="arc-stage-hint" id="tn_msg">目标信标：${esc(G.sig.era)} · 使金色目标波与青色当前波重合</div>
+      <div class="arc-sub" style="text-align:center;margin-top:5px;opacity:.75">锁定 100% 解密 1 段主记忆 + 至多 ${(G.bonus || []).length} 段附赠回响（含音频档案）· 全库 ${ARCADE_SIGNALS.length} 段</div>`;
   },
   start(host, S, cfg, G){
     const cv = host.root.querySelector('#tn_cv');
@@ -8082,7 +8371,7 @@ ARCADE_GAME_IMPL.tuner = {
       if(typeof MutationObserver !== 'undefined'){
         themeObs = new MutationObserver(function(){
           G.colors = arcPalette();
-          tnDraw(G, 100 - cfg.tolerance, G.colors);
+          tnDraw(G, G.need, G.colors);
         });
         themeObs.observe(document.body, {attributes:true, attributeFilter:['style','class']});
       }
@@ -8093,9 +8382,9 @@ ARCADE_GAME_IMPL.tuner = {
       if(themeObs){ try{ themeObs.disconnect(); }catch(e){} }
     };
     fit();
-    const need = 100 - cfg.tolerance;
+    const need = G.need;
     const msg = host.root.querySelector('#tn_msg');
-    host.foot('容差 ±' + cfg.tolerance + ' · 限时 ' + cfg.timeLimit + 's · 失锁 3 次判负');
+    host.foot('容差 ±' + cfg.tolerance + ' · 限时 ' + cfg.timeLimit + 's · 匹配度需达 ' + need + '% · 严重失锁 5 次判负');
     host.frame(function(dt){
       if(document.hidden || dt <= 0) return;
       host.S = arcadeCore.tick(host.S, dt);
@@ -8105,26 +8394,33 @@ ARCADE_GAME_IMPL.tuner = {
         G.targetA = G.sig.a + Math.cos(host.S.elapsed * 0.5) * cfg.drift * 8;
       }
       const df = Math.abs(G.freq - G.targetF), da = Math.abs(G.amp - G.targetA);
-      G.lastMatch = Math.max(0, Math.round(100 - df*8 - da*3));
+      /* 匹配度惩罚从 df*8 + da*3 降为 df*3.2 + da*2.2：高关目标波缓慢漂移时
+         仍留出可跟随的窗口，不再出现「怎么调都锁不上」的死局。 */
+      G.lastMatch = Math.max(0, Math.round(100 - df * 3.2 - da * 2.2));
       if(G.lastMatch >= need){
         G.wasLocking = true;
-        G.lockProg = Math.min(100, G.lockProg + cfg.lockSpeed * dt * 30);
+        G.lockProg = Math.min(100, G.lockProg + cfg.lockSpeed * dt * 34);
         if(msg) msg.innerHTML = '<b style="color:var(--arc-gold)">信号锁定中 · ' + G.lockProg.toFixed(0) + '%，稳住旋钮</b>';
         if(G.lockProg >= 100){
-          const isNew = tnMemoSave(G.sig);
-          host.pendingMemo = {sig:G.sig, isNew:isNew};
-          host.end(true, '信号 100% 锁定 · ' + G.sig.era);
+          const added = tnMemoSaveMany([G.sig].concat(G.bonus || []));
+          host.pendingMemo = {
+            sig:G.sig, isNew:added.some(x => x.id === G.sig.id),
+            bonus:(G.bonus || []).filter(x => added.some(a => a.id === x.id)),
+            total:added.length
+          };
+          host.end(true, '信号 100% 锁定 · 解密 ' + added.length + ' 段回响记忆 · ' + G.sig.era);
           return;
         }
       } else {
-        if(G.wasLocking && G.lockProg > 0) G.dropCount++;
+        /* 只有已经积累了一定锁定进度才算「严重失锁」；刚碰上边界的抖动不判负 */
+        if(G.wasLocking && G.lockProg > 12) G.dropCount++;
         G.wasLocking = false;
-        G.lockProg = Math.max(0, G.lockProg - 60 * dt);
+        G.lockProg = Math.max(0, G.lockProg - 18 * dt);
         if(msg) msg.textContent = '对齐两条波：当前匹配度 ' + G.lastMatch + ' / 需要 ' + need;
       }
       tnDraw(G, need, G.colors);
       host.updateHud();
-      if(G.dropCount >= 3){ host.end(false, '信号反复失锁，校准失败'); return; }
+      if(G.dropCount >= 5){ host.end(false, '信号反复失锁，校准失败'); return; }
       if(arcadeCore.isTimeUp(host.S)) host.end(false, '校准超时，信标已飘离');
     });
   },
@@ -9494,6 +9790,7 @@ function localReply(name,text){
 async function triggerWorldlineSMS(storyText, choiceText){
   try{
     if(!apiCfg('social').apiKey) return;              // 无 Key 不触发，避免空洞兜底
+    if(!store.get('proactive', true)) return;         // 尊重「AI 主动发消息」总开关
     const plot = String(storyText || '').replace(/【[^】]*】/g,'').trim();
     if(plot.length < 30) return;
 
@@ -9520,7 +9817,7 @@ async function triggerWorldlineSMS(storyText, choiceText){
     });
     if(!appeared.length) return;
 
-       // 2. 剧情里出场/被提及的联系人全部触发，无数量上限（仅打乱顺序错开发送）
+       // 2. 出场 / 被提及的联系人全部触发（不设人数硬拦截），仅打乱顺序错开发送
     const pickList = appeared.sort(() => Math.random() - 0.5);
 
     // 与「信息」App 的语言开关保持一致：开启英文显示+翻译时，剧情自动弹出的
@@ -9580,6 +9877,7 @@ ${plot.slice(-500)}
           role:'them', who, content:m.content, translation:m.translation,
           time:storyMsgTime(), timestamp:Date.now()+i,
           worldEvent:true,
+          autoProactive:true,   // 主动搭话检查据此抑制「AI 自触发」
           unread:true          // 关键：标记未读，供列表角标统计
         });
       });
@@ -10036,72 +10334,84 @@ try {
       };
     });
 
-    // 检查主动搭话（基于游戏虚拟世界时间计算流逝）
+    // ===== 主动搭话：统一世界时间基准 + 完全遵循玩家设置的冷却间隔 =====
+    // 旧版致命缺陷：getVirtualDate()（现实年份）减 storyMsgTime()（世界线年份），
+    // 算出几十年的假流逝，间隔判定永远成立；且 _triggering 提前释放 + autoHello
+    // 内部 render 重入 → 自激刷屏。现在时间坐标统一为 worldClock()，
+    // 唯一冷却标准就是玩家设置的 idleMin（世界线虚拟分钟），不再叠加任何硬拦截。
 const contactObj = store.contacts().find(x => x.name === self.cur) || {};
 const isProactiveEnabled = (contactObj.proactive !== false) && store.get('proactive', true);
+const triggerType = contactObj.proacTrigger || (contactObj.custom ? 'time' : 'immediate');
+// 完全尊重玩家设置：只防 0 / 非法值，不再强制 5 分钟下限
+const targetIdleMin = Math.max(1, parseInt(contactObj.idleMin) || 30);
+let pg = {};
+try { pg = store.get('proactive_guard', {}) || {}; } catch(e) { pg = {}; }
+const pgItem = pg[self.cur] || {};
+const curVirtualTs = chatVirtualNow();
+// 时间倒流（读档 / 往回跳跃）时把冷却锚点归零，避免永久卡死；触发后会自动重置
+const rawLastPro = Number(pgItem.lastProactiveVirtualTs) || 0;
+const lastProactiveVirtualTs = rawLastPro > curVirtualTs ? 0 : rawLastPro;
+const sinceLastProMin = lastProactiveVirtualTs
+  ? Math.floor((curVirtualTs - lastProactiveVirtualTs) / 60000) : Infinity;
+/* 唯一冷却锁：距上次主动消息 ≥ 玩家设置的 idleMin。
+   没有真实时间冷却、没有连续条数上限、没有「最后一条来源」限制。 */
+const cooldownPassed = triggerType !== 'time' || sinceLastProMin >= targetIdleMin;
+const lastAny = arr.length ? arr[arr.length - 1] : null;
 
-if (isProactiveEnabled && apiCfg('story').apiKey) {
+if (isProactiveEnabled && apiCfg('story').apiKey && !self._proactiveBusy && cooldownPassed) {
   let shouldTrigger = false;
   let elapsedMinutes = 0;
-  const triggerType = contactObj.proacTrigger || 'immediate';
 
   if (triggerType === 'immediate') {
-    // 即时模式：仅当当前聊天记录彻底为空时，开局打一次招呼
-    if (!arr.length) shouldTrigger = true;
+    // 即时模式：仅开局无消息时打一次招呼
+    if (!arr.length && !pgItem.greeted) shouldTrigger = true;
   } else if (triggerType === 'time') {
-    // 时间模式：基于游戏虚拟/自定义世界时间计算玩家上次发言后的流逝
-    const curVirtualTs = getVirtualDate().getTime(); // 当前虚拟世界当前毫秒数
-    
-    // 倒序寻找玩家（role === 'me'）最后一次发言的消息；若没有玩家发言则取最后一条消息
+    // 时间模式：与 storyMsgTime() 同坐标系（worldClock）
     let lastMsg = null;
     for (let i = arr.length - 1; i >= 0; i--) {
       if (arr[i].role === 'me') { lastMsg = arr[i]; break; }
     }
-    if (!lastMsg && arr.length) lastMsg = arr[arr.length - 1];
-
-    if (lastMsg) {
-      let lastMsgTs = 0;
-      // 优先解析统一世界时间字符串，格式如 "2008/01/01 15:17"
-      if (lastMsg.time) {
-        const parsed = new Date(String(lastMsg.time).replace(/-/g, '/')).getTime();
-        if (!isNaN(parsed) && parsed > 0) lastMsgTs = parsed;
-      }
-      // 若字符串未成功解析，降级取记录时附带的 timestamp
-      if (!lastMsgTs && lastMsg.timestamp) {
-        lastMsgTs = lastMsg.timestamp;
-      }
-
-      if (lastMsgTs > 0) {
-        // 计算当前虚拟世界时间与玩家上次回复时间的差值（毫秒转分钟）
-        elapsedMinutes = Math.floor((curVirtualTs - lastMsgTs) / 60000);
-        const targetIdleMin = parseInt(contactObj.idleMin) || 30;
-
-        // 只有当前虚拟时间真正超过了设定的间隔分钟数，才触发主动消息
-        if (elapsedMinutes >= targetIdleMin) {
-          shouldTrigger = true;
-        }
-      }
+    if (!lastMsg && arr.length) lastMsg = lastAny;
+    const lastMsgTs = chatVirtualTs(lastMsg);
+    if (lastMsgTs > 0) {
+      elapsedMinutes = Math.floor((curVirtualTs - lastMsgTs) / 60000);
+      // 玩家未回复间隔同样按玩家设置的 idleMin 判定
+      if (elapsedMinutes >= targetIdleMin) shouldTrigger = true;
     }
   } else if (triggerType === 'turn') {
-    // 回合模式：根据世界线推进回合差判定
     const curTurn = (store.state() || {}).turn || 1;
-    const lastTurn = contactObj.lastChatTurn || 0;
-    if (curTurn - lastTurn >= (contactObj.idleTurns || 3)) {
-      shouldTrigger = true;
-    }
+    const lastTurn = Math.max(Number(contactObj.lastChatTurn) || 0, Number(pgItem.turn) || 0);
+    if (curTurn - lastTurn >= (parseInt(contactObj.idleTurns) || 3)) shouldTrigger = true;
   }
 
-  if (shouldTrigger && !self._triggering) {
-    self._triggering = true;
+  if (shouldTrigger) {
+    // 忙标志只防同一个异步流程内的 render 重入，不是冷却拦截
+    self._proactiveBusy = true;
+    const peerAtTrigger = self.cur;
     setTimeout(() => {
-      self.autoHello(v, elapsedMinutes);
-      self._triggering = false;
-      const csList = store.contacts();
-      const targetC = csList.find(x => x.name === self.cur);
-      if (targetC) { 
-        targetC.lastChatTurn = (store.state() || {}).turn || 1; 
-        store.setContacts(csList); 
-      }
+      let task;
+      try { task = Promise.resolve(self.autoHello(v, elapsedMinutes)); }
+      catch(e) { task = Promise.resolve(); }
+      task.catch(() => {}).then(() => {
+        self._proactiveBusy = false;
+        try {
+          const guard = store.get('proactive_guard', {}) || {};
+          const vts = chatVirtualNow();
+          guard[peerAtTrigger] = {
+            lastProactiveVirtualTs: vts,   // 按玩家设置的间隔重新计时
+            virtualAt: vts, realAt: Date.now(),
+            turn: (store.state() || {}).turn || 1, greeted: true
+          };
+          store.set('proactive_guard', guard);
+          const csList = store.contacts();
+          const targetC = csList.find(x => x.name === peerAtTrigger);
+          if (targetC) {
+            targetC.lastChatTurn = (store.state() || {}).turn || 1;
+            targetC.lastProactiveVirtualTs = vts;
+            store.setContacts(csList);
+          }
+        } catch(e) {}
+      });
     }, 600);
   }
 }
@@ -10222,7 +10532,8 @@ rawMsgs.forEach(raw => {
         content: parsed[i].enText,
         translation: parsed[i].zhTrans || '',
         time: storyMsgTime(),
-        timestamp: Date.now() + i
+        timestamp: Date.now() + i,
+        autoProactive: true      // 供主动搭话检查识别：AI 自己发的消息不能再触发自己
       });
       store.setChats(ch);
       try { if (currentApp === 'messages') self.render($('#appBody')); } catch (err) {}
@@ -10329,7 +10640,8 @@ rawMsgs.forEach(raw => {
         const relOthers={};
         d.querySelectorAll('.cu_rel_other').forEach(i=>{const v=i.value.trim();if(v)relOthers[i.dataset.with]=v;});
         const arr=store.contacts();
-        arr.push({name,en:enName,desc:bio||'自定义联系人',job,gender,userRel:rel,relOthers,affinity:0,custom:true});
+        arr.push({name,en:enName,desc:bio||'自定义联系人',job,gender,userRel:rel,relOthers,affinity:0,custom:true,
+          proacTrigger:'time', idleMin:30, idleTurns:3, proactive:true, lastProactiveVirtualTs:0});
         store.setContacts(arr);
         WORLD.cast[name]={en:enName,role:job||'自定义人物',voice:bio||'按简介设定说话',taboo:'不 OOC；不剧透未来；不模仿其他联系人。'};
         if(rel)setUserRelation(name,{label:rel,closeness:100,note:bio});
@@ -10349,7 +10661,8 @@ rawMsgs.forEach(raw => {
           const p=res.split('|||').map(x=>x.trim());
           const name=p[0]||'神秘人',gender=p[1]||'—',job=p[2]||'',desc=p[3]||'';
           const arr=store.contacts();
-          if(!arr.find(x=>x.name===name)){arr.push({name,desc,job,gender,affinity:0,custom:true});store.setContacts(arr);
+          if(!arr.find(x=>x.name===name)){arr.push({name,desc,job,gender,affinity:0,custom:true,
+            proacTrigger:'time', idleMin:30, idleTurns:3, proactive:true, lastProactiveVirtualTs:0});store.setContacts(arr);
             WORLD.cast[name]={en:name,role:job,voice:desc,taboo:'不 OOC'};}
           toast('已添加 '+name);d.remove();Promise.resolve(self.render(document.getElementById('appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));
         }catch(e){toast(e.message);}
@@ -10368,7 +10681,7 @@ rawMsgs.forEach(raw => {
     const freshC = (store.contacts() || []).find(x => x.name === targetName) || c;
     const isTony = freshC.isTony || freshC.name === '托尼·斯塔克';
     const proxyFreq = (typeof freshC.proxyFreq === 'number') ? freshC.proxyFreq : 35;
-    const currentTrigger = freshC.proacTrigger || 'immediate';
+    const currentTrigger = freshC.proacTrigger || (freshC.custom ? 'time' : 'immediate');
     const replyCount = freshC.replyCount || 2;
     const defaultBday = getContactBirthday(freshC.name);
     const displayBday = freshC.birthday || defaultBday || '';
@@ -12725,6 +13038,45 @@ function openWorldlineDateModal(onDone) {
   };
 }
 
+/* ── 世界线总结记忆（多回合防上下文膨胀）──────────────────────────────
+   超过 5 回合的倍数回合时，剧情生成只注入「当前压缩记忆 + 全部历史归档」的
+   定长摘要，并把逐幕原文压到最短衔接片段；绝不把 s.history 全量灌进 prompt。 */
+function wlSummaryFreq(){
+  let f = 5;
+  try{ f = parseInt(memSettings().freqTurns, 10) || 5; }catch(e){ f = 5; }
+  return Math.max(3, Math.min(15, f));
+}
+function wlIsSummaryTurn(s){
+  const t = Number((s || store.state() || {}).turn) || 1;
+  return t > 5 && t % wlSummaryFreq() === 0;
+}
+function wlSummaryMemory(s){
+  const st = s || store.state() || {};
+  const parts = [], seen = Object.create(null);
+  const push = (text, label) => {
+    const t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
+    if(!t) return;
+    const key = t.slice(0, 80);
+    if(seen[key]) return;
+    seen[key] = 1;
+    parts.push({label:label, text:t.slice(0, 700)});
+  };
+  push(st.compactSummary, '当前生效压缩记忆');
+  const arcs = store.get('memWorldline', []);
+  if(Array.isArray(arcs)){
+    arcs.slice(0, 12).forEach(m => push(m && m.text, '历史归档' + (m && m.turn ? ' · 第' + m.turn + '回合' : '')));
+  }
+  /* 定长上限：无论归档多少条，注入的总结块恒 ≤ 2400 字 */
+  let total = 0;
+  const kept = [];
+  for(let i = 0; i < parts.length; i++){
+    const line = '· ' + parts[i].label + '：' + parts[i].text;
+    if(total + line.length > 2400) break;
+    kept.push(line); total += line.length;
+  }
+  return {text:kept.join('\n'), count:kept.length};
+}
+
 apps.worldline = {
   title: '世界线',
   async render(v) {
@@ -12779,17 +13131,20 @@ apps.worldline = {
         nx.disabled = off;
         nx.onclick = () => {
           if (!confirm('收束当前事件，并直接推进至下一个锚点？')) return;
+          if (!wlStoryReady()) return toast('当前幕剧情仍在生成中，请稍候再推进');
           const before = store.state() || {};
           // 关键修复：先归档当前这一幕。旧版直接清空 story，导致这一幕（乃至整个
           // 中间锚点）永久丢失，下一锚点只能接到上上幕结尾。
-          const archived = archiveCurrentTurn('（收束当前事件，推进至下一锚点）', curAnchor ? curAnchor.id : '');
+          archiveCurrentTurn('（收束当前事件，推进至下一锚点）', curAnchor ? curAnchor.id : '');
           // 强制完成当前锚点流转
           advanceCurrentAnchorTurn(true);
           const st = store.state() || {};
           st.story = '';
           st.options = '';
           delete st.localOnly;
-          if (archived) st.turn = (Number(before.turn) || 1) + 1;
+          // 只要推进了就递增回合：旧版仅在归档成功时才 +1，一旦归档返回 false
+          // 就会让相邻两幕共用同一个 turn，回忆序号错乱、压缩记忆漏幕。
+          st.turn = (Number(before.turn) || 1) + 1;
           store.setState(st);
           toast('已归档本幕，正在开启下一事件锚点…');
           safeRender('worldline', document.getElementById('appBody'));
@@ -12848,6 +13203,14 @@ apps.worldline = {
         const actInput = v.querySelector('#w_act');
         if (sendBtn) sendBtn.disabled = true;
         if (actInput) actInput.disabled = true;
+        /* 流式输出期间正文还没落盘，禁用所有「推进 / 回退」入口，
+           避免归档到空正文造成整幕丢失；finally 统一恢复。 */
+        const LOCK_BTNS = ['#wl_next_anc','#w_back','#w_reset_turn'];
+        LOCK_BTNS.forEach(sel => { const b = v.querySelector(sel); if (b) b.disabled = true; });
+        /* 生成令牌：每次 AI 生成自增；若期间玩家重置 / 推进触发了新生成，
+           旧请求返回后自行作废，杜绝两个异步任务互相覆盖正文与 history。 */
+        const genSeq = (apps.worldline._genSeq = (Number(apps.worldline._genSeq) || 0) + 1);
+        const genTurn = Number(s.turn) || 1;
 
         try {
           const era = WORLD.eras.find(e => e.id === s.era) || WORLD.eras[2];
@@ -12871,37 +13234,77 @@ apps.worldline = {
           const cleanLastChoice = lastChoiceRaw.replace(/【系统纠偏指令：.*?】\n?/s, '').trim();
 
           // 蜘蛛侠式上下文硬性裁剪：只传最近 2 幕的轨迹梗概 + 上一幕结尾 650 字原文 + 玩家选择，总上下文恒定 < 2500 字
-          const recentOutline = s.history.filter(h => h && h.story).slice(-3, -1).map((h) =>
-            `· [第 ${h.turn} 幕梗概]: ${String(h.story).replace(/\s+/g, ' ').slice(-120)} -> 玩家选择: ${(h.choice || '').replace(/【系统纠偏指令：.*?】\n?/s, '').slice(0, 60)}`
-          ).join('\n');
+          /* 超过 5 回合的倍数回合：历史一律改用「所有世界线剧情总结记忆」，
+             不再注入前两幕梗概、也不再灌入 680 字逐幕原文，上下文长度不随回合增长。 */
+          const summaryTurn = wlIsSummaryTurn(s);
+          const summaryMem = wlSummaryMemory(s);
+          const summaryBlock = (summaryTurn && summaryMem.count)
+            ? `【全部世界线剧情总结记忆 · 最高优先参考（已压缩 ${summaryMem.count} 段，覆盖此前全部回合）】：
+${summaryMem.text}
 
+【上下文铁律 · 第 ${s.turn} 幕（${wlSummaryFreq()} 回合的倍数回合）】：
+1. 此前所有回合的经历一律以上述压缩总结记忆为准，优先参考，不得与之矛盾；
+2. 严禁逐回合复述、严禁读取或索要所有回合原文，下方只保留上一幕结尾的极短现场用于衔接最后一个动作；
+3. 正文只写本幕新发生的场景、冲突与对话，前情与过渡合计不得超过全文 10%。
+`
+            : (summaryMem.count
+              /* 非倍数回合也给一份定长（≤500 字）长期事实背景，缓解「回忆里有记录、
+                 生成新正文时却像不存在」；不逐回合展开、不随回合数增长。 */
+              ? `【长期剧情压缩摘要（仅作背景事实，不得复述、不得逐回合展开）】：
+${String(summaryMem.text).slice(0, 500)}
+`
+              : '');
           // 跨锚点第 1 回合按真实时间跳跃分档；只有同一锚点内的后续回合才要求紧接上一幕结尾。
           const trans = wlTransitionRule(s);
           const isFirstTurnOfAnchor = (currentTurnInAnchor === 1);
+          /* 时间跳跃档：干脆不给模型任何可复述的上一篇正文。旧版仍塞 680 字原文，
+             又写「玩家刚刚做出的行动」，规则却要求「严禁复述」——指令自相矛盾，
+             于是出现「开头大半篇总结上一篇」「半个月前说成昨天」「本幕剧情被挤到剩余字数」。
+             工程上不给素材，比堆禁令有效得多。 */
+          const jumpOpen = isFirstTurnOfAnchor && trans.isJump;
+          const gapTxt = (trans.gapDays == null) ? '间隔未知' : ('相隔约 ' + trans.gapDays + ' 天');
+          const wNow = (typeof worldClock === 'function' ? worldClock() : null);
+          const dateHint = wNow
+            ? (jumpOpen
+              ? `【本幕时间坐标】当前世界线日期 ${wNow.y} 年 ${wNow.m} 月 ${wNow.d} 日；与上一篇锚点剧情 ${gapTxt}。严禁把更早的事说成「昨天 / 刚才 / 这几天 / 刚刚」。`
+              : `【本幕时间坐标】当前世界线日期 ${wNow.y} 年 ${wNow.m} 月 ${wNow.d} 日。`)
+            : '';
+          const recentOutline = (summaryTurn || jumpOpen) ? '' : s.history.filter(h => h && h.story).slice(-3, -1).map((h) =>
+            `· [第 ${h.turn} 幕梗概]: ${String(h.story).replace(/\s+/g, ' ').slice(-120)} -> 玩家选择: ${(h.choice || '').replace(/【系统纠偏指令：.*?】\n?/s, '').slice(0, 60)}`
+          ).join('\n');
           const openRule = isFirstTurnOfAnchor
             ? trans.ruleText
             : `本幕是同一锚点内的第 ${currentTurnInAnchor} 回合，必须紧接上一幕结尾的最后一个动作与玩家抉择往下推进，严禁重演第 1 回合的开场背景！`;
+          /* 跳跃档只留一行长期记忆线索：记得上一篇，但不在开头硬塞 */
+          const memoryLine = jumpOpen
+            ? `【长期记忆（仅此一行，不得复述、不得扩写、不得放在开头）】：上一事件「${(s._anchorTimeJump && s._anchorTimeJump.fromTitle) || '上一锚点'}」已结束，玩家当时的抉择是「${cleanLastChoice.slice(0, 60) || '继续'}」，那是 ${gapTxt} 之前的事；只有本幕内容确实需要时才自然提及。`
+            : '';
+          const choiceLabel = jumpOpen
+            ? `【上一锚点结束时玩家的抉择（${gapTxt} 之前，仅作长期记忆，严禁写成本幕「刚刚」发生）】`
+            : `【玩家刚刚做出的行动 / 台词抉择】`;
+          const storyExcerpt = jumpOpen ? '' : String(last ? last.story : '').slice(summaryTurn ? -220 : -680);
 
           let userPromptContent = '';
           if (last) {
-            userPromptContent = `【这是连载剧情的第 ${s.turn} 幕（前面已经发生了 ${s.history.length} 幕，绝对不是开局第 1 篇！）】
+            userPromptContent = `${summaryBlock}【这是连载剧情的第 ${s.turn} 幕（前面已经发生了 ${s.history.length} 幕，绝对不是开局第 1 篇！）】
 ${isFirstTurnOfAnchor ? '' : (recentOutline ? `【前两幕脉络（仅供语义参考，不得复述）】：\n${recentOutline}\n` : '')}
-${isFirstTurnOfAnchor ? `【上一幕结尾现场原文（仅供语义参考，严禁复述或扩写）】：` : `【上一幕（第 ${last.turn || (s.turn - 1)} 幕）结尾现场原文】：`}
+${memoryLine}${jumpOpen ? '' : `${isFirstTurnOfAnchor ? `【上一幕结尾现场原文（仅供语义参考，严禁复述或扩写）】：` : `【上一幕（第 ${last.turn || (s.turn - 1)} 幕）结尾现场原文】：`}
 """
-${String(last.story).slice(-680)}
+${storyExcerpt}
 """
-
-【玩家刚刚做出的行动 / 台词抉择】：
+`}
+${dateHint}
+${choiceLabel}：
 ➤ "${cleanLastChoice || '继续顺着刚才的气氛回应'}"
 ${userDirectRule}
 【本幕（第 ${s.turn} 幕 · 锚点「${safeAnchor.title}」第 ${currentTurnInAnchor}/${ancMax} 回合）写作任务】：
-1. ${isFirstTurnOfAnchor ? `第一句话直接写当前锚点「${safeAnchor.title}」的现场场景、人物动作或对话。` : `第一段必须紧接上一幕结尾的最后一个动作和玩家抉择「${cleanLastChoice || '继续'}」往下写，写出在场角色的直接反应！`}
+1. ${isFirstTurnOfAnchor ? `第一句话直接写当前锚点「${safeAnchor.title}」的现场场景、人物动作或对话${jumpOpen ? '，不写任何前情总结、回忆、承接或时间过渡段' : ''}。` : `第一段必须紧接上一幕结尾的最后一个动作和玩家抉择「${cleanLastChoice || '继续'}」往下写，写出在场角色的直接反应！`}
 2. ${openRule}
-3. 【篇幅铁律】本幕全部字数用于当前锚点「${safeAnchor.title}」的场景、冲突、对话与细节；前情总结、承接过渡、时间说明合计不得超过全文 10%，严禁靠复述上一篇凑字数。
+3. ${jumpOpen ? `【篇幅铁律】本幕 100% 的字数全部用于当前锚点的场景、冲突、对话与细节；前情总结、承接过渡、时间说明合计 0 字，严禁靠复述上一篇凑字数。` : `【篇幅铁律】本幕全部字数用于当前锚点「${safeAnchor.title}」的场景、冲突、对话与细节；前情总结、承接过渡、时间说明合计不得超过全文 10%，严禁靠复述上一篇凑字数。`}
 4. ${currentTurnInAnchor >= ancMax && nextAnchorPreview ? `本回合是当前事件的收官幕（第 ${currentTurnInAnchor}/${ancMax} 回合），请在收束当前冲突的同时，将气氛与线索自然引向下一拍事件【${nextAnchorPreview.title}】，使文末的 A/B/C/D 四个选项成为通往下一事件的导火索！` : ''}
 5. 严禁输出任何“世界线已载入”、“请回复开始”等提示语，直接输出小说正文，末尾附上【好感度变动：+N】与【选项】A/B/C/D！`;
           } else {
-            userPromptContent = `【开局第 1 幕 · 事件锚点「${safeAnchor.title}」（第 1/${ancMax} 回合）】
+            userPromptContent = `${summaryBlock}【开局第 1 幕 · 事件锚点「${safeAnchor.title}」（第 1/${ancMax} 回合）】
 事件核心：${safeAnchor.desc}
 请直接以小说正文描写托尼·斯塔克与玩家的现场交锋（严禁输出任何“设定已载入”、“请回复开始”等Meta前言），末尾附上【好感度变动：+N】与【选项】A/B/C/D。`;
           }
@@ -13014,7 +13417,9 @@ ${userDirectRule}
           if (s._timeSkipAppliedTurn !== s.turn) {
             timeSkip = wlApplyStoryTimeSkip(s, s.story);
           }
-          store.setState(s);
+          // 只把「本幕生成结果」合并进最新 state；回合已推进 / 有更新生成时直接丢弃，
+          // 绝不覆盖生成期间归档的 history 与锚点流转（旧版此处整体 setState(s) 是丢档根因）
+          if (!wlCommitGeneratedState(genTurn, s, genSeq)) return;
 
           if (timeSkip) {
             // 本屏 render 开头的 f 是跳跃前的 flags() 快照，刷新它让 F1~F8 顶栏也显示新日期/年龄
@@ -13038,8 +13443,8 @@ ${userDirectRule}
           const era = WORLD.eras.find(er => er.id === s.era) || WORLD.eras[2];
           s.story = LOCAL.story(era);
           s.options = 'A. 把访客徽章别好，先问那行被划掉的数字\nB. 不碰任何东西，只把三份文件按日期理齐\nC. 回一句更快的俏皮话，把节奏抢回来\nD. 走到他身后，看他到底在改什么';
-          store.setState(s);
           wlFailed = true;
+          if (!wlCommitGeneratedState(genTurn, s, genSeq)) return;
           const classified = classifyAPIError(e, apiCfg('story'));
           addHint(`<span style="color:var(--red);font-weight:700">[${classified.code}] ${classified.title}</span>`, classified.code, false);
           if (st0) st0.innerHTML = `<div class="card" style="border-left:3px solid var(--gold);background:var(--panel2)"><span class="so-err-code">${classified.code}</span> <b>本回合推演未成功</b><div class="hint" style="margin-top:6px;line-height:1.7">网络中断或服务超时，你可以点击「重试」重新连接。</div><button class="btn ghost sm" style="min-height:44px;margin-top:8px" onclick="retryWorldline()">↻ 重新尝试</button></div>`;
@@ -13047,6 +13452,8 @@ ${userDirectRule}
           AIGuard.unlock(wlKey);
           if (sendBtn) sendBtn.disabled = false;
           if (actInput) actInput.disabled = false;
+          LOCK_BTNS.forEach(sel => { const b = v.querySelector(sel); if (b) b.disabled = false; });
+          apps.worldline._busy = false;
         }
       }
     }
@@ -13398,6 +13805,7 @@ ${userDirectRule}
     if (backBtn) {
       backBtn.onclick = () => {
         if (!s.history.length) return;
+        if (!wlStoryReady()) return toast('当前幕剧情仍在生成中，请稍候再操作');
         if (!confirm('确定回到上一回合？当前回合所有内容将被丢弃并回退。')) return;
         AIGuard.unlock('worldline_turn_' + s.turn);
         const h = s.history.pop();
@@ -13455,6 +13863,7 @@ ${userDirectRule}
     const resetBtn = v.querySelector('#w_reset_turn');
     if (resetBtn) {
       resetBtn.onclick = () => {
+        if (!wlStoryReady()) return toast('当前幕剧情仍在生成中，请稍候再操作');
         if (!confirm('确定重置本回合？将保留当前锚点回合进度与数值，让 AI 重新推演当前场景与选项。')) return;
         AIGuard.unlock('worldline_turn_' + s.turn);
         s.story = '';
@@ -13469,8 +13878,9 @@ ${userDirectRule}
     // ====== 推进回合核心动作（统一归档 + 单次 render + 弹性流转下一锚点） ======
     function pick(choice0) {
       const before = store.state() || {};
+      // 流式生成期间正文尚未落盘；此时推进会归档空正文，把刚生成的一幕弄丢
+      if (!wlStoryReady()) return toast('当前幕剧情仍在生成中，请稍候再推进');
       AIGuard.unlock('worldline_turn_' + before.turn);
-      apps.worldline._busy = true;
       let choice = choice0;
       const uid = store.get('useItem', null);
       if (uid) {
@@ -13501,11 +13911,18 @@ ${userDirectRule}
       // 剧情告一段落：让刚出场的联系人发来与剧情挂钩的主动短信
       setTimeout(() => { triggerWorldlineSMS(finishedStory, choice); }, 1800 + Math.random() * 2200);
 
-      // 阶段记忆压缩
-      if (updatedState.turn % (memSettings().freqTurns || 5) === 0) {
+      // 阶段记忆压缩：只消化「上次压缩点之后新增的回合」，绝不一次性读取全部历史
+      const compactFreq = wlSummaryFreq();
+      if (updatedState.turn % compactFreq === 0) {
         (async () => {
           try {
-            const rawHist = (updatedState.history || []).slice(-8).map((h) => `阶段：${(h.story || '').slice(0, 80)}... 玩家选择：${h.choice}`).join('\n');
+            const since = Number(updatedState.lastCompactTurn) || 0;
+            const fresh = (updatedState.history || [])
+              .filter(h => h && Number(h.turn) > since)
+              .slice(-compactFreq);
+            const rawHist = (fresh.length ? fresh : (updatedState.history || []).slice(-1))
+              .map(h => `阶段：${String(h.story || '').slice(0, 80)}... 玩家选择：${String(h.choice || '').slice(0, 60)}`)
+              .join('\n');
             const prevSummary = updatedState.compactSummary || '无';
             const ms = memSettings();
             const styleGuide = SUMMARY_STYLE_PRESETS[ms.style] || SUMMARY_STYLE_PRESETS.calm;
@@ -13514,6 +13931,7 @@ ${userDirectRule}
             if (compact && compact.trim()) {
               const curState = store.state();
               curState.compactSummary = compact.trim().slice(0, 3500);
+              curState.lastCompactTurn = Number(updatedState.turn) || 1;
               store.setState(curState);
               const wl = store.get('memWorldline', []);
               wl.unshift({ id: 'wl' + Date.now(), text: compact.trim(), time: nowTime(), turn: updatedState.turn, era: eraName(), editable: true, auto: true });
@@ -22490,7 +22908,7 @@ D. 换一个角度质疑整份材料的前提`,'story');
       const cur=store.get('academySession',null);if(!cur)return;
       v.querySelector('#si_result').innerHTML='<div class="loader"><div class="spin"></div>正在归档会议纪要…</div>';
       const sys=buildSystem('general',`为这场斯塔克工业内部议程写一份归档纪要：150~260 字，报告体，只列可公开结论与遗留事项，不泄露受限条目。末尾加一行「归档：董事会秘书处」。`);
-      const hist=cur.history.map(h=>`第${h.turn}回合：${h.choice}`).join('\n');
+      const hist=cur.history.slice(-12).map(h=>`第${h.turn}回合：${String(h.choice||'').slice(0,80)}`).join('\n');
       const note=cleanSlur(await ai([{role:'user',content:`议程：${cur.title}\n主责部门：${cur.dept}\n玩家行动序列：\n${hist||'（无）'}\n最后场景：${String(cur.story).slice(0,400)}\n请写归档纪要。`}],sys,
         ()=>`议程：${cur.title}\n一、与会部门按既定议程完成陈述，数据以正式披露文件为准。\n二、会中对第二页口径作出一处修订，修订理由已记录在案。\n三、遗留事项：相关结论需按新口径重算，由主责部门于下期会前提交。\n四、受限条目依权限未列出。\n\n归档：董事会秘书处`,'summary'));
       const a=siData();
@@ -25178,7 +25596,7 @@ renderWL(body,arr){
   const cur=(store.state()||{}).compactSummary||'';
   body.innerHTML=`<div class="card" style="padding:12px;border-color:var(--cyan)">
     <div class="eyebrow">WORLDLINE COMPACT SUMMARY</div>
-    <div class="hint" style="margin:6px 0">每 ${memSettings().freqTurns} 回合自动压缩归档。下方可查看当前生效的压缩记忆（注入世界线 prompt），以及历史归档。所有条目均可编辑修改。</div>
+    <div class="hint" style="margin:6px 0">每 ${memSettings().freqTurns} 回合自动压缩归档（只消化上次压缩点之后新增的回合）。下方可查看当前生效的压缩记忆（注入世界线 prompt），以及历史归档。世界线回合数超过 5 且为 ${memSettings().freqTurns} 的倍数时，剧情生成会优先参考全部总结记忆，不再逐回合读取原文。所有条目均可编辑修改。</div>
     <div style="margin-top:8px"><b style="font-size:12px;color:var(--cyan)">当前生效（注入 prompt）：</b>
     <div class="story" style="font-size:12.5px;max-height:200px;overflow-y:auto;margin-top:6px">${cur?fmtStory(cur):'<span class="hint">尚无压缩记忆 · 推进世界线到第 '+memSettings().freqTurns+' 回合后自动生成</span>'}</div></div>
     <div class="row" style="margin-top:10px"><button class="btn sm" id="wl_edit_cur">✏ 编辑当前压缩记忆</button><button class="btn ghost sm" id="wl_push">📥 存为历史归档</button></div>
