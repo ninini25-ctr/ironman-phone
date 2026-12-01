@@ -4350,12 +4350,32 @@ async function fetchModels(kind) {
   }
 }
 // ====== 支持流式 (Stream) 与传统放宽模式的 callAI ======
+/* 记录本次响应是否被模型的 max_tokens 截断。旧版完全忽略 finish_reason，
+   压缩摘要在半句被腰斩后仍被当成完整结果写入存档。 */
+let _lastAIFinishReason = '';
+let _lastAISummaryFinish = '';
+/* 压缩专用通道：压缩是异步的，期间玩家继续推进剧情会发另一个 AI 请求，
+   共用标记会被覆盖导致误判截断；这里只把 summary 请求的结果暴露给压缩逻辑。 */
+function lastAIFinishReason(){ return _lastAISummaryFinish; }
+function wlStyleMaxWords(){
+  let n = 1000;
+  try{
+    const ms = memSettings();
+    const guide = SUMMARY_STYLE_PRESETS[ms.style] || SUMMARY_STYLE_PRESETS.calm;
+    const mm = String(guide.wordRange).match(/(\d+)\s*[~～\-—]\s*(\d+)/);
+    if(mm) n = parseInt(mm[2], 10) || 1000;
+  }catch(e){}
+  return Math.max(300, Math.min(3000, n));
+}
 async function callAI(messages, system, kind, onProgress) {
   const c = apiCfg(kind || 'story');
   if (!c.apiKey) throw new Error('NO_API_KEY: 未配置 API Key，请至「设置」中检查');
 
   const url = (c.baseUrl || '').replace(/\/+$/, '') + '/chat/completions';
-  const isLong = /世界线深度文学模式|对白语言铁律|字左右|独立小剧场|全新独立小剧场|企业加密与私人邮件模式|邮件服务器中继|批量邮件生成/.test(system || '');
+  const isSummary = (kind || 'story') === 'summary';
+  _lastAIFinishReason = '';
+  if(isSummary) _lastAISummaryFinish = '';
+  const isLong = isSummary || /世界线深度文学模式|对白语言铁律|字左右|独立小剧场|全新独立小剧场|企业加密与私人邮件模式|邮件服务器中继|批量邮件生成/.test(system || '');
 
   const timeoutMs = isLong ? 180000 : 60000;
   const ctrl = new AbortController();
@@ -4370,7 +4390,10 @@ async function callAI(messages, system, kind, onProgress) {
 // 保守自适应：上限控制在 4096 内，兼顾长篇输出与绝大多数中转站/开源模型的 4K 硬上限
   // 留出充足的缓冲 Token，确保长文正文与最后的 4 个选项全部完整输出，绝不截断
     const calculatedTokens = Math.min(8192, Math.max(2800, Math.round(_wlR.max * 1.8) + 1200));
-  const safeTokens = isLong ? calculatedTokens : 1200;
+  /* 压缩摘要专用预算：按玩家所选压缩文风的目标字数换算（中文约 1.5~2 token/字），
+     再留足余量。旧版所有非长文请求一律 1200 token，700~1000 字摘要必然在半句被截断。 */
+  const summaryTokens = Math.min(8192, Math.max(3200, Math.round(wlStyleMaxWords() * 2.2) + 1400));
+  const safeTokens = isSummary ? summaryTokens : (isLong ? calculatedTokens : 1200);
 
     const safeMessages = messages
     .filter(m => m.content && String(m.content).trim())
@@ -4430,7 +4453,12 @@ if ((kind || 'story') === 'story' && !isReasoningModel) {
             const jsonStr = trimmed.slice(5).trim();
             try {
               const parsed = JSON.parse(jsonStr);
-              const deltaContent = parsed.choices?.[0]?.delta?.content || '';
+              const ch0 = parsed.choices?.[0];
+              if (ch0 && ch0.finish_reason){
+                _lastAIFinishReason = String(ch0.finish_reason);
+                if(isSummary) _lastAISummaryFinish = _lastAIFinishReason;
+              }
+              const deltaContent = ch0?.delta?.content || '';
               if (deltaContent) {
                 fullText += deltaContent;
                 if (typeof onProgress === 'function') {
@@ -4449,7 +4477,12 @@ if ((kind || 'story') === 'story' && !isReasoningModel) {
 
     clearTimeout(to);
     const d = await r.json();
-    const content = d.choices?.[0]?.message?.content;
+    const ch0 = d.choices?.[0];
+    if (ch0 && ch0.finish_reason){
+      _lastAIFinishReason = String(ch0.finish_reason);
+      if(isSummary) _lastAISummaryFinish = _lastAIFinishReason;
+    }
+    const content = ch0?.message?.content;
     if (!content || !content.trim()) throw new Error('EMPTY_RETURN: 接口成功返回但未输出有效文字');
     return content.trim();
 
@@ -4470,7 +4503,23 @@ async function ai(messages, system, fallback, kind, onProgress) {
     return fb();
   }
   try {
-    const r = await callAI(messages, system, kind, onProgress);
+    let r = await callAI(messages, system, kind, onProgress);
+    /* 压缩摘要若仍被模型长度上限截断，自动续写补完（最多 2 次），
+       绝不把半句摘要写进「当前生效」与历史归档。 */
+    if (r && (kind || 'story') === 'summary' && lastAIFinishReason() === 'length') {
+      for (let i = 0; i < 2 && lastAIFinishReason() === 'length'; i++) {
+        let more = '';
+        try {
+          more = await callAI([
+            ...messages,
+            { role:'assistant', content:r },
+            { role:'user', content:'上文因输出长度上限被截断，请直接从断点处继续补完剩余内容；不要重复已写过的部分，不要重新开头，不要加说明。' }
+          ], system, kind, null);
+        } catch(e) { break; }
+        if (!more) break;
+        r += more;
+      }
+    }
     return r || fb();
  } catch (e) {
   console.error('AI Call Error:', e);
@@ -13039,8 +13088,9 @@ function openWorldlineDateModal(onDone) {
 }
 
 /* ── 世界线总结记忆（多回合防上下文膨胀）──────────────────────────────
-   超过 5 回合的倍数回合时，剧情生成只注入「当前压缩记忆 + 全部历史归档」的
-   定长摘要，并把逐幕原文压到最短衔接片段；绝不把 s.history 全量灌进 prompt。 */
+   压缩频率完全取自玩家在「记忆 → 设置 → 世界线压缩频率」里设定的 freqTurns：
+   达到该频率的倍数回合时，剧情生成只注入「当前压缩记忆 + 历史归档」的定长摘要，
+   并把逐幕原文压到最短衔接片段；绝不把 s.history 全量灌进 prompt。 */
 function wlSummaryFreq(){
   let f = 5;
   try{ f = parseInt(memSettings().freqTurns, 10) || 5; }catch(e){ f = 5; }
@@ -13048,7 +13098,21 @@ function wlSummaryFreq(){
 }
 function wlIsSummaryTurn(s){
   const t = Number((s || store.state() || {}).turn) || 1;
-  return t > 5 && t % wlSummaryFreq() === 0;
+  const f = wlSummaryFreq();
+  return t >= f && t % f === 0;
+}
+/* 注入预算随玩家设定频率变化：频率越大，单次摘要覆盖的回合越多，细节预算越宽。
+   仍保留硬上限，保证上下文长度不随回合数无限膨胀。 */
+function wlSummaryBudget(){ return Math.min(6000, Math.max(3000, 1500 + wlSummaryFreq() * 300)); }
+function wlBriefBudget(){ return Math.max(700, Math.min(1400, Math.round(wlSummaryBudget() / 3))); }
+/* 按句子边界裁剪：不在半句处硬切，避免「托尼·」这种腰斩。 */
+function wlClipAtSentence(t, limit){
+  const s = String(t || '');
+  if(s.length <= limit) return s;
+  const head = s.slice(0, limit);
+  const m = head.match(/[\s\S]*[。！？!?；;\n]/);
+  if(m && m[0].length >= limit * 0.55) return m[0];
+  return head + '…';
 }
 function wlSummaryMemory(s){
   const st = s || store.state() || {};
@@ -13056,25 +13120,92 @@ function wlSummaryMemory(s){
   const push = (text, label) => {
     const t = String(text == null ? '' : text).replace(/\s+/g, ' ').trim();
     if(!t) return;
-    const key = t.slice(0, 80);
+    /* 所有摘要都以「【长期阶段摘要…】」开头，只用前 80 字做 key 会把不同归档
+       误判成重复而整条丢弃；改为「长度 + 头 + 尾」复合指纹，只去重真正相同的全文。 */
+    const key = t.length + '|' + t.slice(0, 60) + '|' + t.slice(-60);
     if(seen[key]) return;
     seen[key] = 1;
-    parts.push({label:label, text:t.slice(0, 700)});
+    parts.push({label:label, text:t});           // 收集阶段不截断全文
   };
   push(st.compactSummary, '当前生效压缩记忆');
   const arcs = store.get('memWorldline', []);
   if(Array.isArray(arcs)){
-    arcs.slice(0, 12).forEach(m => push(m && m.text, '历史归档' + (m && m.turn ? ' · 第' + m.turn + '回合' : '')));
+    arcs.slice(0, 60).forEach(m => push(m && m.text, '历史归档' + (m && m.turn ? ' · 第' + m.turn + '回合' : '')));
   }
-  /* 定长上限：无论归档多少条，注入的总结块恒 ≤ 2400 字 */
-  let total = 0;
+  const budget = wlSummaryBudget();
+  const cap = budget - 80;          // 预留「另有 N 段未注入」提示行，整块恒 ≤ 预算
+  let total = 0, omitted = 0;
   const kept = [];
   for(let i = 0; i < parts.length; i++){
-    const line = '· ' + parts[i].label + '：' + parts[i].text;
-    if(total + line.length > 2400) break;
+    const prefix = '· ' + parts[i].label + '：';
+    const room = cap - total - prefix.length;
+    if(room < 120){ omitted++; continue; }
+    const body = parts[i].text.length > room ? wlClipAtSentence(parts[i].text, room) : parts[i].text;
+    const line = prefix + body;
     kept.push(line); total += line.length;
   }
-  return {text:kept.join('\n'), count:kept.length};
+  if(omitted) kept.push('· （另有 ' + omitted + ' 段更早的归档未注入，以上已覆盖全部关键事实）');
+  return {text:kept.join('\n'), count:kept.length - (omitted ? 1 : 0), omitted:omitted};
+}
+
+/* ── 阶段压缩唯一入口（自动 / 手动共用）────────────────────────────────
+   按玩家设定的频率消化「上次压缩点之后的全部新增回合」：输入素材不再只取
+   每幕前 80 字，输出摘要也不再做任何长度截断；被模型截断时自动续写补完。 */
+let _wlCompacting = false;
+async function wlCompactNow(baseState, opts){
+  /* 连点「重新压缩」或与自动压缩撞车时，串行执行，避免两条摘要互相覆盖 */
+  if(_wlCompacting) return {skipped:true, reason:'busy'};
+  _wlCompacting = true;
+  try{ return await wlCompactNowInner(baseState, opts); }
+  finally{ _wlCompacting = false; }
+}
+async function wlCompactNowInner(baseState, opts){
+  const o = opts || {};
+  const st = baseState || store.state() || {};
+  const freq = wlSummaryFreq();
+  const ms = memSettings();
+  const guide = SUMMARY_STYLE_PRESETS[ms.style] || SUMMARY_STYLE_PRESETS.calm;
+  const rawSince = Number(st.lastCompactTurn) || 0;
+  /* 旧版把 lastCompactTurn 记成「下一幕号」，比真正最后压缩的一幕大 1；
+     没有 lastCompactFreq 标记的就是旧存档，回退 1 幕，避免升级后漏压一幕。 */
+  const since = rawSince ? Math.max(0, rawSince - (st.lastCompactFreq ? 0 : 1)) : 0;
+  let fresh = (st.history || []).filter(h => h && Number(h.turn) > since);
+  /* 手动重压缩 / 首次压缩：直接取最近 freq 幕；玩家中途改频率也不丢幕 */
+  if(o.manual || !fresh.length) fresh = (st.history || []).slice(-freq);
+  /* 防御性上限：正常每次只消化 freq 幕（≤15）；异常改频率时最多 16 幕，
+     避免把几十幕长正文一次性灌进压缩请求导致上下文超限。 */
+  fresh = fresh.slice(-Math.max(freq, 16));
+  if(!fresh.length) return {skipped:true, reason:'no_new_turn'};
+  try{ if(!apiCfg('summary').apiKey) return {skipped:true, reason:'no_key'}; }catch(e){}
+
+  const rawHist = fresh.map(h => {
+    const t = String(h.story || '').replace(/\s+/g, ' ').trim();
+    const choice = String(h.choice || '').replace(/【系统纠偏指令：.*?】\n?/s, '').trim();
+    const head = t.slice(0, 180);
+    const tail = t.length > 420 ? ' …… ' + t.slice(-180) : (t.length > 180 ? ' ' + t.slice(180, 420) : '');
+    return `第 ${h.turn} 幕：${head}${tail}\n玩家选择：${choice.slice(0, 120)}`;
+  }).join('\n');
+  const prevSummary = String(st.compactSummary || '无');
+  const sys = `你是斯塔克工业的记忆整理系统 J.A.R.V.I.S.。请将以往所有剧情和核心进展无损压缩为一段 ${guide.wordRange} 字的【长期阶段摘要】。必须保留：发生的重大危机、玩家与托尼确立的关系界限、已解决的技术与关键承诺。\n文风要求：${guide.desc}\n必须一次性输出完整摘要，每条记录都要写完整，不要在句中收尾。`;
+  let compact = await ai([{role:'user', content:`【已有阶段摘要】：\n${prevSummary}\n\n【最新经历】：\n${rawHist}\n\n请输出最新的整体剧情压缩记忆：`}], sys, () => '', 'summary');
+  compact = String(compact || '').trim();
+  if(!compact) return {skipped:true, reason:'empty_result'};
+  /* 仍被长度上限截断且结尾不成句：保留上一版有效摘要，绝不写入半截内容 */
+  if(lastAIFinishReason() === 'length' && !/[。！？!?…】）」”.\n]$/.test(compact)){
+    toast('⚠️ 压缩结果被模型长度上限截断，已保留上一版摘要，可点「重新压缩」重试');
+    return {skipped:true, reason:'truncated'};
+  }
+  const curState = store.state() || {};
+  curState.compactSummary = compact;             // 存储层不截断，全文可编辑 / 归档
+  curState.lastCompactTurn = Number(fresh[fresh.length - 1].turn) || Number(st.turn) || 1;
+  curState.lastCompactFreq = freq;
+  store.setState(curState);
+  const wl = store.get('memWorldline', []);
+  wl.unshift({ id:'wl' + Date.now(), text:compact, time:nowTime(), turn:Number(st.turn) || 1,
+    era:eraName(), freq:freq, style:ms.style, editable:true, auto:!o.manual });
+  store.set('memWorldline', wl.slice(0, 60));
+  toast(o.manual ? '已按当前频率重新压缩并归档' : 'J.A.R.V.I.S. 已完成本阶段记忆压缩归档');
+  return {ok:true, length:compact.length, freq:freq};
 }
 
 apps.worldline = {
@@ -13234,7 +13365,7 @@ apps.worldline = {
           const cleanLastChoice = lastChoiceRaw.replace(/【系统纠偏指令：.*?】\n?/s, '').trim();
 
           // 蜘蛛侠式上下文硬性裁剪：只传最近 2 幕的轨迹梗概 + 上一幕结尾 650 字原文 + 玩家选择，总上下文恒定 < 2500 字
-          /* 超过 5 回合的倍数回合：历史一律改用「所有世界线剧情总结记忆」，
+          /* 达到玩家设定压缩频率的倍数回合：历史一律改用「所有世界线剧情总结记忆」，
              不再注入前两幕梗概、也不再灌入 680 字逐幕原文，上下文长度不随回合增长。 */
           const summaryTurn = wlIsSummaryTurn(s);
           const summaryMem = wlSummaryMemory(s);
@@ -13248,10 +13379,10 @@ ${summaryMem.text}
 3. 正文只写本幕新发生的场景、冲突与对话，前情与过渡合计不得超过全文 10%。
 `
             : (summaryMem.count
-              /* 非倍数回合也给一份定长（≤500 字）长期事实背景，缓解「回忆里有记录、
-                 生成新正文时却像不存在」；不逐回合展开、不随回合数增长。 */
+              /* 非倍数回合也给定长长期事实背景，缓解「回忆里有记录、
+                 生成新正文时却像不存在」；按句子边界裁剪，不随回合数增长。 */
               ? `【长期剧情压缩摘要（仅作背景事实，不得复述、不得逐回合展开）】：
-${String(summaryMem.text).slice(0, 500)}
+${wlClipAtSentence(summaryMem.text, wlBriefBudget())}
 `
               : '');
           // 跨锚点第 1 回合按真实时间跳跃分档；只有同一锚点内的后续回合才要求紧接上一幕结尾。
@@ -13911,35 +14042,12 @@ ${userDirectRule}
       // 剧情告一段落：让刚出场的联系人发来与剧情挂钩的主动短信
       setTimeout(() => { triggerWorldlineSMS(finishedStory, choice); }, 1800 + Math.random() * 2200);
 
-      // 阶段记忆压缩：只消化「上次压缩点之后新增的回合」，绝不一次性读取全部历史
+      // 阶段记忆压缩：严格按玩家设定的频率触发；中途改频率也按「距上次压缩点」补齐，绝不漏幕
       const compactFreq = wlSummaryFreq();
-      if (updatedState.turn % compactFreq === 0) {
-        (async () => {
-          try {
-            const since = Number(updatedState.lastCompactTurn) || 0;
-            const fresh = (updatedState.history || [])
-              .filter(h => h && Number(h.turn) > since)
-              .slice(-compactFreq);
-            const rawHist = (fresh.length ? fresh : (updatedState.history || []).slice(-1))
-              .map(h => `阶段：${String(h.story || '').slice(0, 80)}... 玩家选择：${String(h.choice || '').slice(0, 60)}`)
-              .join('\n');
-            const prevSummary = updatedState.compactSummary || '无';
-            const ms = memSettings();
-            const styleGuide = SUMMARY_STYLE_PRESETS[ms.style] || SUMMARY_STYLE_PRESETS.calm;
-            const sys = `你是斯塔克工业的记忆整理系统 J.A.R.V.I.S.。请将以往所有剧情和核心进展无损压缩为一段 ${styleGuide.wordRange} 字的【长期阶段摘要】。必须保留：发生的重大危机、玩家与托尼确立的关系界限、已解决的技术与关键承诺。\n文风要求：${styleGuide.desc}`;
-            const compact = await ai([{ role: 'user', content: `【已有阶段摘要】：\n${prevSummary}\n\n【最新经历】：\n${rawHist}\n\n请输出最新的整体剧情压缩记忆：` }], sys, () => '剧情已压缩归档。', 'summary');
-            if (compact && compact.trim()) {
-              const curState = store.state();
-              curState.compactSummary = compact.trim().slice(0, 3500);
-              curState.lastCompactTurn = Number(updatedState.turn) || 1;
-              store.setState(curState);
-              const wl = store.get('memWorldline', []);
-              wl.unshift({ id: 'wl' + Date.now(), text: compact.trim(), time: nowTime(), turn: updatedState.turn, era: eraName(), editable: true, auto: true });
-              store.set('memWorldline', wl.slice(0, 60));
-              toast('J.A.R.V.I.S. 已完成本阶段记忆压缩归档');
-            }
-          } catch (e) {}
-        })();
+      const compactSince = Number(updatedState.lastCompactTurn) || 0;
+      const turnsSinceCompact = (Number(updatedState.turn) || 1) - 1 - compactSince;
+      if ((Number(updatedState.turn) % compactFreq === 0) || turnsSinceCompact >= compactFreq) {
+        Promise.resolve(wlCompactNow(updatedState)).catch(() => {});
       }
 
       // 只触发一次 render：旧版首尾各调一次，两个异步生成任务并发会互相覆盖正文
@@ -25593,27 +25701,53 @@ renderChat(body,arr,ms){
 /* —— 世界线记忆分栏 —— */
 renderWL(body,arr){
   const self=this;
-  const cur=(store.state()||{}).compactSummary||'';
+  const st=store.state()||{};
+  const cur=st.compactSummary||'';
+  const freq=wlSummaryFreq();
+  const since=Number(st.lastCompactTurn)||0;
+  const progress=Math.max(since,(Number(st.turn)||1)-1);
+  const nextAt=(Math.floor(progress/freq)+1)*freq;
   body.innerHTML=`<div class="card" style="padding:12px;border-color:var(--cyan)">
     <div class="eyebrow">WORLDLINE COMPACT SUMMARY</div>
-    <div class="hint" style="margin:6px 0">每 ${memSettings().freqTurns} 回合自动压缩归档（只消化上次压缩点之后新增的回合）。下方可查看当前生效的压缩记忆（注入世界线 prompt），以及历史归档。世界线回合数超过 5 且为 ${memSettings().freqTurns} 的倍数时，剧情生成会优先参考全部总结记忆，不再逐回合读取原文。所有条目均可编辑修改。</div>
+    <div class="hint" style="margin:6px 0">当前设定：<b>每 ${freq} 回合</b>自动压缩一次（只消化上次压缩点之后新增的全部回合，不丢幕）。${since?'上次已压缩至第 '+since+' 幕':'尚未压缩过'}，预计第 ${nextAt} 回合触发下一次。达到该频率的倍数回合时，剧情生成优先参考全部总结记忆，不再逐回合读取原文。摘要全文存储、不截断；注入 prompt 时按设定频率分配定长预算并按句子边界裁剪。</div>
     <div style="margin-top:8px"><b style="font-size:12px;color:var(--cyan)">当前生效（注入 prompt）：</b>
-    <div class="story" style="font-size:12.5px;max-height:200px;overflow-y:auto;margin-top:6px">${cur?fmtStory(cur):'<span class="hint">尚无压缩记忆 · 推进世界线到第 '+memSettings().freqTurns+' 回合后自动生成</span>'}</div></div>
-    <div class="row" style="margin-top:10px"><button class="btn sm" id="wl_edit_cur">✏ 编辑当前压缩记忆</button><button class="btn ghost sm" id="wl_push">📥 存为历史归档</button></div>
+    <span class="hint">全文 ${cur.length} 字 · 下方区域可滚动，非内容截断</span>
+    <div class="story" id="wl_cur_text" style="font-size:12.5px;max-height:200px;overflow-y:auto;margin-top:6px">${cur?fmtStory(cur):'<span class="hint">尚无压缩记忆 · 推进世界线到第 '+freq+' 回合后自动生成</span>'}</div>
+    <div style="margin-top:4px"><span class="chip" data-wl-expand="wl_cur_text">▽ 展开全文</span></div></div>
+    <div class="row" style="margin-top:10px"><button class="btn sm" id="wl_edit_cur">✏ 编辑当前压缩记忆</button><button class="btn ghost sm" id="wl_push">📥 存为历史归档</button><button class="btn ghost sm" id="wl_recompact">↻ 按当前频率重新压缩</button></div>
   </div>
   <div class="card"><h3>◉ 世界线记忆归档（${arr.length}）</h3>
     <div id="wl_list">${arr.length?'':'<div class="hint">还没有历史归档。自动压缩或手动存档后会出现在这里。</div>'}</div></div>`;
+  const bindWlExpand=()=>body.querySelectorAll('[data-wl-expand]').forEach(el=>el.onclick=()=>{
+    const box=body.querySelector('#'+el.dataset.wlExpand);
+    if(!box)return;
+    const open=box.style.maxHeight==='none';
+    box.style.maxHeight=open?'':'none';
+    el.textContent=open?'▽ 展开全文':'△ 收起';
+  });
+  bindWlExpand();
+  const rc=body.querySelector('#wl_recompact');
+  if(rc)rc.onclick=async()=>{
+    if(rc.disabled)return;
+    rc.disabled=true;const old=rc.textContent;rc.textContent='⏳ 压缩中…';
+    try{const r=await wlCompactNow(null,{manual:true});if(r&&r.skipped)toast('暂无可压缩内容或尚未配置 API Key');}
+    catch(e){toast('压缩失败，请检查 API 配置');}
+    rc.disabled=false;rc.textContent=old;
+    Promise.resolve(self.render(document.getElementById('appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));
+  };
   body.querySelector('#wl_edit_cur').onclick=()=>{if(!cur)return toast('尚无压缩记忆可编辑');self.openEditor(cur,(newText)=>{if(!newText.trim())return;const s=store.state();s.compactSummary=newText.trim();store.setState(s);Promise.resolve(self.render(document.getElementById('appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));toast('当前压缩记忆已修改 · 后续 prompt 使用新版本');},'编辑当前世界线压缩记忆');};
   body.querySelector('#wl_push').onclick=()=>{if(!cur)return toast('尚无压缩记忆可存档');const a=store.get('memWorldline',[]);const s=store.state()||{};a.unshift({id:'wl'+Date.now(),text:cur,time:nowTime(),turn:s.turn||1,era:eraName(),editable:true,auto:false});store.set('memWorldline',a.slice(0,60));Promise.resolve(self.render(document.getElementById('appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));toast('已存为历史归档');};
   const list=body.querySelector('#wl_list');
   list.innerHTML=arr.map((x,i)=>`<div style="padding:10px 0;border-bottom:1px solid var(--line)">
-    <div class="hint">${esc(x.time)} · ${esc(x.era||'')} · 第 ${x.turn||'?'} 回合 ${x.auto?' · 自动':x.auto===false?' · 手动':''}</div>
-    <div class="mem-text" data-mt="${i}" style="font-family:var(--font-serif);font-size:13px;line-height:var(--ui-line-h,1.8);margin-top:4px;white-space:pre-wrap;max-height:240px;overflow-y:auto">${fmtStory(x.text)}</div>
+    <div class="hint">${esc(x.time)} · ${esc(x.era||'')} · 第 ${x.turn||'?'} 回合${x.freq?' · 每 '+x.freq+' 回合':''} ${x.auto?' · 自动':x.auto===false?' · 手动':''} · 全文 ${String(x.text||'').length} 字</div>
+    <div class="mem-text" id="wl_arc_${i}" data-mt="${i}" style="font-family:var(--font-serif);font-size:13px;line-height:var(--ui-line-h,1.8);margin-top:4px;white-space:pre-wrap;max-height:240px;overflow-y:auto">${fmtStory(x.text)}</div>
     <div style="margin-top:6px;display:flex;gap:6px;flex-wrap:wrap">
+      <span class="chip" data-wl-expand="wl_arc_${i}">▽ 展开全文</span>
       <span class="chip" data-wle="${i}">✏ 编辑</span>
       <span class="chip" data-wlr="${i}">↩ 设为当前生效</span>
       <span class="chip" data-wld="${i}">🗑 删除</span>
     </div></div>`).join('');
+  bindWlExpand();
   list.querySelectorAll('[data-wle]').forEach(el=>el.onclick=()=>{const a=store.get('memWorldline',[]);const idx=+el.dataset.wle;const item=a[idx];if(!item)return;self.openEditor(item.text,(newText)=>{if(!newText.trim())return toast('内容不能为空');a[idx].text=newText.trim();a[idx].edited=true;a[idx].editTime=nowTime();store.set('memWorldline',a);Promise.resolve(self.render(document.getElementById('appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));toast('已保存修改');},'编辑世界线记忆 · 第'+(item.turn||'?')+'回合');});
   list.querySelectorAll('[data-wlr]').forEach(el=>el.onclick=()=>{const a=store.get('memWorldline',[]);const idx=+el.dataset.wlr;const item=a[idx];if(!item)return;const s=store.state();s.compactSummary=item.text;store.setState(s);toast('已设为当前生效的压缩记忆 · 后续 prompt 使用此版本');});
   list.querySelectorAll('[data-wld]').forEach(el=>el.onclick=()=>{if(!confirm('删除这条世界线记忆归档？'))return;const a=store.get('memWorldline',[]);a.splice(+el.dataset.wld,1);store.set('memWorldline',a);Promise.resolve(self.render(document.getElementById('appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));});
@@ -25697,9 +25831,9 @@ renderSet(body,ms){
     <div class="seg" style="flex-wrap:wrap">${Object.entries(SUMMARY_STYLE_PRESETS).map(([k,p])=>`<button data-ws="${k}" class="${ms.style===k?'on':''}">${p.label}</button>`).join('')}</div>
     <div class="hint" style="margin-top:8px">${(SUMMARY_STYLE_PRESETS[ms.style]||SUMMARY_STYLE_PRESETS.calm).desc} · ${(SUMMARY_STYLE_PRESETS[ms.style]||SUMMARY_STYLE_PRESETS.calm).wordRange} 字</div></div>
     <div class="card"><h3>◉ 世界线压缩频率</h3>
-    <div class="field"><label>每 <b id="ft_val">${ms.freqTurns}</b> 回合自动压缩一次</label>
-    <input id="ft" type="range" min="3" max="15" value="${ms.freqTurns}"></div>
-    <div class="hint">回合数越小，压缩越频繁，prompt 越短；越大则剧情细节保留更多，但 prompt 更长。</div></div>
+    <div class="field"><label>每 <b id="ft_val">${wlSummaryFreq()}</b> 回合自动压缩一次</label>
+    <input id="ft" type="range" min="3" max="15" value="${wlSummaryFreq()}"></div>
+    <div class="hint">回合数越小，压缩越频繁，prompt 越短；越大则剧情细节保留更多，但 prompt 更长。设定立即生效：自动压缩、归档与「总结记忆优先」回合全部按此值计算；中途改频率不会漏掉已发生但还没压缩的回合。</div></div>
     <div class="card"><h3>◉ 聊天自动总结</h3>
     <div class="srow"><div><div class="t">自动总结聊天记录</div><div class="d">开启后，每 ${ms.chatAutoCount} 条消息自动生成一份对话记忆。</div></div>
       <label class="switch"><input type="checkbox" id="ca" ${ms.chatAuto?'checked':''}><span class="slider"></span></label></div>
@@ -25710,6 +25844,7 @@ renderSet(body,ms){
   body.querySelectorAll('[data-cs]').forEach(b=>b.onclick=()=>{setMemSettings({chatStyle:b.dataset.cs});Promise.resolve(self.render(document.getElementById('appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));});
   body.querySelectorAll('[data-ws]').forEach(b=>b.onclick=()=>{setMemSettings({style:b.dataset.ws});Promise.resolve(self.render(document.getElementById('appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));});
   body.querySelector('#ft').oninput=e=>{setMemSettings({freqTurns:+e.target.value});body.querySelector('#ft_val').textContent=e.target.value;};
+  body.querySelector('#ft').onchange=()=>{toast('压缩频率已设为每 '+wlSummaryFreq()+' 回合 · 自动压缩与总结记忆注入同步生效');};
   body.querySelector('#ca').onchange=e=>{setMemSettings({chatAuto:e.target.checked});toast(e.target.checked?'聊天自动总结已开启':'已关闭');};
   body.querySelector('#cc').oninput=e=>{setMemSettings({chatAutoCount:+e.target.value});body.querySelector('#cc_val').textContent=e.target.value;};
 },
