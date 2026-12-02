@@ -371,12 +371,23 @@ body.theme-light .bub.me{background:linear-gradient(135deg,#0e7fb8,#0a5f8a);colo
 .post .ft{display:flex;gap:16px;color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding-top:8px;margin-top:4px;align-items:center;}
 .post .ft span{cursor:pointer;}
 .post .ft span.on{color:var(--gold);}
-/* ★ 信息流 / 主页头像：强制正圆。任何设备、任何尺寸的头像原图（含非正方形照片）
-   都以 aspect-ratio + overflow:hidden 保证绝不拉伸成椭圆；
-   object-fit 不在此处硬性覆盖，由 AssetUtil.getAvatarInner 按图片特征智能选择
-   （透明边距图→contain 完整显示；实心照片→cover 填满） */
-.post .h .av{border-radius:50%!important;aspect-ratio:1/1!important;overflow:hidden;}
-.post .h .av img{width:100%!important;height:100%!important;aspect-ratio:1/1!important;border-radius:inherit!important;}
+/* ★ 信息流 / 主页头像：强制正圆，消除底层金色渐变透出，彻底根除金色月牙弧 */
+.post .h .av{
+  border-radius:50%!important;
+  aspect-ratio:1/1!important;
+  overflow:hidden!important;
+  background:var(--panel2)!important; /* 覆盖掉 .av 的金色渐变，改用纯净底色 */
+  border:none!important;
+  box-shadow:none!important;
+}
+.post .h .av img{
+  width:100%!important;
+  height:100%!important;
+  aspect-ratio:1/1!important;
+  border-radius:50%!important;
+  object-fit:cover!important; /* 强制填满切成正圆，消除四周缝隙 */
+  display:block!important;
+}
 .cmt{font-size:12.5px;line-height:1.6;padding:4px 0;color:var(--text);font-family:var(--font-serif);opacity:0.92;}
 .cmt b{color:var(--cyan);}
 .cmtbox{display:flex;gap:6px;margin-top:8px;}
@@ -11652,63 +11663,83 @@ function socialDeriveHandle(name){
 function socialNormId(s){
   return String(s||'').toLowerCase().replace(/[\s@_.\-·'''`´]/g,'');
 }
-/* ★ 判断某条评论是否出自帖子主人本人：
-   中文名、英文名（有无空格）、@handle、去前缀后完全一致都算 */
+/* ★ 判断某条评论是否出自帖子主人本人：中英全名、缩写、昵称、Handle 模糊交叉比对 */
 function socialIsPostOwner(user,ownerName,ownerHandle){
   if(!user||!ownerName)return false;
   const u=socialNormId(user);
   if(!u)return false;
-  if(u===socialNormId(ownerName))return true;
-  const en=(WORLD.cast[ownerName]||{}).en;
-  if(en&&u===socialNormId(en))return true;
-  if(ownerHandle&&u===socialNormId(ownerHandle))return true;
+  const oName=socialNormId(ownerName);
+  const oHdl=ownerHandle?socialNormId(ownerHandle):'';
+  if(u===oName||(oHdl&&u===oHdl))return true;
+  // 兼顾常见别名（如 TonyStark, 托尼, 托尼·斯塔克）
+  if(oName.includes(u)||u.includes(oName))return true;
+  const castEn=(WORLD.cast[ownerName]||{}).en;
+  if(castEn){
+    const cEn=socialNormId(castEn);
+    if(u===cEn||u.includes(cEn)||cEn.includes(u))return true;
+  }
   return false;
 }
-/* ★ 帖主徽标：评论区里帖主本人的发言不再是「普通评论」 */
+/* ★ 帖主徽标 */
 function socialOwnerBadge(user,ownerName,ownerHandle){
   return socialIsPostOwner(user,ownerName,ownerHandle)
     ?'<span style="font-size:9px;color:var(--gold);border:1px solid rgba(245,185,66,.5);background:rgba(245,185,66,.1);border-radius:5px;padding:0 4px;margin-left:5px;vertical-align:1.5px;letter-spacing:1px;font-weight:700">帖主</span>'
     :'';
 }
-/* ★ 评论展示视图：统一补全回复链。
-   追评（帖主评论）必带「↳ 回复 @该评论人」标识：
-   ① 有 replyTo 记录 → 直接用；
-   ② 正文以 @某评论者 开头 → 识别为回复并剥掉前缀；
-   ③ 正文里 @了本帖其他评论者 → 视为回复 TA；
-   ④ 帖主追评仍无目标 → 默认回应最近一条非帖主评论。 */
+/* ★ 评论展示视图：严格禁止向主帖帖主显示“↳ 回复 @帖主”；确保一级评论干练直接 */
 function socialCmtView(post,comments,ci){
   const cm=comments[ci];
   const owner=socialIsPostOwner(cm.user,post.name,post.handle);
   let text=String(cm.text||'');
   let target=cm.replyTo?String(cm.replyTo).replace(/^@/,'').trim():'';
-  const isOtherCommenter=nm=>{
-    if(socialNormId(nm)===socialNormId(cm.user))return false;
-    if(socialIsPostOwner(nm,post.name,post.handle))return true; // @帖主本人也算回复
+
+  // 判断是否为其他评论区网友（非发帖人、非评论者自己）
+  const isTargetValidCommenter=nm=>{
+    if(!nm)return false;
+    if(socialNormId(nm)===socialNormId(cm.user))return false; // 不能回复自己
+    if(socialIsPostOwner(nm,post.name,post.handle))return false; // ★ 绝对禁止将帖主作为“↳ 回复”对象！
     return comments.some((c,j)=>j!==ci&&socialNormId(c&&c.user)===socialNormId(nm));
   };
-  if(!target){
-    const m=text.match(/^@([A-Za-z0-9_.\-\u4e00-\u9fa5]{1,24})(?=[\s，,：:、!！?？]|$)/);
-    if(m&&isOtherCommenter(m[1])){
-      target=m[1];
+
+  // 1. 如果正文以 @xxx 开头
+  const m=text.match(/^@([A-Za-z0-9_.\-\u4e00-\u9fa5]{1,24})(?=[\s，,：:、!！?？]|$)/);
+  if(m){
+    const mentioned=m[1].trim();
+    // 即使 @ 了帖主，也只剥离文本前缀，绝不作为回复链目标！
+    if(socialIsPostOwner(mentioned,post.name,post.handle)){
+      text=text.slice(m[0].length).trim();
+    } else if(isTargetValidCommenter(mentioned)){
+      target=mentioned;
       text=text.slice(m[0].length).trim();
     }
   }
+
+  // 2. 如果正文中间有 @某位评论区网友
   if(!target){
     const m2=text.match(/@([A-Za-z0-9_.\-\u4e00-\u9fa5]{2,24})/);
-    if(m2&&isOtherCommenter(m2[1])){
-      target=m2[1];
-      // 去掉正文里这处 @提及，避免与 ↳ 标识重复
+    if(m2&&isTargetValidCommenter(m2[1])){
+      target=m2[1].trim();
       text=text.replace(m2[0],'').replace(/\s{2,}/g,' ').trim();
     }
   }
-  if(!target&&owner){
-    for(let j=ci-1;j>=0;j--){
-      if(comments[j]&&!socialIsPostOwner(comments[j].user,post.name,post.handle)){
-        target=String(comments[j].user).replace(/^@/,'');
-        break;
+
+  // 3. 如果当前发言者是【帖主本人】，必须要有追评归属（自动回复其上一条评论网友）
+  if(owner){
+    if(!target||socialIsPostOwner(target,post.name,post.handle)){
+      for(let j=ci-1;j>=0;j--){
+        if(comments[j]&&!socialIsPostOwner(comments[j].user,post.name,post.handle)){
+          target=String(comments[j].user).replace(/^@/,'').trim();
+          break;
+        }
       }
     }
+  } else {
+    // 普通网友评论：如果 target 是帖主，坚决清除，保持为普通一级评论
+    if(target&&socialIsPostOwner(target,post.name,post.handle)){
+      target='';
+    }
   }
+
   return {owner,target,text};
 }
 /* 帖子合法性总闸 */
@@ -12183,10 +12214,17 @@ try{const cc=getCommentCount();const contacts=visibleContacts().map(c=>c.name).f
       const isUnavailable=r=>r==null||String(r).trim()===''||String(r).trim()===SOCIAL_AI_UNAVAILABLE;
       const showFail=msg=>{toast(msg||((failReason==='nokey'||cfgMissing)?'未配置文本 AI，无法刷新动态':'动态生成失败，请检查模型配置或重试'));};
       const keepList=()=>{self.render(v);};
-      const buildPrompt=(k,extra)=>`生成 ${k} 条${title}动态，严格一行一条、共 ${k} 行，评论也必须写在同一行的行尾。发帖人可含托尼·斯塔克／初代复联／斯塔克工业员工／号角日报，以及英文网名的普通网友；内容符合 ${yr} 年，每帖正文 40~120 字。
+            const buildPrompt=(k,extra)=>`生成 ${k} 条${title}动态，严格一行一条、共 ${k} 行，评论也必须写在同一行的行尾。发帖人可含托尼·斯塔克／初代复联／斯塔克工业员工／号角日报，以及英文网名的普通网友；内容符合 ${yr} 年，每帖正文 40~120 字。
 ${handleRule}
-每行格式（四段，用“ ||| ”分隔）：发帖人 ||| @账号 ||| 帖子正文 ||| 评论者:评论内容 ;; 评论者:评论内容 ;; ...（共${cc}条评论，其中至少 2 条为具名角色（${contactNames}）之间的互评对话，A 回复 B、B 再回复 A）
-【硬性格式要求】①每条帖子独占一行，正文禁止换行；②不要输出「正文：」「评论：」等任何标签字样，直接写内容；③除这 ${k} 行外不要输出任何其他文字（不要写「以上」「说明」等总结）；④每条正文必须是完整句子，句末必须有 。！？!?… 或英文句号 / 引号 / 括号等终止标点，严禁在半句、半个词处截断；⑤严禁输出「今日${title}动态」这类占位内容、固定段子或成套空话评论；⑥发帖人与评论者严禁使用占位网名，必须遵守上面的网名红线。${extra||''}`;
+【每行格式严格四段，以“ ||| ”分隔】：
+发帖人 ||| @账号 ||| 帖子正文 ||| 评论者:评论内容 ;; 评论者:评论内容 ;; ...
+
+【评论区生成铁律 · 必须严格执行】：
+1. 每帖必须有 ${cc} 条评论。第一条评论必须是普通网友对主帖的直接评论，【绝对严禁在第一条评论开头加上 @发帖人】！
+2. 【帖主追评铁律 · 必须输出】：在这 ${cc} 条评论中，发帖人（帖主）本人【必须亲自出场 1~2 次】在评论区进行追评、反驳或自嘲！
+   格式：以发帖人姓名作为评论者（如：发帖人姓名:@被回复者 追评内容）。
+3. 评论区要有来有回：网友评论与帖主追评自然穿插。
+4. 正文必须是完整句子，句末带标点，严禁半句截断；严禁使用占位网名或无营养空话。${extra||''}`;
       /* 单次请求：AI 不可用返回 ok:false；finish_reason=length 时从断点续写补完（最多 2 次） */
       const requestFeed=async(k,extra)=>{
         const userMsg=buildPrompt(k,extra);
