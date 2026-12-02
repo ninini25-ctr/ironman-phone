@@ -25,17 +25,17 @@
     --font-en:"Iowan Old Style","Palatino Linotype","Book Antiqua","EB Garamond",Georgia,"Times New Roman",serif;
   --font-mono:"SF Mono",ui-monospace,Menlo,Consolas,monospace;
   --font-body:var(--font-ui);
-  --font-size-base:12.5px;   /* 缩小全局基础字号（原 14px） */
+  --font-size-base:14px;    /* 全局基础字号：所有文字层级按此等比缩放（状态栏 Aa / 外观可调） */
   --radius:14px;
-  /* ---- 全局紧凑排版微调 ---- */
-  --ui-card-pad:11px;       /* 卡片内边距紧凑化 */
-  --ui-card-gap:8px;        /* 卡片间距缩小 */
-  --ui-pad:10px;            /* 页面外边距缩小 */
-  --ui-line-h:1.75;         /* 正文行高更加紧凑 */
-  --ui-bub-pad-y:7px;       /* 气泡纵向内边距 */
+  /* ---- 全局紧凑排版（v2：与外观「标准」密度一致，applyAppearance 会按玩家设置覆盖） ---- */
+  --ui-card-pad:12px;       /* 卡片内边距紧凑化 */
+  --ui-card-gap:9px;        /* 卡片间距缩小 */
+  --ui-pad:11px;            /* 页面外边距缩小 */
+  --ui-line-h:1.78;         /* 正文行高紧凑 */
+  --ui-bub-pad-y:6px;       /* 气泡纵向内边距 */
   --ui-bub-pad-x:11px;      /* 气泡横向内边距 */
-  --ui-radius:16px;         /* 卡片圆角 */
-  --ui-bub-radius:16px;     /* 气泡圆角 */
+  --ui-radius:12px;         /* 卡片圆角 */
+  --ui-bub-radius:13px;     /* 气泡圆角 */
   --wall:radial-gradient(circle at 50% 24%,rgba(53,208,255,.22),transparent 45%),radial-gradient(circle at 85% 90%,rgba(226,54,54,.11),transparent 55%),radial-gradient(circle at 12% 82%,rgba(245,185,66,.06),transparent 50%),linear-gradient(170deg,#0a111b 0%,#07090d 60%,#040608 100%);
   --icon-bg:linear-gradient(150deg,#15202d,#0c131c);
   --outer:#02040a;
@@ -66,18 +66,19 @@ html,body{margin:0;height:100%;}
 body{display:flex;align-items:center;justify-content:center;background:#02040a;font-family:var(--font-body);color:var(--text);overflow:hidden;font-size:var(--font-size-base, 14px);}
 body.theme-light{background:#dfe6ef;}
 .device{position:relative;width:100%;max-width:430px;height:100vh;height:100dvh;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;margin:0 auto;font-size:var(--font-size-base, 14px);}
-/* 强制气泡、卡片、世界线等关键区域直接挂钩根字号变量，杜绝写死像素导致滑块失效 */
+/* 强制气泡、卡片、世界线等关键区域直接挂钩根字号变量，杜绝写死像素导致滑杆失效
+   （v2：层级细化见文末「全站字号缩放层」，此处兜底与全局默认 14px 对齐） */
 .bub, .story, .card, .post .tx, .mail-detail, .opt, .field input, .field textarea {
-  font-size: var(--font-size-base, 12.5px) !important;
+  font-size: var(--font-size-base, 14px) !important;
 }
 .bubwrap .who {
-  font-size: calc(var(--font-size-base, 12.5px) * 0.85) !important;
+  font-size: calc(var(--font-size-base, 14px) * 0.85) !important;
 }
 .bubwrap .tm {
-  font-size: calc(var(--font-size-base, 12.5px) * 0.75) !important;
+  font-size: calc(var(--font-size-base, 14px) * 0.75) !important;
 }
 .appbar h1 {
-  font-size: 14.5px !important; /* 顶栏标题微缩 */
+  font-size: 14.5px !important; /* 顶栏标题微缩（v2 缩放层接管为等比层级） */
 }
 .card h3 {
   font-size: 12.5px !important;
@@ -1814,13 +1815,113 @@ body{
   .arc-shell *{animation:none !important;transition:none !important;}
 }
 
+/* ============================================================
+   v2 设计优化 · 全站字号缩放层（Type Scale）
+   —— 所有文字层级按 --font-size-base 等比推导，
+      玩家在「状态栏 Aa / 外观面板」调节字号时全站同步缩放。
+   层级比例：2xs .72 / xs .8 / sm .88 / md .95 / b 1 / lg 1.06 / xl 1.16 / 2xl 1.3
+   ============================================================ */
+:root{
+  --fs-2xs:calc(var(--font-size-base,14px) * .72);
+  --fs-xs:calc(var(--font-size-base,14px) * .8);
+  --fs-sm:calc(var(--font-size-base,14px) * .88);
+  --fs-md:calc(var(--font-size-base,14px) * .95);
+  --fs-b:calc(var(--font-size-base,14px) * 1);
+  --fs-lg:calc(var(--font-size-base,14px) * 1.06);
+  --fs-xl:calc(var(--font-size-base,14px) * 1.16);
+  --fs-2xl:calc(var(--font-size-base,14px) * 1.3);
+}
+/* —— 顶栏：更扁更紧凑 —— */
+.appbar{min-height:46px;padding:8px 12px;gap:7px;}
+.appbar h1{font-size:var(--fs-lg) !important;letter-spacing:.4px;}
+.appbar .act{font-size:var(--fs-sm);}
+.back{font-size:23px;}
+/* —— 卡片 / 表单 / 通用组件：紧凑化 + 挂钩字号层级 —— */
+.card h3{font-size:var(--fs-md) !important;margin:0 0 8px !important;letter-spacing:.4px;}
+.field{margin-bottom:10px;gap:5px;}
+.field label{font-size:var(--fs-xs);}
+.field input,.field select,.field textarea,.inp{padding:10px 11px;border-radius:10px;}
+.btn{padding:10px 14px;border-radius:11px;font-size:var(--fs-sm);}
+.btn.sm{padding:7px 11px;font-size:var(--fs-xs);border-radius:9px;}
+.row{gap:7px;}
+.hint{font-size:var(--fs-xs);line-height:1.62;}
+.srow{padding:8px 0;}
+.srow .t{font-size:var(--fs-sm);}
+.srow .d{font-size:var(--fs-2xs);margin-top:2px;}
+.seg{padding:3px;border-radius:11px;margin-bottom:10px;gap:4px;}
+.seg button{padding:7px 9px;border-radius:8px;font-size:var(--fs-xs);}
+.tag{font-size:var(--fs-2xs);}
+.chip{font-size:var(--fs-xs);}
+.divider{margin:10px 0;}
+.empty{font-size:var(--fs-sm);padding:26px 12px;}
+.toast{font-size:var(--fs-sm);}
+.notice{font-size:var(--fs-xs);padding:7px 11px;}
+/* —— 联系人列表 / 聊天：行高收紧，字号挂钩 —— */
+.chatrow{padding:8px 12px;min-height:54px;gap:8px;}
+.chatrow .nm{font-size:var(--fs-sm);line-height:1.35;}
+.chatrow .ds{font-size:var(--fs-xs);line-height:1.4;}
+.chatrow .aff{font-size:var(--fs-2xs);}
+#thread{padding:10px 11px;gap:10px;}
+.bub{line-height:1.48;}
+.composer{padding:8px 10px;gap:7px;}
+.composer input{padding:10px 14px;font-size:var(--fs-b);}
+/* —— 世界线 / 动态 / 邮件：阅读区层级清晰化 —— */
+.story{font-size:var(--fs-lg) !important;margin:4px 0 12px;}
+.opt{padding:10px 12px;margin-bottom:8px;border-radius:11px;line-height:1.55;}
+.statbar{padding:10px 12px;margin-bottom:10px;border-radius:12px;}
+.affval{font-size:var(--fs-2xl);}
+.post{padding:12px;margin-bottom:10px;}
+.post .h{margin-bottom:7px;}
+.post .h .nm{font-size:var(--fs-md);}
+.post .h .hd{font-size:var(--fs-2xs);}
+.post .tx{line-height:1.7;margin-bottom:8px;}
+.post .ft{font-size:var(--fs-xs);gap:14px;padding-top:7px;}
+.post img{margin-bottom:8px;}
+.cmt{font-size:var(--fs-xs);line-height:1.55;}
+.mail-row{padding:10px 12px;}
+.mail-row .sub{font-size:var(--fs-sm);}
+.mail-row .fr,.mail-row .prev{font-size:var(--fs-xs);}
+.mail-detail{line-height:1.8;}
+.quote{font-size:var(--fs-sm);}
+.gmsg{margin-bottom:10px;}
+.gmsg .gnm{font-size:var(--fs-xs);}
+.gmsg .gtx{font-size:var(--fs-sm);padding:8px 11px;}
+.mini{font-size:var(--fs-xs);}
+/* —— 皮肤卡：中文名+英文名同行时英文名优雅截断，杜绝挤压换行 —— */
+.skin-card .sn{min-width:0;}
+.skin-card .sn em{min-width:0;flex-shrink:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+/* ============================================================
+   v2 设计优化 · 状态栏快捷字号调节（Aa）
+   ============================================================ */
+.sb-fs{display:inline-flex;align-items:center;justify-content:center;min-width:19px;height:19px;padding:0 3px;border-radius:6px;
+  background:var(--panel2);border:1px solid var(--line);color:var(--cyan);cursor:pointer;flex-shrink:0;
+  font-size:10px;font-weight:700;letter-spacing:.1px;line-height:1;user-select:none;}
+.sb-fs:active{transform:scale(.88);}
+body.theme-light .sb-fs{background:rgba(0,0,0,.05);}
+.fs-pop{position:absolute;top:calc(48px + env(safe-area-inset-top,0px));right:10px;z-index:80;width:238px;
+  background:var(--panel);border:1px solid var(--cyan);border-radius:14px;padding:12px 13px;
+  box-shadow:0 16px 44px rgba(0,0,0,.55),0 0 18px rgba(53,208,255,.14);}
+body.theme-light .fs-pop{box-shadow:0 16px 44px rgba(0,0,0,.25),0 0 18px rgba(14,127,184,.12);}
+.fs-pop h4{margin:0 0 9px;font-size:var(--fs-sm);color:var(--cyan);font-family:var(--font-serif);letter-spacing:.5px;}
+.fs-pop .fp-row{display:flex;align-items:center;gap:8px;margin-bottom:9px;}
+.fs-pop .fp-val{font-family:var(--font-mono);font-size:var(--fs-md);color:var(--gold);font-weight:700;min-width:42px;text-align:right;flex-shrink:0;font-variant-numeric:tabular-nums;}
+.fs-pop .fp-btn{width:28px;height:28px;border-radius:50%;border:1px solid var(--line);background:var(--panel2);color:var(--cyan);
+  font-size:14px;font-weight:700;cursor:pointer;line-height:1;flex-shrink:0;display:flex;align-items:center;justify-content:center;}
+.fs-pop .fp-btn:active{transform:scale(.92);}
+.fs-pop input[type=range]{flex:1;accent-color:var(--cyan);min-width:0;}
+.fs-pop .fp-pres{display:flex;flex-wrap:wrap;gap:5px;margin:2px 0 9px;}
+.fs-pop .fp-pres button{flex:1;border:1px solid var(--line);background:var(--panel2);color:var(--muted);border-radius:8px;
+  padding:5px 4px;font-size:var(--fs-2xs);cursor:pointer;white-space:nowrap;font-weight:600;}
+.fs-pop .fp-pres button.on{border-color:var(--cyan);color:var(--cyan);background:var(--brand-tint);}
+.fs-pop .fp-hint{font-size:var(--fs-2xs);color:var(--muted);line-height:1.55;}
+
 </style>
 </head>
 <body>
 <div class="device">
   <div class="statusbar">
     <span id="clock">10:00</span>
-    <span class="sb-r"><span class="sb-tony" id="sbTony" title="托尼·斯塔克 · 实时状态"><span class="st"></span><span id="sbTonyTxt">…</span></span><span class="sb-hud" id="sbHud" title="显示 / 隐藏 J.A.R.V.I.S. 悬浮 HUD" role="button" aria-label="切换悬浮 HUD"></span><span class="dot">◉</span> 100%</span>
+    <span class="sb-r"><span class="sb-tony" id="sbTony" title="托尼·斯塔克 · 实时状态"><span class="st"></span><span id="sbTonyTxt">…</span></span><span class="sb-hud" id="sbHud" title="显示 / 隐藏 J.A.R.V.I.S. 悬浮 HUD" role="button" aria-label="切换悬浮 HUD"></span><span class="sb-fs" id="sbFs" title="全局字号调节" role="button" aria-label="调节全局字号">Aa</span><span class="dot">◉</span> 100%</span>
   </div>
 
   <!-- 桌面 -->
@@ -10054,7 +10155,7 @@ try {
 
     const _topEn = (WORLD.cast[c.name] && WORLD.cast[c.name].en) || c.en || '';
     const topDisplayName = c.remark ? c.remark : (_topEn || c.name);
-    const chatFontSize = store.get('chat_font_size', 11.5);
+    const chatFontSize = effectiveChatFs();
 
     v.innerHTML=`<div style="display:flex;flex-direction:column;height:100%;--chat-fs:${chatFontSize}px">
       <style>
@@ -10253,7 +10354,7 @@ try {
 
     // 调节字号
     v.querySelector('#m_font_scaler').onclick = () => {
-      const curSize = store.get('chat_font_size', 11.5);
+      const curSize = effectiveChatFs();
       const d = modal(`
         <h2 style="color:var(--cyan);font-size:15px;margin-top:0">🔤 聊天字号与紧凑度调节</h2>
         <div class="card" style="padding:12px">
@@ -10270,6 +10371,10 @@ try {
             <button type="button" class="btn ghost sm" data-cfs-set="13">标准 (13px)</button>
             <button type="button" class="btn ghost sm" data-cfs-set="14.5">宽大 (14.5px)</button>
           </div>
+          <div class="hint" style="font-size:11px;margin:10px 0 6px">或跟随全局字号（状态栏 Aa 调节时同步变化）：</div>
+          <div style="display:flex;gap:5px;flex-wrap:wrap">
+            <button type="button" class="btn ghost sm" id="cfs_follow">↺ 跟随全局字号</button>
+          </div>
           <div class="row" style="margin-top:14px;gap:8px">
             <button class="btn gold sm" id="cfs_confirm">✓ 应用并保存</button>
             <button class="btn ghost sm" data-close>取消</button>
@@ -10282,6 +10387,12 @@ try {
       d.querySelectorAll('[data-cfs-set]').forEach(b => {
         b.onclick = () => { slider.value = b.dataset.cfsSet; label.textContent = b.dataset.cfsSet + 'px'; };
       });
+      d.querySelector('#cfs_follow').onclick = () => {
+        store.set('chat_font_size', 0);
+        d.remove();
+        toast('聊天字号已恢复跟随全局字号');
+        self.render(v);
+      };
       d.querySelector('#cfs_confirm').onclick = () => {
         const newSize = parseFloat(slider.value) || 11.5;
         store.set('chat_font_size', newSize);
@@ -26582,7 +26693,7 @@ function applyAppearance(){
   document.body.classList.toggle('theme-light',!!t.light);
   document.body.dataset.theme=id;
   try{localStorage.setItem('so_theme',t.light?'light':'dark');}catch(e){}
- const curSize = (a.size || t.size || 12.5) + 'px';
+ const curSize = (a.size || t.size || 14) + 'px';
 document.documentElement.style.setProperty('--font-size-base', curSize);
 document.body.style.setProperty('--font-size-base', curSize);
 document.body.style.fontSize = curSize;
@@ -26591,17 +26702,17 @@ if(dev) {
   dev.style.setProperty('--font-size-base', curSize);
   dev.style.fontSize = curSize;
 }
-/* ---- UI 密度 / 间距 / 行高 / 圆角自定义 ---- */
+/* ---- UI 密度 / 间距 / 行高 / 圆角自定义（v2 紧凑默认） ---- */
 const ui=a.ui||{};
 const uiVars={
-  '--ui-card-pad':(ui.cardPad||15)+'px',
-  '--ui-card-gap':(ui.cardGap||12)+'px',
-  '--ui-pad':(ui.pad||14)+'px',
-  '--ui-line-h':ui.lineH||1.95,
-  '--ui-bub-pad-y':(ui.bubPadY||8)+'px',
-  '--ui-bub-pad-x':(ui.bubPadX||12)+'px',
-  '--ui-radius':(ui.radius||16)+'px',
-  '--ui-bub-radius':(ui.bubRadius||16)+'px',
+  '--ui-card-pad':(ui.cardPad||12)+'px',
+  '--ui-card-gap':(ui.cardGap||9)+'px',
+  '--ui-pad':(ui.pad||11)+'px',
+  '--ui-line-h':ui.lineH||1.78,
+  '--ui-bub-pad-y':(ui.bubPadY||6)+'px',
+  '--ui-bub-pad-x':(ui.bubPadX||11)+'px',
+  '--ui-radius':(ui.radius||12)+'px',
+  '--ui-bub-radius':(ui.bubRadius||13)+'px',
 };
 Object.keys(uiVars).forEach(k=>{
   document.documentElement.style.setProperty(k,uiVars[k]);
@@ -26623,6 +26734,67 @@ function applyTheme(id){
   if($('#skinPanel').style.display!=='none')renderSkinPanel();
   if(currentApp==='appearance')safeRender('appearance', $('#appBody'));
   renderGrid();if($('#skinPanel').style.display==='none')toast('外观已切换 · '+t.label);
+}
+/* ============================================================
+   v2 · 全局字号体系：基础值读取 / 写入 / 快捷调节弹窗（状态栏 Aa）
+   —— 弹窗实时生效并自动持久化；所有文字层级经 CSS Type Scale 等比缩放
+   ============================================================ */
+function getGlobalBasePx(){
+  const a=store.get('appearance',{}),t=THEMES[currentThemeId()]||{};
+  return +a.size||+t.size||14;
+}
+function setGlobalBasePx(v){
+  v=Math.round(Math.max(11,Math.min(20,(+v||14)))*2)/2;
+  const x=store.get('appearance',{});x.size=v;store.set('appearance',x);
+  applyAppearance();syncFsQuick();return v;
+}
+/* 聊天字号：玩家未单独设定时，默认跟随全局字号（14px 全局 ≈ 11.5px 聊天，与原默认一致） */
+function effectiveChatFs(){
+  const saved=store.get('chat_font_size',0);
+  if(saved)return saved;
+  return Math.round(getGlobalBasePx()*.82*10)/10;
+}
+function syncFsQuick(){
+  const p=$('#fsPop');if(!p||p.style.display==='none')return;
+  const v=getGlobalBasePx(),s=p.querySelector('#fpRange'),lab=p.querySelector('#fpVal');
+  if(s)s.value=v;
+  if(lab)lab.textContent=(Math.round(v*10)/10)+'px';
+  p.querySelectorAll('[data-fs]').forEach(b=>b.classList.toggle('on',Math.abs((+b.dataset.fs)-v)<.01));
+}
+function initFsQuick(){
+  const dev=document.querySelector('.device');
+  if(!dev||$('#fsPop'))return;
+  const pop=document.createElement('div');
+  pop.className='fs-pop';pop.id='fsPop';pop.style.display='none';
+  pop.innerHTML='<h4>🔤 字号调节</h4>'
+    +'<div class="fp-row">'
+    +'<button class="fp-btn" id="fpMinus" title="减小（-0.5px）">−</button>'
+    +'<input type="range" id="fpRange" min="11" max="20" step="0.5">'
+    +'<span class="fp-val" id="fpVal">14px</span>'
+    +'<button class="fp-btn" id="fpPlus" title="放大（+0.5px）">＋</button>'
+    +'</div>'
+    +'<div class="fp-pres">'
+    +'<button data-fs="12">紧凑 12</button><button data-fs="14">标准 14</button>'
+    +'<button data-fs="16">大 16</button><button data-fs="18">特大 18</button>'
+    +'</div>'
+    +'<div class="fp-hint">拖动或点按实时调节，全站文字等比缩放并自动保存；「外观 → 字体」与聊天内「🔤」提供更多排版选项。</div>';
+  dev.appendChild(pop);
+  const open=()=>{syncFsQuick();pop.style.display='block';SFX.tap('nav');};
+  const close=()=>{pop.style.display='none';};
+  const sbBtn=$('#sbFs');
+  if(sbBtn)sbBtn.addEventListener('click',e=>{e.stopPropagation();
+    pop.style.display==='none'?open():close();});
+  pop.addEventListener('click',e=>e.stopPropagation());
+  document.addEventListener('pointerdown',e=>{
+    if(pop.style.display==='none')return;
+    if(!pop.contains(e.target)&&!(e.target.closest&&e.target.closest('#sbFs')))close();
+  });
+  const step=d=>setGlobalBasePx(getGlobalBasePx()+d);
+  pop.querySelector('#fpMinus').onclick=()=>step(-.5);
+  pop.querySelector('#fpPlus').onclick=()=>step(.5);
+  pop.querySelector('#fpRange').oninput=e=>setGlobalBasePx(+e.target.value);
+  pop.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{
+    setGlobalBasePx(+b.dataset.fs);toast('全局字号 '+(+b.dataset.fs)+'px · 全站已缩放');});
 }
 /* 全屏自适应模式应用 */
 function applyFullscreen(){
@@ -26650,7 +26822,7 @@ function applyFullscreen(){
   }
 }
 function resetAppearance(){
-  store.set('appearance',{theme:'graphite',font:'elegant',size:12.5,enDecor:true,css:'',ui:{cardPad:15,cardGap:12,pad:14,lineH:1.95,bubPadY:8,bubPadX:12,radius:16,bubRadius:16,preset:'standard'}});
+  store.set('appearance',{theme:'graphite',font:'elegant',size:14,enDecor:true,css:'',ui:{cardPad:12,cardGap:9,pad:11,lineH:1.78,bubPadY:6,bubPadX:11,radius:12,bubRadius:13,preset:'standard'}});
   store.set('hiddenApps',[]);applyAppearance();renderGrid();
   if($('#skinPanel').style.display!=='none')renderSkinPanel();
   if(currentApp==='appearance')safeRender('appearance', $('#appBody'));
@@ -26668,7 +26840,7 @@ function renderSkinPanel(){
     <div class="card" style="margin:12px 0 0;padding:11px"><h3 style="margin-bottom:8px">◉ 微调</h3>
       <div class="hint" style="margin-bottom:6px">字体</div>
       <div class="seg" style="flex-wrap:wrap;margin-bottom:9px">${Object.entries(FONT_PRESETS).map(([k,f])=>`<button data-skf="${k}" class="${(a.font||THEMES[cur].font)===k?'on':''}">${f.label.split('（')[0]}</button>`).join('')}</div>
-      <div class="field" style="margin-bottom:9px"><label>字号 ${a.size||THEMES[cur].size}px</label><input id="sk_size" type="range" min="12" max="18" value="${a.size||THEMES[cur].size}"></div>
+      <div class="field" style="margin-bottom:9px"><label>字号 ${a.size||THEMES[cur].size}px</label><input id="sk_size" type="range" min="11" max="20" step="0.5" value="${a.size||THEMES[cur].size}"></div>
       <div class="srow" style="padding:6px 0;border-bottom:none"><div><div class="t" style="font-size:12.5px">英文装饰</div></div>
         <label class="switch"><input type="checkbox" id="sk_en" ${a.enDecor!==false?'checked':''}><span class="slider"></span></label></div></div>
     <div class="row" style="position:sticky;bottom:0;background:var(--panel);padding:9px 0 3px;margin-top:2px"><button class="btn ghost" id="sk_full">⚙ 完整外观设置</button><button class="btn ghost" id="sk_reset">↺ 恢复默认</button></div>`;
@@ -26704,9 +26876,9 @@ apps.appearance={title:'外观',render(v){
   const hidden=store.get('hiddenApps',[]);
   const ui=(a.ui||{});
   const UI_DENSITY_PRESETS={
-    compact:{label:'紧凑',cardPad:10,cardGap:8,pad:10,lineH:1.6,bubPadY:6,bubPadX:10,radius:10,bubRadius:12},
-    standard:{label:'标准（推荐）',cardPad:15,cardGap:12,pad:14,lineH:1.95,bubPadY:8,bubPadX:12,radius:16,bubRadius:16},
-    spacious:{label:'宽松',cardPad:20,cardGap:16,pad:18,lineH:2.2,bubPadY:11,bubPadX:15,radius:20,bubRadius:20},
+    compact:{label:'紧凑',cardPad:9,cardGap:7,pad:9,lineH:1.55,bubPadY:5,bubPadX:10,radius:10,bubRadius:12},
+    standard:{label:'标准（推荐）',cardPad:12,cardGap:9,pad:11,lineH:1.78,bubPadY:6,bubPadX:11,radius:12,bubRadius:13},
+    spacious:{label:'宽松',cardPad:17,cardGap:14,pad:16,lineH:2.15,bubPadY:10,bubPadX:14,radius:18,bubRadius:18},
   };
   $('#actBtn').style.display='none';
   v.innerHTML=`<div class="pad">
@@ -26725,7 +26897,7 @@ apps.appearance={title:'外观',render(v){
     <div class="card"><h3>◉ 字体（整体美化）</h3>
       <div class="hint" style="margin-bottom:9px">所有叙述、对话、报纸与英文原句都会使用所选字体；英文独立套用 <span class="en">Iowan / Palatino 优雅衬线斜体</span> 与金色微光。</div>
       <div class="seg" style="flex-wrap:wrap">${Object.entries(FONT_PRESETS).map(([k,p])=>`<button data-font="${k}" class="${a.font===k?'on':''}">${p.label}</button>`).join('')}</div>
-      <div class="field"><label>字号 ${a.size||14}px</label><input id="ap_size" type="range" min="12" max="18" value="${a.size||14}"></div>
+      <div class="field"><label>字号 ${a.size||14}px（11–20 · 全站缩放）</label><input id="ap_size" type="range" min="11" max="20" step="0.5" value="${a.size||14}"></div>
       <div class="srow"><div><div class="t">英文装饰（斜体 / 字距 / 微光）</div><div class="d">对话中的英文原句会自动美化，如 <span class="en">"I am Iron Man."</span></div></div>
         <label class="switch"><input type="checkbox" id="ap_en" ${a.enDecor?'checked':''}><span class="slider"></span></label></div>
       <div class="srow"><div><div class="t">每次启动都弹出校时窗口</div><div class="d">默认只在首次 / 新档自动弹出「时间线选择 + 人设填写」。</div></div>
@@ -26735,14 +26907,14 @@ apps.appearance={title:'外观',render(v){
     <div class="card"><h3>◉ UI 密度 / 间距 / 行高 / 圆角</h3>
       <div class="hint" style="margin-bottom:9px">统一控制卡片内边距、卡片间距、页面边距、正文行高、气泡内边距与圆角。先选预设密度，再逐项微调。所有数值实时预览，点「保存外观」持久化。</div>
       <div class="seg" style="flex-wrap:wrap;margin-bottom:10px">${Object.entries(UI_DENSITY_PRESETS).map(([k,p])=>`<button data-uid="${k}" class="${(ui.preset||'standard')===k?'on':''}">${p.label}</button>`).join('')}</div>
-      <div class="field"><label>卡片内边距 <b id="ui_cp_v">${ui.cardPad||15}</b>px</label><input id="ui_cp" type="range" min="6" max="24" value="${ui.cardPad||15}"></div>
-      <div class="field"><label>卡片间距 <b id="ui_cg_v">${ui.cardGap||12}</b>px</label><input id="ui_cg" type="range" min="4" max="20" value="${ui.cardGap||12}"></div>
-      <div class="field"><label>页面边距 <b id="ui_pd_v">${ui.pad||14}</b>px</label><input id="ui_pd" type="range" min="6" max="22" value="${ui.pad||14}"></div>
-      <div class="field"><label>正文行高 <b id="ui_lh_v">${ui.lineH||1.95}</b></label><input id="ui_lh" type="range" min="1.4" max="2.6" step="0.05" value="${ui.lineH||1.95}"></div>
-      <div class="field"><label>气泡内边距（纵向）<b id="ui_bpy_v">${ui.bubPadY||8}</b>px</label><input id="ui_bpy" type="range" min="4" max="16" value="${ui.bubPadY||8}"></div>
-      <div class="field"><label>气泡内边距（横向）<b id="ui_bpx_v">${ui.bubPadX||12}</b>px</label><input id="ui_bpx" type="range" min="6" max="20" value="${ui.bubPadX||12}"></div>
-      <div class="field"><label>卡片圆角 <b id="ui_r_v">${ui.radius||16}</b>px</label><input id="ui_r" type="range" min="0" max="28" value="${ui.radius||16}"></div>
-      <div class="field"><label>气泡圆角 <b id="ui_br_v">${ui.bubRadius||16}</b>px</label><input id="ui_br" type="range" min="0" max="24" value="${ui.bubRadius||16}"></div>
+      <div class="field"><label>卡片内边距 <b id="ui_cp_v">${ui.cardPad||12}</b>px</label><input id="ui_cp" type="range" min="6" max="24" value="${ui.cardPad||12}"></div>
+      <div class="field"><label>卡片间距 <b id="ui_cg_v">${ui.cardGap||9}</b>px</label><input id="ui_cg" type="range" min="4" max="20" value="${ui.cardGap||9}"></div>
+      <div class="field"><label>页面边距 <b id="ui_pd_v">${ui.pad||11}</b>px</label><input id="ui_pd" type="range" min="6" max="22" value="${ui.pad||11}"></div>
+      <div class="field"><label>正文行高 <b id="ui_lh_v">${ui.lineH||1.78}</b></label><input id="ui_lh" type="range" min="1.4" max="2.6" step="0.05" value="${ui.lineH||1.78}"></div>
+      <div class="field"><label>气泡内边距（纵向）<b id="ui_bpy_v">${ui.bubPadY||6}</b>px</label><input id="ui_bpy" type="range" min="4" max="16" value="${ui.bubPadY||6}"></div>
+      <div class="field"><label>气泡内边距（横向）<b id="ui_bpx_v">${ui.bubPadX||11}</b>px</label><input id="ui_bpx" type="range" min="6" max="20" value="${ui.bubPadX||11}"></div>
+      <div class="field"><label>卡片圆角 <b id="ui_r_v">${ui.radius||12}</b>px</label><input id="ui_r" type="range" min="0" max="28" value="${ui.radius||12}"></div>
+      <div class="field"><label>气泡圆角 <b id="ui_br_v">${ui.bubRadius||13}</b>px</label><input id="ui_br" type="range" min="0" max="24" value="${ui.bubRadius||13}"></div>
       <div class="row" style="margin-top:6px"><button class="btn ghost sm" id="ui_reset">↺ 恢复标准密度</button></div></div>
     <div class="card"><h3>◉ 桌面图标显隐</h3><div>${ICONS.map(i=>`<span class="chip ${hidden.includes(i.id)?'':'on'}" data-h="${i.id}">${esc(i.label)}</span>`).join('')}</div>
       <div class="hint" style="margin-top:8px">只隐藏图标，功能与数据一律保留（对应「不得删减」）。</div></div>
@@ -29017,6 +29189,7 @@ function showLoginModal(onSuccess, errorMsg = '', isDeviceLimit = false) {
 
     SFX.on = store.get('sfxOn', true);
     applyAppearance();
+    initFsQuick();
     applyFullscreen();
     FX.scan(store.get('fxOn', true));
     JarvisHUD.init();
