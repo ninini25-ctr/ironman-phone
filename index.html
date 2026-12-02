@@ -18952,10 +18952,10 @@ apps.mail={title:'邮件',account:'user',folder:'in',cur:null,search:'',
     let list=all.filter(m=>m.owner===this.account);
     list=list.filter(m=>this.folder==='star'?(m.star&&m.box!=='trash'):((m.box||'in')===this.folder));
     if(this.search)list=list.filter(m=>(m.subject+m.from+m.to+m.body).toLowerCase().includes(this.search.toLowerCase()));
-        const unread=all.filter(m=>m.owner===this.account&&m.box==='in'&&m.unread).length;
+       const unread = all.filter(m => m.owner === this.account && m.box === 'in' && m.unread).length;
     self._selectedMails = self._selectedMails || new Set();
 
-    v.innerHTML=`<div class="pad">
+    v.innerHTML = `<div class="pad">
       <div class="card" style="padding:12px"><div class="row" style="margin-bottom:9px">
         <button class="btn ${this.account==='user'?'':'ghost'} sm" data-ac="user">👤 我的邮箱</button>
         <button class="btn ${this.account==='tony'?'gold':'ghost'} sm" data-ac="tony">⚙ 托尼邮箱</button></div>
@@ -18983,7 +18983,7 @@ apps.mail={title:'邮件',account:'user',folder:'in',cur:null,search:'',
         <div class="row" style="margin-bottom:8px"><button class="btn ghost sm" id="ml_sort">🗂 一键智能整理</button><button class="btn ghost sm" id="ml_read">✓ 全部标已读</button></div>
         <div class="row"><button class="btn ghost sm" id="ml_arch">📦 归档媒体来信</button><button class="btn ghost sm" id="ml_sum">📋 生成待办摘要</button></div></div>`:''}
 
-      <div class="card" style="padding:0;overflow:hidden">${list.length?list.map(m=>`
+      <div class="card" style="padding:0;overflow:hidden">${list.length ? list.map(m => `
         <div class="mail-row ${m.unread&&m.box==='in'?'unread':''}" data-id="${m.id}" style="display:flex;align-items:center;gap:10px">
           <input type="checkbox" data-mail-chk="${m.id}" ${self._selectedMails.has(m.id)?'checked':''} style="accent-color:var(--cyan);width:16px;height:16px;flex-shrink:0;cursor:pointer" onclick="event.stopPropagation()">
           <div style="flex:1;min-width:0;cursor:pointer">
@@ -18998,20 +18998,80 @@ apps.mail={title:'邮件',account:'user',folder:'in',cur:null,search:'',
               <button class="btn ghost sm" data-single-del-mail="${m.id}" style="padding:2px 6px;font-size:11px;color:var(--red);border-color:transparent" title="删除单封">🗑</button>
             </div>
           </div>
-        </div>`).join(''):'<div class="empty">此文件夹暂无邮件。</div>'}</div>
+        </div>`).join('') : '<div class="empty">此文件夹暂无邮件。</div>'}</div>
 
       <div class="card" style="margin-top:12px"><h3>◉ 收取新邮件</h3>
         <div class="row" style="align-items:center;margin-bottom:8px">
           <span class="hint" style="flex:0 0 auto">每次生成</span>
-          <select id="ml_count" class="inp" style="flex:change = () => {
-        if (selAll.checked) list.forEach(m => self._selectedMails.add
+          <select id="ml_count" class="inp" style="flex:1">
+            ${[1,2,3,5,8,10].map(n=>`<option value="${n}" ${n===store.get('mailCount',2)?'selected':''}>${n} 封</option>`).join('')}
+          </select>
+        </div>
+        <div class="row"><button class="btn" id="ml_fetch_new">📨 收取新邮件</button><button class="btn ghost sm" id="ml_seed_me">✉️ 写一封我的私人邮件</button></div>
+        <div class="hint" style="margin-top:8px">来源覆盖：我的邮箱、托尼邮箱、斯塔克工业各部门、神盾局、号角日报、佩珀、罗迪、贾维斯/星期五等。</div>
+      </div>
+      <div class="hint" style="text-align:center;margin-top:10px">${en('\'Inbox zero\' is a myth.')} · 任意邮件都可像Twitter一样转载，随时转给托尼并附言。</div>
+    </div>`;
+
+    // 绑定顶部筛选/导航
+    v.querySelectorAll('[data-ac]').forEach(b => b.onclick = () => { self.account = b.dataset.ac; self.cur = null; self._selectedMails.clear(); self.render(v); });
+    v.querySelectorAll('[data-f]').forEach(b => b.onclick = () => { self.folder = b.dataset.f; self.cur = null; self._selectedMails.clear(); self.render(v); });
+    v.querySelector('#ml_search').oninput = e => {
+      self.search = e.target.value;
+      const pos = e.target.selectionStart;
+      self.render(v);
+      const inp = v.querySelector('#ml_search');
+      if (inp) { inp.focus(); try { inp.setSelectionRange(pos, pos); } catch (_) {} }
+    };
+    v.querySelectorAll('#ml_rf, #ml_fetch_new').forEach(btn => { btn.onclick = () => self.refresh(v); });
+    v.querySelector('#ml_count').onchange = e => { store.set('mailCount', +e.target.value || 2); };
+    v.querySelector('#ml_seed_me').onclick = () => self.seedFromMe(v);
+    v.querySelector('#ml_fts').onclick = () => { ftIndexAll(); openFTSearch(); };
+
+    // 托尼邮箱整理特有按钮
+    if (this.account === 'tony') {
+      const sortBtn = v.querySelector('#ml_sort'); if (sortBtn) sortBtn.onclick = () => self.sortTony(v);
+      const readBtn = v.querySelector('#ml_read'); if (readBtn) readBtn.onclick = () => {
+        const l = mailAll(); l.forEach(m => { if (m.owner === 'tony' && m.box === 'in') m.unread = false; });
+        mailSave(l); self.render(v); toast('已全部标为已读');
+      };
+      const archBtn = v.querySelector('#ml_arch'); if (archBtn) archBtn.onclick = () => {
+        const l = mailAll(); let n = 0;
+        l.forEach(m => { if (m.owner === 'tony' && m.box === 'in' && /媒体|号角|求证|记者/i.test(m.tag + m.subject + m.from)) { m.box = 'archive'; m.tag = '公关部不予置评'; n++; } });
+        mailSave(l); self.render(v); toast('已归档 ' + n + ' 封媒体来信');
+      };
+      const sumBtn = v.querySelector('#ml_sum'); if (sumBtn) sumBtn.onclick = () => self.summary(v);
+    }
+
+    // 全选本页复选框
+    const selAll = v.querySelector('#ml_select_all');
+    if (selAll) {
+      selAll.onchange = () => {
+        if (selAll.checked) {
+          list.forEach(m => self._selectedMails.add(m.id));
+        } else {
+          self._selectedMails.clear();
+        }
+        self.render(v);
       };
     }
 
+    // 单选勾选复选框
     v.querySelectorAll('[data-mail-chk]').forEach(chk => {
-      chk..checked) self._selectedMails.add(id);
-        else self._selectedMails.delete(('[data-single-del-mail]').forEach(btn => {
-      btn.onclick = (e) => = mailAll();
+      chk.onchange = () => {
+        const id = chk.dataset.mailChk;
+        if (chk.checked) self._selectedMails.add(id);
+        else self._selectedMails.delete(id);
+        self.render(v);
+      };
+    });
+
+    // 单封快速删除
+    v.querySelectorAll('[data-single-del-mail]').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const id = btn.dataset.singleDelMail;
+        const allM = mailAll();
         const target = allM.find(x => x.id === id);
         if (!target) return;
         if (target.box === 'trash') {
@@ -19048,12 +19108,18 @@ apps.mail={title:'邮件',account:'user',folder:'in',cur:null,search:'',
       };
     }
 
+    // 打开邮件正文详情
     v.querySelectorAll('[data-id]').forEach(el => el.onclick = (e) => {
       if (e.target.closest('[data-quick]') || e.target.closest('[data-single-del-mail]') || e.target.closest('[data-mail-chk]')) return;
-      self.cur = el.dataset.id; self.render(v);
+      self.cur = el.dataset.id;
+      self.render(v);
     });
+
+    // 转载给托尼
     v.querySelectorAll('[data-quick]').forEach(el => el.onclick = e => {
-      e.stopPropagation(); const m = mailAll().find(x => x.id === el.dataset.quick); if (m) repostToTony('邮件 · ' + m.subject, m.body);
+      e.stopPropagation();
+      const m = mailAll().find(x => x.id === el.dataset.quick);
+      if (m) repostToTony('邮件 · ' + m.subject, m.body);
     });
     if(this.account==='tony'){
       v.querySelector('#ml_sort').onclick=()=>self.sortTony(v);
