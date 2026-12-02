@@ -371,6 +371,10 @@ body.theme-light .bub.me{background:linear-gradient(135deg,#0e7fb8,#0a5f8a);colo
 .post .ft{display:flex;gap:16px;color:var(--muted);font-size:12px;border-top:1px solid var(--line);padding-top:8px;margin-top:4px;align-items:center;}
 .post .ft span{cursor:pointer;}
 .post .ft span.on{color:var(--gold);}
+/* ★ 信息流 / 主页头像：强制正圆。任何设备、任何尺寸的头像原图（含非正方形照片）
+   都以 aspect-ratio + overflow:hidden + object-fit:cover 三重保证绝不拉伸成椭圆 */
+.post .h .av{border-radius:50%!important;aspect-ratio:1/1!important;overflow:hidden;}
+.post .h .av img{width:100%!important;height:100%!important;aspect-ratio:1/1!important;object-fit:cover!important;border-radius:inherit!important;}
 .cmt{font-size:12.5px;line-height:1.6;padding:4px 0;color:var(--text);font-family:var(--font-serif);opacity:0.92;}
 .cmt b{color:var(--cyan);}
 .cmtbox{display:flex;gap:6px;margin-top:8px;}
@@ -11641,6 +11645,19 @@ function socialDeriveHandle(name){
   const h=String(name||'').replace(/[^\u4e00-\u9fa5A-Za-z0-9_]/g,'').toLowerCase().slice(0,12);
   return h?'@'+h:'';
 }
+/* ★ 判断某条评论是否出自帖子主人本人（中文名或英文名命中都算） */
+function socialIsPostOwner(user,ownerName){
+  if(!user||!ownerName)return false;
+  if(String(user).trim()===String(ownerName).trim())return true;
+  const en=(WORLD.cast[ownerName]||{}).en;
+  return !!en&&String(user).replace(/^@/,'').trim()===String(en).trim();
+}
+/* ★ 帖主徽标：评论区里帖主本人的发言不再是「普通评论」 */
+function socialOwnerBadge(user,ownerName){
+  return socialIsPostOwner(user,ownerName)
+    ?'<span style="font-size:9px;color:var(--gold);border:1px solid rgba(245,185,66,.5);background:rgba(245,185,66,.1);border-radius:5px;padding:0 4px;margin-left:5px;vertical-align:1.5px;letter-spacing:1px;font-weight:700">帖主</span>'
+    :'';
+}
 /* 帖子合法性总闸 */
 function socialAcceptPost(name,handle,text){
   return !!name&&!!text&&!!handle
@@ -11850,8 +11867,8 @@ function socialApp(platform,title,hasImg){
                 <div class="h"><div class="av" data-profile="${i}" style="width:36px;height:36px;font-size:14px;cursor:pointer" title="查看 ${esc(p.name)} 的主页">${AssetUtil.getAvatarInner(p.name, avatarInitial(p.name))}</div><div style="flex:1;min-width:0"><div class="nm" style="cursor:pointer" data-profile="${i}">${esc(p.name)}</div><div class="hd">${p.handle?esc(p.handle):''}</div></div><button class="post-del" data-del-post="${i}" title="删除这条帖子" style="flex:0 0 auto">🗑</button></div>
         ${hasImg?(p.img?`<img src="${esc(p.img)}">`:(p.imgPrompt?`<div data-gen="${i}" style="aspect-ratio:1.4;background:var(--panel2);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;color:var(--muted);cursor:pointer;margin-bottom:10px"><div style="font-size:28px">🖼️</div><div style="font-size:12px">点击生成配图</div></div>`:'')):''}
         <div class="tx">${fmt(p.text)}</div>
-        <div class="ft"><span data-like="${i}" class="${p.liked?'on':''}">♡ ${p.likes||0}</span><span data-comment-open="${i}" style="cursor:pointer" title="评论这条帖子">💬 ${(p.comments||[]).length}</span><span data-repost="${i}" style="margin-left:auto;color:var(--cyan)">⇄ 转载给托尼</span></div>
-        ${(p.comments||[]).map((cm,ci)=>`<div class="cmt" data-reply="${i}:${ci}" title="双击追评" style="cursor:pointer">${cm.replyTo?`<span class="hint" style="font-size:10.5px">↳ 回复 @${esc(cm.replyTo)}</span><br>`:''}<b data-profile="${i}" style="cursor:pointer" title="查看 ${esc(cm.user)} 的主页">${esc(cm.user)}</b> ${esc(cm.text)}<button class="cmt-del" data-del-cmt="${i}:${ci}" title="删除这条评论" style="margin-left:6px">×</button></div>`).join('')}
+        <div class="ft"><span data-like="${i}" class="${p.liked?'on':''}">♡ ${p.likes||0}</span><span data-comment-open="${i}" style="cursor:pointer" title="点击为本帖新增评论与帖主随机追评（数量跟随「每帖评论」设定）">💬 ${(p.comments||[]).length}</span><span data-repost="${i}" style="margin-left:auto;color:var(--cyan)">⇄ 转载给托尼</span></div>
+        ${(p.comments||[]).map((cm,ci)=>`<div class="cmt" data-reply="${i}:${ci}" title="双击追评" style="cursor:pointer">${cm.replyTo?`<span class="hint" style="font-size:10.5px">↳ 回复 @${esc(cm.replyTo)}</span><br>`:''}<b data-profile="${i}" style="cursor:pointer;${socialIsPostOwner(cm.user,p.name)?'color:var(--gold)':''}" title="查看 ${esc(cm.user)} 的主页">${esc(cm.user)}</b>${socialOwnerBadge(cm.user,p.name)} ${esc(cm.text)}<button class="cmt-del" data-del-cmt="${i}:${ci}" title="删除这条评论" style="margin-left:6px">×</button></div>`).join('')}
         <div class="cmtbox"><input placeholder="评论…" data-ci="${i}"><button data-cs="${i}">发</button></div>
       </div>`).join('');
             list.querySelectorAll('[data-gen]').forEach(el => el.onclick = async () => {
@@ -11984,25 +12001,61 @@ p2.comments.splice(pos,0,{user:u,text:x,replyTo:first?me:target.user});
         const ps=store.posts();p.comments.splice(ci,1);store.setPosts(ps);paint();
         toast('评论已删除');
       });
-      // ★ 点击 💬 评论标识 → 弹出新增评论输入框
-      list.querySelectorAll('[data-comment-open]').forEach(el=>el.onclick=()=>{
+      // ★ 点击 💬 评论气泡 → 为该帖 AI 新增评论区留言 + 帖主随机追评（数量跟随「每帖评论」设定）
+      // 玩家自己的评论仍走帖子底部输入框「评论… / 发」，双击评论可追评，互不影响
+      list.querySelectorAll('[data-comment-open]').forEach(el=>el.onclick=async()=>{
         const i=+el.dataset.commentOpen;
         const p=(store.posts()[platform]||[])[i];
         if(!p)return;
-        const d=modal(`<h2 style="color:var(--cyan);margin-top:0;font-size:15px">💬 评论这条${title}</h2>
-          <div class="card">
-            <div class="quote" style="margin-bottom:8px"><b>${esc(p.name)}</b> ${fmt(p.text)}</div>
-            <div class="field"><label>你的评论</label><textarea id="cc_in" rows="3" placeholder="写点什么…"></textarea></div>
-            <button class="btn" id="cc_go">发送评论</button>
-            <button class="btn ghost" data-close style="margin-top:8px">取消</button>
-          </div>`);
-        d.querySelector('#cc_in').focus();
-        d.querySelector('#cc_go').onclick=()=>{
-          const txt=d.querySelector('#cc_in').value.trim();
-          if(!txt)return toast('请填写评论内容');
-          addComment(i,txt);
-          d.remove();
-        };
+        const me=store.profile().name||'我';
+        const cc=getCommentCount();
+        const contacts=visibleContacts().map(c=>c.name).filter(n=>n!==me&&n!==p.name);
+        const origText=el.innerHTML;
+        el.innerHTML='💬 <span style="color:var(--cyan)">生成中…</span>';
+        toast(`正在为「${p.name}」的帖子生成 ${cc} 条新评论与帖主追评…`);
+        try{
+          const recent=((p.comments||[]).slice(-6).map(c=>c.user+'：'+c.text).join('；'))||'（暂无）';
+          const res=await ai([{role:'user',content:`${title} 评论区新增留言。
+原帖（发帖人：${p.name}）："${String(p.text).slice(0,160)}"
+已有评论（最近几条，避免重复）：${recent}
+请为本帖新增 ${cc} 条评论，由网友评论与发帖人本人的追评自然穿插：
+- 大部分来自具名角色（${contacts.slice(0,6).join('、')}）或有网感、呼应 ${flags().year} 年网络文化的英文网名网友；
+- 其中至少 2 条是发帖人【${p.name}】本人的追评（用「${p.name} ||| 内容」表示），须自然回应某条网友评论，可带自嘲 / 犀利吐槽，符合其口吻；
+- 网友评论之间可有 1~2 组互相回复，形成对话链。
+每行格式：名字 ||| 内容（15~40 字）。
+【硬性要求】评论者绝不能是玩家「${me}」；严禁 user2/reply3/guest2/fan2/anon2/test1 等占位网名；评论须有具体信息，不得「同意／关注了／有意思」式空话；不要复述已有评论。`}],buildSystem('social'),()=>SOCIAL_AI_UNAVAILABLE,'social');
+          if(!res||String(res).trim()===''||String(res).trim()===SOCIAL_AI_UNAVAILABLE){
+            el.innerHTML=origText;
+            toast('AI 暂不可用，无法生成新评论（可在设置中检查模型配置）');
+            return;
+          }
+          const q=store.posts();const p2=q[platform][i];
+          if(!p2){el.innerHTML=origText;return;}
+          p2.comments=p2.comments||[];
+          let added=0;
+          String(res).split('\n').filter(l=>l.includes('|||')).forEach(l=>{
+            const[u,t]=l.split('|||').map(x=>x.trim());
+            if(!u||!t||u===me||socialIsPlaceholder(u)||socialIsFallbackComment(t))return;
+            if(socialIsPostOwner(u,p2.name)){
+              // 帖主追评：挂在最近一条非帖主评论之后
+              let target=null;
+              for(let j=p2.comments.length-1;j>=0;j--){
+                if(!socialIsPostOwner(p2.comments[j].user,p2.name)){target=p2.comments[j].user;break;}
+              }
+              p2.comments.push({user:p2.name,text:t,replyTo:target||null});
+              added++;
+            }else{
+              p2.comments.push({user:u,text:t});
+              added++;
+            }
+          });
+          if(!added){el.innerHTML=origText;toast('生成结果解析失败，请重试');return;}
+          store.setPosts(q);paint();
+          toast(`已新增 ${added} 条评论与帖主追评`);
+        }catch(e){
+          el.innerHTML=origText;
+          toast('生成失败：'+e.message);
+        }
       });
       // ★ 点击头像 / 用户名 → 打开人物单独主页（当前平台）
       list.querySelectorAll('[data-profile]').forEach(el=>el.onclick=()=>{
@@ -12147,23 +12200,52 @@ apps.instagram=socialApp('instagram','Instagram',true);
 /* ★ 人物单独主页（按平台拆分，全屏）：点击社交帖/评论的头像进入
    platform = 'twitter' | 'instagram'，只展示该平台该人物的帖子。
    全屏层叠加在当前 app 信息流之上，点「返回」/「关闭」即回到信息流。 */
+/* ★ 个性签名：纯人设展示，与帖子 / 评论生成完全无关，玩家可随时编辑。
+   预设贴合各角色口吻；玩家编辑后存 store('sig:'+name) 永久覆盖。 */
+const SOCIAL_SIG_PRESET={
+  '托尼·斯塔克':'Genius, billionaire, playboy, philanthropist. 有事@贾维斯，别@我。',
+  '小辣椒':'斯塔克工业 CEO。替某人挡会议、管预算、收拾烂摊子——以上之外请预约。',
+  '罗迪':'空军上校。朋友疯了总得有人看着，飞机坏了总得有人修。',
+  '哈皮':'保镖兼司机。车要是蹭了，别告诉我。',
+  '贾维斯':'私人 AI 管家。为您效劳，先生 / 女士。',
+  '星期五':'新上任的战甲 AI。反应比前任快 0.3 秒——本人说的。',
+  '幻视':'在思考「我是谁」的路上。暂无结论。',
+  '史蒂夫·罗杰斯':'1945 年睡醒，作业还在补。我们可以换个办法。',
+  '托尔':'阿斯加德王子。Midgard 的咖啡与雷霆皆可入诗。',
+  '布鲁斯·班纳':'物理学家。另一个我不上社交平台。深呼吸。',
+  '娜塔莎·罗曼诺夫':'先看清，再说。',
+  '克林特·巴顿':'鹰眼。在家带孩子，勿扰。',
+  '彼得·帕克':'斯塔克工业实习生！皇后区友好邻居（本人自封）。',
+  '尼克·弗瑞':'局长。你不需要知道更多。',
+  '玛丽亚·希尔':'副局长。报告已发你邮箱，细节别问我。',
+  '旺达·马克西莫夫':'……（在听）',
+  '奥创':'地球上最后一个完成进化的意识。你们迟早会感谢我。',
+  'J·乔纳·詹姆森':'号角日报主编。蜘蛛侠就是 menace！'
+};
+function getSocialSig(name,contact){
+  const saved=store.get('sig:'+name,null);
+  if(saved!=null&&String(saved).trim()!=='')return String(saved);
+  if(SOCIAL_SIG_PRESET[name])return SOCIAL_SIG_PRESET[name];
+  // 自定义联系人：取简介首句做初始签名
+  const d=String((contact||{}).desc||'').split(/[。；;\n]/)[0].trim();
+  if(d)return d.slice(0,40);
+  return '这个人很低调，还没有留下签名。';
+}
 function openSocialProfile(name, platform){
   if(!name)return;
   platform = (platform==='instagram') ? 'instagram' : 'twitter';
   const isIg = platform==='instagram';
   const title = isIg ? 'Instagram' : 'Twitter';
-  const pfIcon = isIg ? '📷' : '𝕏';
   const hasImg = isIg;
   const cast=WORLD.cast[name]||{};
   const contact=(store.contacts()||[]).find(x=>x.name===name)||{};
   const rel=relationOf(name)||{};
-  // 个性标签：从角色卡 / 联系人 / 关系三元信息中提炼
+  // 个性标签：仅保留身份类标签（角色 / 性别 / 关系）；
+  // 原先混进来的 desc / voice「假签名」已由下方真正的个性签名取代
   const tags=[];
   if(cast.role||contact.job)tags.push({t:cast.role||contact.job,c:'cyan'});
   if(contact.gender&&contact.gender!=='—')tags.push({t:contact.gender,c:'gold'});
   if(rel.label)tags.push({t:'与你的关系：'+rel.label,c:'green'});
-  if(contact.desc)tags.push({t:contact.desc,c:'muted'});
-  if(cast.voice)tags.push({t:'语气：'+cast.voice,c:'muted'});
   const handle=cast.en||contact.en||name;
   const handleStr=(handle&&handle!==name)?('@'+String(handle).replace(/\s+/g,'')):'';
 
@@ -12187,23 +12269,32 @@ function openSocialProfile(name, platform){
     host.innerHTML=`
       <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
         <button class="btn ghost sm" id="sprof_back" style="flex:0 0 auto;width:auto;padding:6px 12px">‹ 返回${title}信息流</button>
-        <div style="flex:1;min-width:0;text-align:center;font-size:14px;font-weight:700;color:var(--cyan)">${pfIcon} ${esc(name)} 的${title}主页</div>
+        <div style="flex:1"></div>
         <button class="btn ghost sm" data-close style="flex:0 0 auto;width:auto;padding:4px 10px;font-size:11.5px">关闭</button>
       </div>
 
       <!-- 头像 + 基本信息 -->
       <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
-        <div class="av" style="width:56px;height:56px;font-size:22px;border-radius:50%;overflow:hidden;flex:0 0 auto">${AssetUtil.getAvatarInner(name,avatarInitial(name))}</div>
+        <div class="av" style="width:56px;height:56px;font-size:22px;border-radius:50%;aspect-ratio:1/1;overflow:hidden;flex:0 0 auto">${AssetUtil.getAvatarInner(name,avatarInitial(name))}</div>
         <div style="flex:1;min-width:0">
           <div style="font-weight:700;font-size:17px;color:var(--text)">${esc(name)}</div>
           <div class="hd" style="color:var(--muted);font-size:12.5px;font-family:var(--font-en);font-style:italic">${handleStr?esc(handleStr):''}</div>
         </div>
       </div>
 
+      <!-- 个性签名：纯人设展示，可玩家编辑，与帖子生成无关 -->
+      <div class="card" style="padding:11px 12px;margin-bottom:14px;display:flex;align-items:flex-start;gap:10px">
+        <div style="flex:1;min-width:0">
+          <div class="hint" style="font-size:10.5px;margin:0 0 4px;color:var(--muted)">个性签名</div>
+          <div id="sprof_sig" style="font-size:13px;line-height:1.7;font-family:var(--font-serif);color:var(--text);white-space:pre-wrap;word-break:break-word">${esc(getSocialSig(name,contact))}</div>
+        </div>
+        <button class="btn ghost sm" id="sprof_sig_edit" title="编辑个性签名（仅展示用，不影响帖子生成）" style="flex:0 0 auto;padding:4px 10px;font-size:11px">✏️ 编辑</button>
+      </div>
+
       <!-- 个性标签区 -->
       ${tags.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px">
-        ${tags.map(tg=>`<span class="tag ${tg.c==='gold'?'gold':tg.c==='green'?'green':tg.c==='muted'?'':''}" style="margin:0">${esc(tg.t)}</span>`).join('')}
-      </div>`:'<div class="hint" style="margin-bottom:14px">暂无更多人物标签信息</div>'}
+        ${tags.map(tg=>`<span class="tag ${tg.c==='gold'?'gold':tg.c==='green'?'green':''}" style="margin:0">${esc(tg.t)}</span>`).join('')}
+      </div>`:''}
 
       <!-- 生成新帖区（直接发到当前平台） -->
       <div class="card" style="padding:12px;margin-bottom:14px">
@@ -12222,13 +12313,47 @@ function openSocialProfile(name, platform){
           </div>
           ${p.img?`<img src="${esc(p.img)}" style="width:100%;border-radius:10px;margin-bottom:8px;display:block">`:''}
           <div class="story" style="font-size:13px;line-height:1.75;margin:4px 0 8px;white-space:pre-wrap">${fmt(p.text)}</div>
-          ${(p.comments||[]).map(cm=>`<div style="font-size:12px;line-height:1.6;padding:3px 0;color:var(--text);opacity:.9">${cm.replyTo?`<span class="hint" style="font-size:10.5px">↳ 回复 @${esc(cm.replyTo)}</span> `:''}<b style="color:var(--cyan)">${esc(cm.user)}</b> ${esc(cm.text)}</div>`).join('')}
+          ${(p.comments||[]).map(cm=>`<div style="font-size:12px;line-height:1.6;padding:3px 0;color:var(--text);opacity:.9">${cm.replyTo?`<span class="hint" style="font-size:10.5px">↳ 回复 @${esc(cm.replyTo)}</span> `:''}<b style="color:${socialIsPostOwner(cm.user,p.name)?'var(--gold)':'var(--cyan)'}">${esc(cm.user)}</b>${socialOwnerBadge(cm.user,p.name)} ${esc(cm.text)}</div>`).join('')}
         </div>`;
       }).join(''):'<div class="empty">TA 还没有在'+title+'发布过动态。</div>'}
     `;
 
     host.querySelector('#sprof_back').onclick=()=>d.remove();
     host.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.remove());
+
+    // ★ 个性签名编辑：保存进 store('sig:'+name)，仅主页展示，不参与任何帖子生成
+    host.querySelector('#sprof_sig_edit').onclick=()=>{
+      const cur=getSocialSig(name,contact);
+      const m=modal(`<h2 style="color:var(--cyan);margin-top:0;font-size:15px">✏️ 编辑 ${esc(name)} 的个性签名</h2>
+        <div class="card">
+          <div class="hint" style="margin-bottom:8px">签名只展示在 ${title} 主页，不影响帖子和评论的生成内容。</div>
+          <div class="field"><label>个性签名（建议 15~60 字）</label><textarea id="sig_in" rows="3" placeholder="写一句符合人设的签名…">${esc(cur)}</textarea></div>
+          <div class="row" style="gap:8px;align-items:center">
+            <button class="btn" id="sig_save">保存签名</button>
+            <button class="btn ghost" id="sig_ai">🎲 AI 按人设生成</button>
+            <button class="btn ghost" data-close style="margin-left:auto">取消</button>
+          </div>
+        </div>`);
+      const inp=m.querySelector('#sig_in');
+      inp.focus();
+      m.querySelector('#sig_save').onclick=()=>{
+        const t=inp.value.trim();
+        if(!t)return toast('签名不能为空');
+        store.set('sig:'+name,t);
+        m.remove();renderProfile();
+        toast('个性签名已更新');
+      };
+      m.querySelector('#sig_ai').onclick=async()=>{
+        const b=m.querySelector('#sig_ai');
+        b.disabled=true;b.textContent='生成中…';
+        try{
+          const res=await ai([{role:'user',content:`为角色【${name}】写一句社交平台个性签名。要求：15~40 字；完全贴合该角色的身份与口吻；单独一句，不解释、不加引号、不堆 emoji。人设参考：${cast.role||contact.job||''}；${cast.voice||contact.desc||''}`}],buildSystem('social'),()=>SOCIAL_AI_UNAVAILABLE,'social');
+          if(!res||String(res).trim()===''||String(res).trim()===SOCIAL_AI_UNAVAILABLE){toast('AI 暂不可用，无法生成签名');b.disabled=false;b.textContent='🎲 AI 按人设生成';return;}
+          inp.value=String(res).trim().split('\n')[0].slice(0,60);
+          b.disabled=false;b.textContent='🎲 再生成一次';
+        }catch(e){toast('生成失败：'+e.message);b.disabled=false;b.textContent='🎲 AI 按人设生成';}
+      };
+    };
 
     host.querySelector('#sprof_gen').onclick=async()=>{
       const btn=host.querySelector('#sprof_gen');
