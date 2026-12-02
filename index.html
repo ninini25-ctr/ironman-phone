@@ -376,6 +376,11 @@ body.theme-light .bub.me{background:linear-gradient(135deg,#0e7fb8,#0a5f8a);colo
 .cmtbox{display:flex;gap:6px;margin-top:8px;}
 .cmtbox input{flex:1;background:var(--panel2);border:1px solid var(--line);border-radius:18px;padding:7px 12px;color:var(--text);outline:none;font-size:13px;}
 .cmtbox button{background:var(--cyan);border:none;color:#04121a;border-radius:18px;padding:0 14px;font-weight:700;cursor:pointer;font-size:13px;}
+.post-del{background:transparent;border:none;color:var(--muted);font-size:15px;cursor:pointer;opacity:.55;padding:2px 6px;border-radius:8px;line-height:1;transition:.15s;}
+.post-del:hover{opacity:1;color:var(--red);background:rgba(226,54,54,.1);}
+.cmt-del{background:transparent;border:none;color:var(--muted);font-size:13px;cursor:pointer;opacity:0;padding:0 4px;border-radius:6px;line-height:1;transition:.15s;}
+.cmt:hover .cmt-del{opacity:.6;}
+.cmt-del:hover{opacity:1;color:var(--red);background:rgba(226,54,54,.12);}
 
 /* 世界线 */
 .story{font-size:calc(var(--font-size-base,14px) * 1.04);line-height:var(--ui-line-h,1.95);white-space:pre-wrap;margin:6px 0 16px;color:var(--text);font-family:var(--font-serif);}
@@ -11842,11 +11847,11 @@ function socialApp(platform,title,hasImg){
   const psList = store.posts()[platform] || [];
   list.innerHTML = psList.map((p, i) => `
       <div class="post" data-i="${i}">
-                <div class="h"><div class="av" style="width:36px;height:36px;font-size:14px">${esc(avatarInitial(p.name))}</div><div><div class="nm">${esc(p.name)}</div><div class="hd">${p.handle?esc(p.handle):''}</div></div></div>
+                <div class="h"><div class="av" data-profile="${i}" style="width:36px;height:36px;font-size:14px;cursor:pointer" title="查看 ${esc(p.name)} 的主页">${AssetUtil.getAvatarInner(p.name, avatarInitial(p.name))}</div><div style="flex:1;min-width:0"><div class="nm" style="cursor:pointer" data-profile="${i}">${esc(p.name)}</div><div class="hd">${p.handle?esc(p.handle):''}</div></div><button class="post-del" data-del-post="${i}" title="删除这条帖子" style="flex:0 0 auto">🗑</button></div>
         ${hasImg?(p.img?`<img src="${esc(p.img)}">`:(p.imgPrompt?`<div data-gen="${i}" style="aspect-ratio:1.4;background:var(--panel2);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;color:var(--muted);cursor:pointer;margin-bottom:10px"><div style="font-size:28px">🖼️</div><div style="font-size:12px">点击生成配图</div></div>`:'')):''}
         <div class="tx">${fmt(p.text)}</div>
-        <div class="ft"><span data-like="${i}" class="${p.liked?'on':''}">♡ ${p.likes||0}</span><span>💬 ${(p.comments||[]).length}</span><span data-repost="${i}" style="margin-left:auto;color:var(--cyan)">⇄ 转载给托尼</span></div>
-        ${(p.comments||[]).map((cm,ci)=>`<div class="cmt" data-reply="${i}:${ci}" title="双击追评" style="cursor:pointer">${cm.replyTo?`<span class="hint" style="font-size:10.5px">↳ 回复 @${esc(cm.replyTo)}</span><br>`:''}<b>${esc(cm.user)}</b> ${esc(cm.text)}</div>`).join('')}
+        <div class="ft"><span data-like="${i}" class="${p.liked?'on':''}">♡ ${p.likes||0}</span><span data-comment-open="${i}" style="cursor:pointer" title="评论这条帖子">💬 ${(p.comments||[]).length}</span><span data-repost="${i}" style="margin-left:auto;color:var(--cyan)">⇄ 转载给托尼</span></div>
+        ${(p.comments||[]).map((cm,ci)=>`<div class="cmt" data-reply="${i}:${ci}" title="双击追评" style="cursor:pointer">${cm.replyTo?`<span class="hint" style="font-size:10.5px">↳ 回复 @${esc(cm.replyTo)}</span><br>`:''}<b data-profile="${i}" style="cursor:pointer" title="查看 ${esc(cm.user)} 的主页">${esc(cm.user)}</b> ${esc(cm.text)}<button class="cmt-del" data-del-cmt="${i}:${ci}" title="删除这条评论" style="margin-left:6px">×</button></div>`).join('')}
         <div class="cmtbox"><input placeholder="评论…" data-ci="${i}"><button data-cs="${i}">发</button></div>
       </div>`).join('');
             list.querySelectorAll('[data-gen]').forEach(el => el.onclick = async () => {
@@ -11957,6 +11962,55 @@ p2.comments.splice(pos,0,{user:u,text:x,replyTo:first?me:target.user});
     }catch(e){toast('AI 暂不可用，未生成追评');}
   };
 }));
+      // ★ 删除整条帖子
+      list.querySelectorAll('[data-del-post]').forEach(el=>el.onclick=(e)=>{
+        e.stopPropagation();
+        const i=+el.dataset.delPost;
+        const p=(store.posts()[platform]||[])[i];
+        if(!p)return;
+        if(!confirm(`确定删除「${p.name}」的这条${title}帖子吗？`))return;
+        const ps=store.posts();ps[platform]=ps[platform]||[];
+        ps[platform].splice(i,1);store.setPosts(ps);paint();
+        toast('帖子已删除');
+      });
+      // ★ 删除单条评论
+      list.querySelectorAll('[data-del-cmt]').forEach(el=>el.onclick=(e)=>{
+        e.stopPropagation();
+        const [pi,ci]=el.dataset.delCmt.split(':').map(Number);
+        const p=(store.posts()[platform]||[])[pi];
+        if(!p||!(p.comments||[])[ci])return;
+        const cm=p.comments[ci];
+        if(!confirm(`确定删除「${cm.user}」的这条评论吗？`))return;
+        const ps=store.posts();p.comments.splice(ci,1);store.setPosts(ps);paint();
+        toast('评论已删除');
+      });
+      // ★ 点击 💬 评论标识 → 弹出新增评论输入框
+      list.querySelectorAll('[data-comment-open]').forEach(el=>el.onclick=()=>{
+        const i=+el.dataset.commentOpen;
+        const p=(store.posts()[platform]||[])[i];
+        if(!p)return;
+        const d=modal(`<h2 style="color:var(--cyan);margin-top:0;font-size:15px">💬 评论这条${title}</h2>
+          <div class="card">
+            <div class="quote" style="margin-bottom:8px"><b>${esc(p.name)}</b> ${fmt(p.text)}</div>
+            <div class="field"><label>你的评论</label><textarea id="cc_in" rows="3" placeholder="写点什么…"></textarea></div>
+            <button class="btn" id="cc_go">发送评论</button>
+            <button class="btn ghost" data-close style="margin-top:8px">取消</button>
+          </div>`);
+        d.querySelector('#cc_in').focus();
+        d.querySelector('#cc_go').onclick=()=>{
+          const txt=d.querySelector('#cc_in').value.trim();
+          if(!txt)return toast('请填写评论内容');
+          addComment(i,txt);
+          d.remove();
+        };
+      });
+      // ★ 点击头像 / 用户名 → 打开人物单独主页（当前平台）
+      list.querySelectorAll('[data-profile]').forEach(el=>el.onclick=()=>{
+        const i=+el.dataset.profile;
+        const p=(store.posts()[platform]||[])[i];
+        if(!p)return;
+        openSocialProfile(p.name, platform);
+      });
  paintContactAvatars(list).catch(()=>{});
     };
     if(posts.length) {
@@ -12089,6 +12143,146 @@ ${handleRule}
 }
 apps.twitter=socialApp('twitter','Twitter',false);
 apps.instagram=socialApp('instagram','Instagram',true);
+
+/* ★ 人物单独主页（按平台拆分，全屏）：点击社交帖/评论的头像进入
+   platform = 'twitter' | 'instagram'，只展示该平台该人物的帖子。
+   全屏层叠加在当前 app 信息流之上，点「返回」/「关闭」即回到信息流。 */
+function openSocialProfile(name, platform){
+  if(!name)return;
+  platform = (platform==='instagram') ? 'instagram' : 'twitter';
+  const isIg = platform==='instagram';
+  const title = isIg ? 'Instagram' : 'Twitter';
+  const pfIcon = isIg ? '📷' : '𝕏';
+  const hasImg = isIg;
+  const cast=WORLD.cast[name]||{};
+  const contact=(store.contacts()||[]).find(x=>x.name===name)||{};
+  const rel=relationOf(name)||{};
+  // 个性标签：从角色卡 / 联系人 / 关系三元信息中提炼
+  const tags=[];
+  if(cast.role||contact.job)tags.push({t:cast.role||contact.job,c:'cyan'});
+  if(contact.gender&&contact.gender!=='—')tags.push({t:contact.gender,c:'gold'});
+  if(rel.label)tags.push({t:'与你的关系：'+rel.label,c:'green'});
+  if(contact.desc)tags.push({t:contact.desc,c:'muted'});
+  if(cast.voice)tags.push({t:'语气：'+cast.voice,c:'muted'});
+  const handle=cast.en||contact.en||name;
+  const handleStr=(handle&&handle!==name)?('@'+String(handle).replace(/\s+/g,'')):'';
+
+  // 全屏容器（与约饭历史档案一致，铺满整屏，顶部返回）
+  const host2 = $('#modalHost') || document.body;
+  const d = document.createElement('div');
+  d.className = 'so-modal';
+  const curZ = ++__modalZIndex;
+  d.style.cssText = `position:fixed;inset:0;background:var(--bg);color:var(--text);z-index:${curZ};padding:16px;overflow-y:auto;display:flex;flex-direction:column;backdrop-filter:blur(8px);`;
+  d.innerHTML = `<div style="width:100%;max-width:720px;margin:0 auto;flex:1;display:flex;flex-direction:column">
+    <div id="sprof_host" style="flex:1;display:flex;flex-direction:column;min-height:0"></div>
+  </div>`;
+  host2.appendChild(d);
+  const host = d.querySelector('#sprof_host');
+  d.addEventListener('click', e => { if (e.target === d) d.remove(); });
+
+  const renderProfile=()=>{
+    // 只收集该人物在当前平台的全部帖子
+    const all=(store.posts()[platform]||[]).filter(p=>p.name===name);
+
+    host.innerHTML=`
+      <div style="display:flex;align-items:center;gap:10px;margin-bottom:12px">
+        <button class="btn ghost sm" id="sprof_back" style="flex:0 0 auto;width:auto;padding:6px 12px">‹ 返回${title}信息流</button>
+        <div style="flex:1;min-width:0;text-align:center;font-size:14px;font-weight:700;color:var(--cyan)">${pfIcon} ${esc(name)} 的${title}主页</div>
+        <button class="btn ghost sm" data-close style="flex:0 0 auto;width:auto;padding:4px 10px;font-size:11.5px">关闭</button>
+      </div>
+
+      <!-- 头像 + 基本信息 -->
+      <div style="display:flex;align-items:center;gap:12px;margin-bottom:12px">
+        <div class="av" style="width:56px;height:56px;font-size:22px;border-radius:50%;overflow:hidden;flex:0 0 auto">${AssetUtil.getAvatarInner(name,avatarInitial(name))}</div>
+        <div style="flex:1;min-width:0">
+          <div style="font-weight:700;font-size:17px;color:var(--text)">${esc(name)}</div>
+          <div class="hd" style="color:var(--muted);font-size:12.5px;font-family:var(--font-en);font-style:italic">${handleStr?esc(handleStr):''}</div>
+        </div>
+      </div>
+
+      <!-- 个性标签区 -->
+      ${tags.length?`<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px">
+        ${tags.map(tg=>`<span class="tag ${tg.c==='gold'?'gold':tg.c==='green'?'green':tg.c==='muted'?'':''}" style="margin:0">${esc(tg.t)}</span>`).join('')}
+      </div>`:'<div class="hint" style="margin-bottom:14px">暂无更多人物标签信息</div>'}
+
+      <!-- 生成新帖区（直接发到当前平台） -->
+      <div class="card" style="padding:12px;margin-bottom:14px">
+        <div style="font-size:12.5px;font-weight:700;color:var(--cyan);margin-bottom:8px">✍️ 让 ${esc(name)} 在${title}发一条新动态（含帖主追评）</div>
+        <div class="row" style="gap:6px">
+          <button class="btn" id="sprof_gen" style="flex:1">生成新帖及评论</button>
+        </div>
+      </div>
+
+      <!-- 该人物当前平台全部已发帖 -->
+      <div style="font-size:12.5px;font-weight:700;color:var(--cyan);margin:0 0 8px 2px">📌 ${esc(name)} 在${title}的全部动态（${all.length} 条）</div>
+      ${all.length?all.map(p=>{
+        return `<div class="card" style="padding:12px;margin-bottom:8px">
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px">
+            <span class="hint" style="font-size:10.5px;margin:0">♡ ${p.likes||0} · 💬 ${(p.comments||[]).length}</span>
+          </div>
+          ${p.img?`<img src="${esc(p.img)}" style="width:100%;border-radius:10px;margin-bottom:8px;display:block">`:''}
+          <div class="story" style="font-size:13px;line-height:1.75;margin:4px 0 8px;white-space:pre-wrap">${fmt(p.text)}</div>
+          ${(p.comments||[]).map(cm=>`<div style="font-size:12px;line-height:1.6;padding:3px 0;color:var(--text);opacity:.9">${cm.replyTo?`<span class="hint" style="font-size:10.5px">↳ 回复 @${esc(cm.replyTo)}</span> `:''}<b style="color:var(--cyan)">${esc(cm.user)}</b> ${esc(cm.text)}</div>`).join('')}
+        </div>`;
+      }).join(''):'<div class="empty">TA 还没有在'+title+'发布过动态。</div>'}
+    `;
+
+    host.querySelector('#sprof_back').onclick=()=>d.remove();
+    host.querySelectorAll('[data-close]').forEach(b=>b.onclick=()=>d.remove());
+
+    host.querySelector('#sprof_gen').onclick=async()=>{
+      const btn=host.querySelector('#sprof_gen');
+      btn.disabled=true;btn.textContent='生成中…';
+      const me=store.profile().name||'我';
+      const cc=3+Math.floor(Math.random()*3);
+      const contacts=visibleContacts().map(c=>c.name).filter(n=>n!==me);
+      try{
+        const res=await ai([{role:'user',content:`请以角色【${name}】的口吻，在${title}发一条动态，符合其性格与当前世界观（${flags().year} 年）。\n帖子正文 40~120 字。\n随后为该帖生成 ${cc} 条网友评论（来自其他具名角色「${contacts.slice(0,6).join('、')}」或英文网名网友）。\n【关键】发帖人【${name}】要对自己帖下网友的评论进行追评回复——且不要只回复第一条评论，请自然地在多条不同网友评论后穿插追评，形成有来有回的真实对话（至少追评 2 条，可回复任意位置的网友评论）。\n输出格式（多行）：\n第一行：@账号 ||| 帖子正文\n后续每行：评论者:评论内容 ;; 评论者:评论内容 ;; ...（网友评论与帖主追评可任意穿插，用「${name}:内容」表示帖主本人的追评）\n【硬性要求】发帖人必须是${name}本人，严禁占位网名，评论须有具体信息，帖主追评要自然呼应网友、不机械。`}],buildSystem('social'),()=>SOCIAL_AI_UNAVAILABLE,'social');
+        if(!res||String(res).trim()===''||String(res).trim()===SOCIAL_AI_UNAVAILABLE){
+          toast('AI 暂不可用，无法生成新帖');btn.disabled=false;btn.textContent='生成新帖及评论';return;
+        }
+        const lines=String(res).split('\n').filter(l=>l.includes('|||'));
+        if(!lines.length){toast('生成结果解析失败');btn.disabled=false;btn.textContent='生成新帖及评论';return;}
+        const firstLine=lines[0].split('|||').map(x=>x.trim());
+        const handleRaw=firstLine[0]||'@'+name;
+        const text=firstLine[1]||'';
+        const post={name,handle:handleRaw.startsWith('@')?handleRaw:'@'+handleRaw,text,
+          imgPrompt:hasImg?'Cinematic Marvel-style photo, dramatic blue and gold lighting':'',
+          likes:Math.floor(Math.random()*300)+10,comments:[],time:nowTime()};
+        // 解析评论（后续多行，支持帖主追评 replyTo）
+        const cmts=[];
+        lines.slice(1).forEach(line=>{
+          line.split(';;').forEach(seg=>{
+            const k1=seg.indexOf(':'),k2=seg.indexOf('：');
+            const idx=(k1>-1&&k2>-1)?Math.min(k1,k2):Math.max(k1,k2);
+            if(idx<1)return;
+            let u=seg.slice(0,idx).replace(/^@/,'').trim();
+            const t=seg.slice(idx+1).trim();
+            if(!u||!t)return;
+            // 帖主本人的追评：记为 name，并尝试关联最近一条他人评论
+            const isSelf = (u===name) || (contact.en && u===contact.en) || (cast.en && u===cast.en);
+            if(isSelf){
+              // 帖主追评：回复最近一条非自己的评论（不局限第一条）
+              let target=null;
+              for(let j=cmts.length-1;j>=0;j--){ if(cmts[j].user!==name && cmts[j].user!==contact.en && cmts[j].user!==cast.en){ target=cmts[j].user; break; } }
+              cmts.push({user:name,text:t,replyTo:target||null});
+            }else if(u!==me&&!socialIsPlaceholder(u)&&!socialIsFallbackComment(t)){
+              cmts.push({user:u,text:t});
+            }
+          });
+        });
+        post.comments=cmts;
+        const ps=store.posts();ps[platform]=ps[platform]||[];ps[platform].unshift(post);store.setPosts(ps);
+        toast(`${name} 已在${title}发布新动态`);
+        renderProfile();
+      }catch(e){toast('生成失败：'+e.message);btn.disabled=false;btn.textContent='生成新帖及评论';}
+    };
+
+    setTimeout(()=>paintContactAvatars(host).catch(()=>{}),40);
+  };
+
+  renderProfile();
+}
 
 /* 转载给托尼（Twitter / 邮件 / 报纸共用）并触发托尼邮件回信 */
 function repostToTony(source,text){
@@ -25730,8 +25924,18 @@ D. ...`);
     let filterPeer = 'ALL'; // 'ALL' 或 具体联系人姓名
     let activeIdx = null;   // null = 第一层（约会记录一览）；数字 = 第二层（单个约会全过程记录）
 
-    const d = modal(`<div id="dt_hist_host"></div>`);
+    // ★ 全屏查看：不再用 420px 小弹窗，直接铺满整屏，头部自带返回/关闭
+    const host2 = $('#modalHost') || document.body;
+    const d = document.createElement('div');
+    d.className = 'so-modal';
+    const curZ = ++__modalZIndex;
+    d.style.cssText = `position:fixed;inset:0;background:var(--bg);color:var(--text);z-index:${curZ};padding:16px;overflow-y:auto;display:flex;flex-direction:column;backdrop-filter:blur(8px);`;
+    d.innerHTML = `<div style="width:100%;max-width:720px;margin:0 auto;flex:1;display:flex;flex-direction:column">
+      <div id="dt_hist_host" style="flex:1;display:flex;flex-direction:column"></div>
+    </div>`;
+    host2.appendChild(d);
     const host = d.querySelector('#dt_hist_host');
+    d.addEventListener('click', e => { if (e.target === d) d.remove(); });
 
     // 智能清洗单条记录：兼容历史旧数据，并把误融进 mood/comment 的长剧情拆回正文
     const normalizeRecord = (h) => {
@@ -25854,7 +26058,7 @@ D. ...`);
           <div style="font-size:12px;font-weight:700;color:var(--cyan);margin:0 0 6px 2px">
             ◉ 约会全过程记录（第 1 幕 ～ 第 ${turns.length} 幕）
           </div>
-          <div style="max-height:50vh;overflow-y:auto;padding-right:3px;margin-bottom:10px">
+          <div style="flex:1;min-height:0;overflow-y:auto;padding-right:3px;margin-bottom:10px">
             ${turns.length ? turns.map((t, i) => `
               <div class="card" style="padding:12px;margin-bottom:8px;background:var(--panel)">
                 <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;padding-bottom:5px;border-bottom:1px dashed var(--line)">
@@ -25947,7 +26151,7 @@ D. ...`);
         </div>
 
         <!-- 约会记录一览列表（仅展示条目信息，点击进入全过程） -->
-        <div style="max-height:60vh;overflow-y:auto;padding-right:2px">
+        <div style="flex:1;min-height:0;overflow-y:auto;padding-right:2px">
           ${filtered.length ? filtered.map(({ h, idx }) => {
             const { mood, turns } = normalizeRecord(h);
             return `
