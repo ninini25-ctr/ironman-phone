@@ -14015,9 +14015,8 @@ apps.worldline = {
       <div id="wl_f3"></div>
       <div id="wl_f4"></div>
       <div id="wl_hint"></div>
-      <div class="story" id="wl_story"></div>
+            <div class="story" id="wl_story"></div>
       <div id="w_opts"></div>
-      <div id="wl_f7"></div>
       <div class="card" id="wl_f8" style="padding:10px">
         <div id="wl_f8_tip" class="hint" style="font-size:10.5px;margin-bottom:5px;color:var(--gold)">💡 提示：<b>（括号内）</b>输入剧情纠偏/规则指引，<b>括号外</b>输入行动与台词</div>
         <input id="w_act" class="inp" value="（）" placeholder="（纠正或规则）具体行动内容…" style="margin-bottom:8px;font-family:var(--font-body)">
@@ -14484,11 +14483,8 @@ ${userDirectRule}
       return arr.map(o => `<button class="opt" data-o="${esc(o).replace(/"/g, '&quot;')}">${fmt(o)}</button>`).join('');
     }, 'E-WL-002');
 
-    fill('wl_f7', () => {
-      const useItem = store.get('useItem', null);
-      const items = labItems();
-      return items.length ? `<div style="margin-bottom:10px"><span class="hint">携带物品：</span>${items.map(it => `<span class="chip mini ${useItem === it.id ? 'on' : ''}" data-item="${it.id}" title="${esc(it.desc)}">${esc(it.name.slice(0, 9))}</span>`).join('')}</div>` : '';
-    }, 'E-WL-002');
+        // 已彻底移除携带物品与显示
+    fill('wl_f7', () => '', 'E-WL-002');
 
     paintHint();
 
@@ -14713,11 +14709,6 @@ ${userDirectRule}
     }
 
     v.querySelectorAll('.opt').forEach(b => b.onclick = () => pick(b.dataset.o));
-    v.querySelectorAll('[data-item]').forEach(el => el.onclick = () => {
-      const cur = store.get('useItem', null);
-      store.set('useItem', cur === el.dataset.item ? null : el.dataset.item);
-      self.render(v).catch(e => showErr('E-RENDER-001', { err: e }));
-    });
 
     const jumpBtn = v.querySelector('#w_jump'); if (jumpBtn) jumpBtn.onclick = () => { if (!jumpReady()) return toast('时间跳跃将在关键事件或第 3 回合后解锁'); timeJumpUI(); };
     const treeBtn = v.querySelector('#w_tree'); if (treeBtn) treeBtn.onclick = () => WT.modal();
@@ -14803,12 +14794,7 @@ ${userDirectRule}
       // 流式生成期间正文尚未落盘；此时推进会归档空正文，把刚生成的一幕弄丢
       if (!wlStoryReady()) return toast('当前幕剧情仍在生成中，请稍候再推进');
       AIGuard.unlock('worldline_turn_' + before.turn);
-      let choice = choice0;
-      const uid = store.get('useItem', null);
-      if (uid) {
-        const it = labItems().find(x => x.id === uid);
-        if (it) choice = '（使用了：' + it.name + '）' + choice;
-      }
+      let choice = choice0; // 不再拼接任何携带物品说明
 
       const finishedStory = String(before.story || '').trim();
       const activeAnchorId = curAnchor ? curAnchor.id : '';
@@ -17582,26 +17568,50 @@ const BriefData={
   newGroup(){const n=store.get('groupMsgs',[]).length;return Math.max(0,n-(this.seen().group||0));},
   todayEvents(){return store.get('worldEvents',[]).filter(e=>this.isToday(e.ts||0));},
   /* 未读世界事件：今日事件中 id 不在 seen.events 里的 */
-  unseenEvents(){const s=this.seen();const seen=new Set(s.events||[]);return this.todayEvents().filter(e=>e.id&&!seen.has(e.id));},
+  unseenEvents(){
+    const s=this.seen();
+    const seenSet=new Set(s.events||[]);
+    return this.todayEvents().filter(e=>e.id&&!seenSet.has(e.id));
+  },
   unlockedCaps(){const f=flags();return store.get('capsules',[]).filter(c=>f.year>=c.unlockYear||c.opened);},
   newCaps(){const s=this.seen();return this.unlockedCaps().filter(c=>!(s.caps||[]).includes(c.id));},
-  calendarToday(){const f=flags(),d=new Date(),k=f.year+'-'+(d.getMonth()+1)+'-'+d.getDate();
-    return (store.get('calendar',{})[k]||[]);},
+  calendarToday(){
+    const s=this.seen();
+    const f=flags(),d=new Date(),k=f.year+'-'+(d.getMonth()+1)+'-'+d.getDate();
+    if(s._cal===k) return []; // 若今日日程已标记过处理，不再计入待办
+    return (store.get('calendar',{})[k]||[]);
+  },
   milestones(){return store.get('affMilestones',[]);},
+  /* 核心修复：待办中只有【尚未被标记已读】的危机和简报才计入待办数！ */
   pendingCount(){
-    return this.unreadMails().length+this.newPosts()+this.newGroup()+this.newCaps().length
-      +this.calendarToday().length+this.todayEvents().filter(e=>e.type==='brief'||e.type==='crisis').length;
+    const seenSet=new Set(this.seen().events||[]);
+    const unhandledEvents = this.todayEvents().filter(e => (e.type==='brief'||e.type==='crisis') && !seenSet.has(e.id)).length;
+    return this.unreadMails().length + this.newPosts() + this.newGroup() + this.newCaps().length
+      + this.calendarToday().length + unhandledEvents;
   },
   markAll(){
     const f=flags(),d=new Date(),k=f.year+'-'+(d.getMonth()+1)+'-'+d.getDate();
-    this.save({posts:(store.posts().twitter||[]).length,group:store.get('groupMsgs',[]).length,
-      caps:this.unlockedCaps().map(c=>c.id),events:store.get('worldEvents',[]).map(e=>e.id),_cal:k,_t:Date.now()});
+    // 1. 将所有邮件标为已读
+    const allM = mailAll();
+    allM.forEach(m => { m.unread = false; });
+    mailSave(allM);
+
+    // 2. 将所有事件标记为已看
+    this.save({
+      posts:(store.posts().twitter||[]).length,
+      group:store.get('groupMsgs',[]).length,
+      caps:this.unlockedCaps().map(c=>c.id),
+      events:store.get('worldEvents',[]).map(e=>e.id),
+      _cal:k,
+      _t:Date.now()
+    });
+    try { renderGrid(); } catch (_) {}
   },
-  /* 仅标记今日世界事件为已读（红点清除），不影响其余待办计数 */
   markEventsSeen(){
     const s=this.seen();const seen=new Set(s.events||[]);
     this.todayEvents().forEach(e=>{if(e.id)seen.add(e.id);});
     s.events=[...seen];this.save(s);
+    try { renderGrid(); } catch (_) {}
   }
 };
 
@@ -18674,28 +18684,33 @@ apps.armory = {
   title: '战甲工坊',
   tab: 'hall',
   cur: null,
-  viewMode: 'armor', // armor: 装甲全貌, core: 反应堆核心透视, joint: 液压总成
+  viewMode: 'armor',
 
   render(v) {
     const self = this, f = flags();
     $('#actBtn').style.display = 'none';
     const a = armorData();
+    const stats = ArmorStats();
     const segBtn = (k, txt) => `<button data-t="${k}" class="${self.tab === k ? 'on' : ''}">${txt}</button>`;
+
+    // 核心修复：把 5 个 Tab 统一固定在顶部，杜绝底部按钮点击穿透到底层 2023 年卡片
+    const topNav = `
+      <div class="card" style="padding:12px;margin-bottom:10px">
+        <div class="eyebrow">HALL OF ARMOR · MARK SERIES</div>
+        <div style="font-family:var(--font-serif);font-size:15px;font-weight:700;margin:4px 0">🤖 斯塔克地下陈列室 · Mark I–LXXXV</div>
+        <div class="hint">在役 ${stats.unlocked}/${stats.total} 型 · 综合装甲完整度 ${stats.avgIntegrity}% · 战备可用率 <b style="color:var(--gold)">${stats.ready}%</b></div>
+        <div class="seg" style="margin:9px 0 0;flex-wrap:wrap">
+          ${segBtn('hall','🏛 陈列室')}${segBtn('suit','🔬 核心蓝图')}${segBtn('tune','🎚 四维调参')}${segBtn('rd','🧪 协作研发')}${segBtn('items','🧰 物品仓')}
+        </div>
+      </div>
+    `;
 
     // TAB 1: 战甲陈列室
     if (this.tab === 'hall') {
-      const stats = ArmorStats();
       v.innerHTML = `
         <div class="pad">
-          <div class="card" style="padding:12px">
-            <div class="eyebrow">HALL OF ARMOR · MARK SERIES</div>
-            <div style="font-family:var(--font-serif);font-size:15px;font-weight:700;margin:6px 0">🤖 斯塔克地下陈列室 · Mark I–LXXXV</div>
-            <div class="hint">在役 ${stats.unlocked}/${stats.total} 型 · 综合装甲完整度 ${stats.avgIntegrity}% · 战备可用率 <b style="color:var(--gold)">${stats.ready}%</b></div>
-            <div class="seg" style="margin:10px 0 0;flex-wrap:wrap">
-              ${segBtn('hall','🏛 陈列室')}${segBtn('suit','🔬 核心蓝图')}${segBtn('tune','🎚 四维调参')}${segBtn('rd','🧪 协作研发')}${segBtn('items','🧰 物品仓')}
-            </div>
-          </div>
-           ${MARKS.map(m => {
+          ${topNav}
+          ${MARKS.map(m => {
             const lk = m.year > f.year;
             const integ = a.integrity[m.no];
             return `
@@ -18712,62 +18727,53 @@ apps.armory = {
           }).join('')}
         </div>`;
 
-      v.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { self.tab = b.dataset.t; self.render(v); });
+      v.querySelectorAll('[data-t]').forEach(b => b.onclick = (e) => {
+        e.stopPropagation();
+        self.tab = b.dataset.t;
+        self.render(v);
+        v.scrollTop = 0;
+      });
       v.querySelectorAll('[data-m]').forEach(el => {
-        const no = el.dataset.m;
-        const m = MARKS.find(x => x.no === no);
-        if (m.year > f.year) return toast(`该型号将在 ${m.year} 年才研发问世（当前 ${f.year} 年 · 还需 ${m.year - f.year} 年）`);
-        self.cur = no; self.tab = 'suit'; self.render(v);
+        el.onclick = () => {
+          const no = el.dataset.m;
+          const m = MARKS.find(x => x.no === no);
+          if (m && m.year > f.year) return toast(`该型号将在 ${m.year} 年才研发问世（当前 ${f.year} 年 · 还需 ${m.year - f.year} 年）`);
+          self.cur = no;
+          self.tab = 'suit';
+          self.render(v);
+          v.scrollTop = 0;
+        };
       });
       return;
     }
 
-    // TAB 2: 电影级高精度蓝图与全息透视
+    // TAB 2: 核心蓝图
     if (this.tab === 'suit') {
       const activeNo = self.cur || (MARKS.find(x => x.year <= f.year)?.no || 'III');
       self.cur = activeNo;
       const m = MARKS.find(x => x.no === activeNo) || MARKS[2];
-      const integ = a.integrity[m.no] ?? 88;
+      const integ = a.integrity[m.no] ?? 100;
 
       v.innerHTML = `
         <div class="pad">
-          <div class="row" style="margin-bottom:8px">
+          ${topNav}
+          <div class="row" style="margin-bottom:8px;align-items:center">
             <button class="btn ghost sm" id="mk_back" style="flex:0 0 80px">← 返回陈列</button>
             <div style="flex:1;text-align:right">
               <span class="tag gold" style="font-size:11px">MK ${esc(m.no)} · ${esc(m.name)}</span>
             </div>
           </div>
 
-          <!-- 电影级全息扫描台视口 -->
           <div class="mk-schematic-wrap">
             <div class="mk-grid-bg"></div>
             <div class="mk-ring-radar"></div>
-            
-            <!-- HUD 遥测字符 -->
-            <div class="mk-hud-telemetry mk-hud-top-left">
-              HUD // SYS_ONLINE<br>
-              FREQ: 433.92 MHz<br>
-              CORE: RT-${m.year}
-            </div>
-            <div class="mk-hud-telemetry mk-hud-top-right">
-              PRESSURE: NOMINAL<br>
-              ARMOR: TI-GOLD<br>
-              VIEW: ${self.viewMode.toUpperCase()}
-            </div>
-            <div class="mk-hud-telemetry mk-hud-bot-left">
-              INTEGRITY: ${integ}%<br>
-              STATUS: ${integ < 75 ? 'DAMAGED' : 'COMBAT_READY'}
-            </div>
-            <div class="mk-hud-telemetry mk-hud-bot-right">
-              JARVIS // TELEMETRY<br>
-              STARK IND. LAB-04
-            </div>
-
-            <!-- 复杂矢量战甲模型 -->
+            <div class="mk-hud-telemetry mk-hud-top-left">HUD // SYS_ONLINE<br>FREQ: 433.92 MHz<br>CORE: RT-${m.year}</div>
+            <div class="mk-hud-telemetry mk-hud-top-right">PRESSURE: NOMINAL<br>ARMOR: TI-GOLD<br>VIEW: ${self.viewMode.toUpperCase()}</div>
+            <div class="mk-hud-telemetry mk-hud-bot-left">INTEGRITY: ${integ}%<br>STATUS: ${integ < 75 ? 'DAMAGED' : 'COMBAT_READY'}</div>
+            <div class="mk-hud-telemetry mk-hud-bot-right">JARVIS // TELEMETRY<br>STARK IND. LAB-04</div>
             ${markWire(m.color, integ, self.viewMode)}
           </div>
 
-          <!-- 蓝图视角切换分段 -->
           <div class="seg" style="margin:10px 0 8px;padding:3px">
             <button class="${self.viewMode==='armor'?'on':''}" data-vm="armor">🛡 外层复合装甲</button>
             <button class="${self.viewMode==='core'?'on':''}" data-vm="core">⚡ 反应堆核心管线</button>
@@ -18781,58 +18787,37 @@ apps.armory = {
             </div>
             <div class="hint" style="margin:6px 0 10px">${esc(m.note)}</div>
             <div class="hint"><b>已部署武器载荷：</b>${m.weapons.map(w=>`「${esc(w)}」`).join(' ')}</div>
-            
             <div class="row" style="margin-top:12px;gap:8px">
               <button class="btn sm" id="mk_repair">🔧 全纳米修复至 100%</button>
               <button class="btn ghost sm" id="mk_test_fire">⚡ 掌心炮校准试射</button>
             </div>
           </div>
-
-          <div class="seg" style="margin-top:10px;flex-wrap:wrap">
-            ${segBtn('hall','🏛 陈列室')}${segBtn('suit','🔬 核心蓝图')}${segBtn('tune','🎚 四维调参')}${segBtn('rd','🧪 协作研发')}${segBtn('items','🧰 物品仓')}
-          </div>
         </div>`;
 
-      v.querySelector('#mk_back').onclick = () => { self.tab = 'hall'; self.render(v); };
-      v.querySelectorAll('[data-vm]').forEach(b => {
-        b.onclick = () => { self.viewMode = b.dataset.vm; self.render(v); };
-      });
-      v.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { self.tab = b.dataset.t; self.render(v); });
-
-      // 修复装甲
+      v.querySelector('#mk_back').onclick = () => { self.tab = 'hall'; self.render(v); v.scrollTop = 0; };
+      v.querySelectorAll('[data-vm]').forEach(b => b.onclick = () => { self.viewMode = b.dataset.vm; self.render(v); });
+      v.querySelectorAll('[data-t]').forEach(b => b.onclick = (e) => { e.stopPropagation(); self.tab = b.dataset.t; self.render(v); v.scrollTop = 0; });
       v.querySelector('#mk_repair').onclick = async () => {
-        const aa = armorData();
-        aa.integrity[m.no] = 100;
-        store.set('armor', aa);
-        toast(`Mark ${m.no} 纳米装甲修补完毕，结构完整度 100%`);
-        self.render(v);
+        const aa = armorData(); aa.integrity[m.no] = 100; store.set('armor', aa);
+        toast(`Mark ${m.no} 纳米装甲已修补完毕`); self.render(v);
       };
-
-      // 试射掌心炮
       v.querySelector('#mk_test_fire').onclick = () => {
-        SFX.tap('warn');
-        if (Math.random() < 0.4) FX.glitch();
-        toast(`⚡ Mark ${m.no} 双掌电弧脉冲校准完毕，峰值功率 102%`);
+        SFX.tap('warn'); if (Math.random() < 0.4) FX.glitch();
+        toast(`⚡ Mark ${m.no} 双掌电弧脉冲校准完毕`);
       };
       return;
     }
 
-    // TAB 3: 四维深度调参工坊
+    // TAB 3: 四维调参
     if (this.tab === 'tune') {
       const t = store.get('suitTune', { thrust: 65, mass: 55, power: 70, damping: 50 });
       v.innerHTML = `
         <div class="pad">
+          ${topNav}
           <div class="card" style="padding:12px">
             <div class="eyebrow">WORKSHOP // TELEMETRY TUNING</div>
             <div style="font-family:var(--font-serif);font-size:15px;font-weight:700;margin:6px 0">🎚 战甲动力与装甲四维调参</div>
-            <div class="hint" style="margin-bottom:12px">实时调配战甲矢量喷口推力、外层钛金装甲厚度、反应堆分流比率与惯性阻尼系统。</div>
-
-            <!-- 动态微型预览视口 -->
-            <div class="mk-schematic-wrap" style="height:190px">
-              <div class="mk-grid-bg"></div>
-              ${markWire('#35d0ff', 95, 'core')}
-            </div>
-
+            <div class="mk-schematic-wrap" style="height:190px"><div class="mk-grid-bg"></div>${markWire('#35d0ff', 95, 'core')}</div>
             <div class="tune-row" style="margin-top:14px">
               <label>推进器矢量喷流 (Thrust Output) <span id="tn_t" style="color:var(--cyan);font-weight:700">${t.thrust}%</span></label>
               <input type="range" id="tn_thrust" min="10" max="100" value="${t.thrust}">
@@ -18849,41 +18834,33 @@ apps.armory = {
               <label>高空超音速惯性阻尼 (Inertial Dampers) <span id="tn_d" style="color:var(--cyan);font-weight:700">${t.damping || 50}%</span></label>
               <input type="range" id="tn_damping" min="10" max="100" value="${t.damping || 50}">
             </div>
-
             <div class="card" style="border-color:var(--gold);padding:10px;margin-top:10px;background:var(--panel2)">
               <h3 style="color:var(--gold);margin:0 0 6px;font-size:12px">◉ 托尼的实时技术通讯</h3>
               <div class="story" style="font-size:12.5px" id="tn_say">${fmt(TUNE_SNARK[Math.floor(Math.random() * TUNE_SNARK.length)])}</div>
             </div>
           </div>
-          
-          <div class="seg" style="margin-top:10px;flex-wrap:wrap">
-            ${segBtn('hall','🏛 陈列室')}${segBtn('suit','🔬 核心蓝图')}${segBtn('tune','🎚 四维调参')}${segBtn('rd','🧪 协作研发')}${segBtn('items','🧰 物品仓')}
-          </div>
         </div>`;
 
-      v.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { self.tab = b.dataset.t; self.render(v); });
-
-      const syncTuneUI = () => {
+      v.querySelectorAll('[data-t]').forEach(b => b.onclick = (e) => { e.stopPropagation(); self.tab = b.dataset.t; self.render(v); v.scrollTop = 0; });
+      const syncTune = () => {
         store.set('suitTune', t);
-        const sayEl = v.querySelector('#tn_say');
-        if (sayEl && Math.random() < 0.35) {
-          sayEl.innerHTML = fmt(TUNE_SNARK[Math.floor(Math.random() * TUNE_SNARK.length)]);
-        }
+        const say = v.querySelector('#tn_say');
+        if (say && Math.random() < 0.35) say.innerHTML = fmt(TUNE_SNARK[Math.floor(Math.random() * TUNE_SNARK.length)]);
       };
-
-      v.querySelector('#tn_thrust').oninput = e => { t.thrust = +e.target.value; v.querySelector('#tn_t').textContent = t.thrust + '%'; syncTuneUI(); };
-      v.querySelector('#tn_mass').oninput = e => { t.mass = +e.target.value; v.querySelector('#tn_m').textContent = t.mass + '%'; syncTuneUI(); };
-      v.querySelector('#tn_power').oninput = e => { t.power = +e.target.value; v.querySelector('#tn_p').textContent = t.power + '%'; syncTuneUI(); };
-      v.querySelector('#tn_damping').oninput = e => { t.damping = +e.target.value; v.querySelector('#tn_d').textContent = t.damping + '%'; syncTuneUI(); };
+      v.querySelector('#tn_thrust').oninput = e => { t.thrust = +e.target.value; v.querySelector('#tn_t').textContent = t.thrust + '%'; syncTune(); };
+      v.querySelector('#tn_mass').oninput = e => { t.mass = +e.target.value; v.querySelector('#tn_m').textContent = t.mass + '%'; syncTune(); };
+      v.querySelector('#tn_power').oninput = e => { t.power = +e.target.value; v.querySelector('#tn_p').textContent = t.power + '%'; syncTune(); };
+      v.querySelector('#tn_damping').oninput = e => { t.damping = +e.target.value; v.querySelector('#tn_d').textContent = t.damping + '%'; syncTune(); };
       return;
     }
 
-    // TAB 4: 协作研发模块
+    // TAB 4: 协作研发
     if (this.tab === 'rd') {
       const rd = a.rd || { module: null, progress: 0, log: [] };
       const done = a.done || [];
       v.innerHTML = `
         <div class="pad">
+          ${topNav}
           <div class="card" style="padding:12px">
             <div class="eyebrow">CO-LAB // JOINT ENGINEERING</div>
             <div style="font-family:var(--font-serif);font-size:15px;font-weight:700;margin:6px 0">🧪 斯塔克协同研发实验室</div>
@@ -18905,85 +18882,47 @@ apps.armory = {
               <h3 style="margin:0 0 8px;font-size:13px">◉ 研发工程日志</h3>
               ${rd.log.slice(-5).map(l => `<div class="hint" style="line-height:1.6">· ${esc(l)}</div>`).join('')}
             </div>` : ''}
-          <div class="seg" style="margin-top:10px;flex-wrap:wrap">
-            ${segBtn('hall','🏛 陈列室')}${segBtn('suit','🔬 核心蓝图')}${segBtn('tune','🎚 四维调参')}${segBtn('rd','🧪 协作研发')}${segBtn('items','🧰 物品仓')}
-          </div>
         </div>`;
 
-      v.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { self.tab = b.dataset.t; self.render(v); });
-
+      v.querySelectorAll('[data-t]').forEach(b => b.onclick = (e) => { e.stopPropagation(); self.tab = b.dataset.t; self.render(v); v.scrollTop = 0; });
       v.querySelectorAll('[data-rds]').forEach(el => el.onclick = () => {
-        const aa = armorData();
-        aa.rd = { module: el.dataset.rds, progress: 0, log: (aa.rd && aa.rd.log) || [] };
-        store.set('armor', aa);
-        toast('立项已下发，工作台伺服就绪');
-        self.render(v);
+        const aa = armorData(); aa.rd = { module: el.dataset.rds, progress: 0, log: (aa.rd && aa.rd.log) || [] };
+        store.set('armor', aa); toast('立项已下发'); self.render(v);
       });
-
       v.querySelectorAll('[data-rdp]').forEach(el => el.onclick = async () => {
-        const aa = armorData();
-        const id = el.dataset.rdp;
-        const mod = RD_MODULES.find(x => x.id === id);
+        const aa = armorData(); const id = el.dataset.rdp; const mod = RD_MODULES.find(x => x.id === id);
         aa.rd.progress = Math.min(100, (aa.rd.progress || 0) + 25);
         aa.rd.log = aa.rd.log || [];
-        
-        const logLine = nowTime() + ` · [${mod.name}] 回路增益测试通过，当前装配进度 ${aa.rd.progress}%`;
-        aa.rd.log.push(logLine);
-
+        aa.rd.log.push(nowTime() + ` · [${mod.name}] 回路测试通过，装配进度 ${aa.rd.progress}%`);
         if (aa.rd.progress >= 100) {
-          aa.done = aa.done || [];
-          if (!aa.done.includes(id)) aa.done.push(id);
+          aa.done = aa.done || []; if (!aa.done.includes(id)) aa.done.push(id);
           aa.rd.module = null;
-          addLabItem({
-            id: 'mod_' + id,
-            name: '辅助模块 · ' + mod.name,
-            desc: mod.desc + '（由托尼在4号台激光刻录“T.S. & Partner”完成下线验证）'
-          });
-          toast(`🎉 ${mod.name} 研发完成！已移入实验室物品`);
-        } else {
-          toast(`进度更新：${aa.rd.progress}%`);
-        }
-        store.set('armor', aa);
-        self.render(v);
+          addLabItem({ id: 'mod_' + id, name: '辅助模块 · ' + mod.name, desc: mod.desc });
+          toast(`🎉 ${mod.name} 研发完成！`);
+        } else toast(`进度：${aa.rd.progress}%`);
+        store.set('armor', aa); self.render(v);
       });
       return;
     }
 
-    // TAB 5: 物品仓
+    // TAB 5: 物品仓（纯粹陈列纪念品，移除无用的佩戴/携带机制）
     const items = labItems();
     v.innerHTML = `
       <div class="pad">
+        ${topNav}
         <div class="card" style="padding:12px">
           <div class="eyebrow">LAB INVENTORY</div>
           <div style="font-family:var(--font-serif);font-size:15px;font-weight:700;margin:6px 0">🧰 实验室专属物品栏</div>
-          <div class="hint" style="margin-bottom:10px">在此装备的道具将在世界线剧情与推演行动中自动生效。</div>
+          <div class="hint" style="margin-bottom:10px">收录你在世界线探索与研发中留下的纪念物品与信物。</div>
           ${items.map(it => `
             <div class="cap-card">
-              <div style="display:flex;align-items:center;gap:8px">
-                <b style="font-family:var(--font-serif)">${esc(it.name)}</b>
-                ${store.get('useItem', null) === it.id ? '<span class="tag gold">已随身携带</span>' : ''}
-              </div>
-              <div class="hint" style="margin-top:5px">${esc(it.desc)}</div>
-              <div class="row" style="margin-top:8px">
-                <button class="btn sm" data-use="${it.id}">
-                  ${store.get('useItem', null) === it.id ? '收起放回储物柜' : '随身佩戴 / 装备'}
-                </button>
-              </div>
+              <b style="font-family:var(--font-serif);color:var(--text)">${esc(it.name)}</b>
+              <div class="hint" style="margin-top:5px;line-height:1.6">${esc(it.desc)}</div>
             </div>`).join('')}
-        </div>
-        <div class="seg" style="margin-top:10px;flex-wrap:wrap">
-          ${segBtn('hall','🏛 陈列室')}${segBtn('suit','🔬 核心蓝图')}${segBtn('tune','🎚 四维调参')}${segBtn('rd','🧪 协作研发')}${segBtn('items','🧰 物品仓')}
         </div>
       </div>`;
 
-    v.querySelectorAll('[data-t]').forEach(b => b.onclick = () => { self.tab = b.dataset.t; self.render(v); });
-    v.querySelectorAll('[data-use]').forEach(el => el.onclick = () => {
-      const cur = store.get('useItem', null);
-      const id = el.dataset.use;
-      store.set('useItem', cur === id ? null : id);
-      toast(cur === id ? '已收起' : '已装备 · 世界线行动将自动挂载该物品');
-      self.render(v);
-    });
+    v.querySelectorAll('[data-t]').forEach(b => b.onclick = (e) => { e.stopPropagation(); self.tab = b.dataset.t; self.render(v); v.scrollTop = 0; });
   }
 };
 
@@ -19013,46 +18952,109 @@ apps.mail={title:'邮件',account:'user',folder:'in',cur:null,search:'',
     let list=all.filter(m=>m.owner===this.account);
     list=list.filter(m=>this.folder==='star'?(m.star&&m.box!=='trash'):((m.box||'in')===this.folder));
     if(this.search)list=list.filter(m=>(m.subject+m.from+m.to+m.body).toLowerCase().includes(this.search.toLowerCase()));
-    const unread=all.filter(m=>m.owner===this.account&&m.box==='in'&&m.unread).length;
+        const unread=all.filter(m=>m.owner===this.account&&m.box==='in'&&m.unread).length;
+    self._selectedMails = self._selectedMails || new Set();
+
     v.innerHTML=`<div class="pad">
       <div class="card" style="padding:12px"><div class="row" style="margin-bottom:9px">
         <button class="btn ${this.account==='user'?'':'ghost'} sm" data-ac="user">👤 我的邮箱</button>
         <button class="btn ${this.account==='tony'?'gold':'ghost'} sm" data-ac="tony">⚙ 托尼邮箱</button></div>
-        <div class="mini" style="margin-bottom:9px">${esc(MAIL_ACCOUNTS[this.account])} · 未读 ${unread} 封${this.account==='tony'?' · <b>你有整理托尼邮件的权限</b>（归档、标记、代拟回复）':''}</div>
+        <div class="mini" style="margin-bottom:9px">${esc(MAIL_ACCOUNTS[this.account])} · 未读 ${unread} 封${this.account==='tony'?' · <b>你有整理托尼邮件的权限</b>':''}</div>
         <div class="seg" style="margin:0;flex-wrap:wrap">${MAIL_FOLDERS.map(([k,n])=>`<button data-f="${k}" class="${this.folder===k?'on':''}">${n}</button>`).join('')}</div>
-        <div class="row" style="margin-top:9px"><input id="ml_search" class="inp" style="flex:1" placeholder="🔍 搜索邮件" value="${esc(this.search)}"><button class="btn ghost sm" id="ml_fts" style="flex:0 0 60px" title="IndexedDB 全站全文检索">全站</button><button class="btn ghost sm" id="ml_rf" style="flex:0 0 60px">刷新</button></div>
+        <div class="row" style="margin-top:9px"><input id="ml_search" class="inp" style="flex:1" placeholder="🔍 搜索邮件" value="${esc(this.search)}"><button class="btn ghost sm" id="ml_fts" style="flex:0 0 60px">全站</button><button class="btn ghost sm" id="ml_rf" style="flex:0 0 60px">刷新</button></div>
       </div>
+
+      <!-- 多封批量管理控制栏 -->
+      ${list.length ? `
+        <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 12px;background:var(--panel2);border:1px solid var(--line);border-radius:10px;margin-bottom:8px">
+          <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;user-select:none">
+            <input type="checkbox" id="ml_select_all" ${self._selectedMails.size === list.length && list.length > 0 ? 'checked' : ''} style="accent-color:var(--cyan)">
+            <span>全选本页 (${self._selectedMails.size}/${list.length})</span>
+          </label>
+          <div style="display:flex;gap:6px">
+            <button class="btn sm red ghost" id="ml_batch_del" ${self._selectedMails.size ? '' : 'disabled style="opacity:.4"'} style="padding:3px 9px;font-size:11px">
+              🗑 批量删除 (${self._selectedMails.size})
+            </button>
+          </div>
+        </div>
+      ` : ''}
+
       ${this.account==='tony'?`<div class="card" style="padding:12px"><h3 style="margin-bottom:8px">◉ 整理托尼的收件箱</h3>
         <div class="row" style="margin-bottom:8px"><button class="btn ghost sm" id="ml_sort">🗂 一键智能整理</button><button class="btn ghost sm" id="ml_read">✓ 全部标已读</button></div>
-        <div class="row"><button class="btn ghost sm" id="ml_arch">📦 归档媒体来信</button><button class="btn ghost sm" id="ml_sum">📋 生成待办摘要</button></div>
-        <div class="hint" style="margin-top:8px">智能整理规则：董事会 → 星标；系统通知 → 已读；号角日报／媒体求证 → 归档并标注「公关部不予置评」。所有操作可逆。</div></div>`:''}
+        <div class="row"><button class="btn ghost sm" id="ml_arch">📦 归档媒体来信</button><button class="btn ghost sm" id="ml_sum">📋 生成待办摘要</button></div></div>`:''}
+
       <div class="card" style="padding:0;overflow:hidden">${list.length?list.map(m=>`
-        <div class="mail-row ${m.unread&&m.box==='in'?'unread':''}" data-id="${m.id}">
-          <div style="flex:1;min-width:0"><div class="sub">${m.star?'⭐ ':''}${esc(m.subject)}</div>
-            <div class="fr">${esc(m.from)} → ${esc(m.to)}</div><div class="prev">${esc((m.body||'').replace(/\n/g,' ').slice(0,60))}</div></div>
-          <div style="text-align:right;flex-shrink:0"><div class="fr">${esc(m.time||'')}</div>
-            ${m.tag?`<span class="tag">${esc(m.tag)}</span>`:''}
-            <div style="margin-top:6px"><span class="chip" data-quick="${m.id}" style="margin:0">⇄ 转给托尼</span></div></div></div>`).join(''):'<div class="empty">此文件夹暂无邮件。<br>点右上角「写邮件」或下方「刷新」。</div>'}</div>
+        <div class="mail-row ${m.unread&&m.box==='in'?'unread':''}" data-id="${m.id}" style="display:flex;align-items:center;gap:10px">
+          <input type="checkbox" data-mail-chk="${m.id}" ${self._selectedMails.has(m.id)?'checked':''} style="accent-color:var(--cyan);width:16px;height:16px;flex-shrink:0;cursor:pointer" onclick="event.stopPropagation()">
+          <div style="flex:1;min-width:0;cursor:pointer">
+            <div class="sub">${m.star?'⭐ ':''}${esc(m.subject)}</div>
+            <div class="fr">${esc(m.from)} → ${esc(m.to)}</div>
+            <div class="prev">${esc((m.body||'').replace(/\n/g,' ').slice(0,60))}</div>
+          </div>
+          <div style="text-align:right;flex-shrink:0;display:flex;flex-direction:column;align-items:flex-end">
+            <div class="fr" style="font-size:10px">${esc(m.time||'')}</div>
+            <div style="margin-top:4px;display:flex;align-items:center;gap:4px">
+              <span class="chip" data-quick="${m.id}" style="margin:0;font-size:10px">转托尼</span>
+              <button class="btn ghost sm" data-single-del-mail="${m.id}" style="padding:2px 6px;font-size:11px;color:var(--red);border-color:transparent" title="删除单封">🗑</button>
+            </div>
+          </div>
+        </div>`).join(''):'<div class="empty">此文件夹暂无邮件。</div>'}</div>
+
       <div class="card" style="margin-top:12px"><h3>◉ 收取新邮件</h3>
-    <div class="row" style="align-items:center;margin-bottom:8px">
-      <span class="hint" style="flex:0 0 auto">每次生成</span>
-      <select id="ml_count" class="inp" style="flex:1">
-        ${[1,2,3,5,8,10].map(n=>`<option value="${n}" ${n===store.get('mailCount',2)?'selected':''}>${n} 封</option>`).join('')}
-      </select>
-    </div>
-    <div class="row"><button class="btn" id="ml_fetch_new">📨 收取新邮件</button><button class="btn ghost sm" id="ml_seed_me">✉️ 写一封我的私人邮件</button></div>
-    <div class="hint" style="margin-top:8px">来源覆盖：我的邮箱、托尼邮箱、斯塔克工业各部门、神盾局、号角日报、佩珀、罗迪、贾维斯/星期五等。<br>回复某封邮件后，对应发件人会在数秒内自动追加一条后续回复（邮件链式对话）。</div></div>
-  <div class="hint" style="text-align:center;margin-top:10px">${en('\'Inbox zero\' is a myth.')} · 任意邮件都可像Twitter一样转载，随时转给托尼并附言。</div>
-</div>`;
-v.querySelectorAll('[data-ac]').forEach(b=>b.onclick=()=>{self.account=b.dataset.ac;self.cur=null;self.render(v);});
-v.querySelectorAll('[data-f]').forEach(b=>b.onclick=()=>{self.folder=b.dataset.f;self.cur=null;self.render(v);});
-v.querySelector('#ml_search').oninput=e=>{self.search=e.target.value;const pos=e.target.selectionStart;self.render(v);const i=v.querySelector('#ml_search');i.focus();try{i.setSelectionRange(pos,pos);}catch(_){}};
-v.querySelectorAll('#ml_rf, #ml_fetch_new').forEach(btn => { btn.onclick = () => self.refresh(v); });
-    v.querySelector('#ml_count').onchange=e=>{store.set('mailCount',+e.target.value||2);};
-    v.querySelector('#ml_seed_me').onclick=()=>self.seedFromMe(v);
-    v.querySelector('#ml_fts').onclick=()=>{ftIndexAll();openFTSearch();};
-    v.querySelectorAll('[data-id]').forEach(el=>el.onclick=e=>{if(e.target.closest('[data-quick]'))return;self.cur=el.dataset.id;self.render(v);});
-    v.querySelectorAll('[data-quick]').forEach(el=>el.onclick=e=>{e.stopPropagation();const m=mailAll().find(x=>x.id===el.dataset.quick);if(m)repostToTony('邮件 · '+m.subject,m.body);});
+        <div class="row" style="align-items:center;margin-bottom:8px">
+          <span class="hint" style="flex:0 0 auto">每次生成</span>
+          <select id="ml_count" class="inp" style="flex:change = () => {
+        if (selAll.checked) list.forEach(m => self._selectedMails.add
+      };
+    }
+
+    v.querySelectorAll('[data-mail-chk]').forEach(chk => {
+      chk..checked) self._selectedMails.add(id);
+        else self._selectedMails.delete(('[data-single-del-mail]').forEach(btn => {
+      btn.onclick = (e) => = mailAll();
+        const target = allM.find(x => x.id === id);
+        if (!target) return;
+        if (target.box === 'trash') {
+          if (!confirm('彻底删除此邮件？不可撤销。')) return;
+          mailSave(allM.filter(x => x.id !== id));
+        } else {
+          target.box = 'trash';
+          mailSave(allM);
+        }
+        self._selectedMails.delete(id);
+        toast('邮件已移入废纸篓');
+        self.render(v);
+      };
+    });
+
+    // 多封批量删除
+    const batchBtn = v.querySelector('#ml_batch_del');
+    if (batchBtn) {
+      batchBtn.onclick = () => {
+        if (!self._selectedMails.size) return;
+        if (!confirm(`确定将选中的 ${self._selectedMails.size} 封邮件删除？`)) return;
+        const allM = mailAll();
+        allM.forEach(m => {
+          if (self._selectedMails.has(m.id)) {
+            if (m.box === 'trash') m._permanentDel = true;
+            else m.box = 'trash';
+          }
+        });
+        const finalM = allM.filter(x => !x._permanentDel);
+        mailSave(finalM);
+        self._selectedMails.clear();
+        toast('批量操作成功');
+        self.render(v);
+      };
+    }
+
+    v.querySelectorAll('[data-id]').forEach(el => el.onclick = (e) => {
+      if (e.target.closest('[data-quick]') || e.target.closest('[data-single-del-mail]') || e.target.closest('[data-mail-chk]')) return;
+      self.cur = el.dataset.id; self.render(v);
+    });
+    v.querySelectorAll('[data-quick]').forEach(el => el.onclick = e => {
+      e.stopPropagation(); const m = mailAll().find(x => x.id === el.dataset.quick); if (m) repostToTony('邮件 · ' + m.subject, m.body);
+    });
     if(this.account==='tony'){
       v.querySelector('#ml_sort').onclick=()=>self.sortTony(v);
       v.querySelector('#ml_read').onclick=()=>{const l=mailAll();l.forEach(m=>{if(m.owner==='tony'&&m.box==='in')m.unread=false;});mailSave(l);self.render(v);toast('已全部标为已读');};
@@ -28709,13 +28711,16 @@ apps.briefing={title:'今日简报',render(v){
     ...(env.length?env.map(x=>item('🛰','最近环境微日志 · '+x.x,x.t,'terminal')):[]),
     ...ms.slice(-3).map(k=>{const t=AFF_TIERS.find(x=>x.key===k);return t?item(t.emoji,'里程碑 · '+t.name+'（'+t.en+'）','已跨档解锁：专属小剧场 / 托尼来信 / 实验室物品','theater','gold'):'';})
   ];
+    const seenEventsSet = new Set((BriefData.seen().events || []));
+  const unhandledCrises = ev.filter(e => (e.type==='brief'||e.type==='crisis') && !seenEventsSet.has(e.id));
+
   const todo=[
     mails.length?item('✉️','未读邮件 '+mails.length+' 封','最新：'+mails[0].subject+' · 点进去可直接标已读','mail'):'',
     np?item('𝕏','新推文 '+np+' 条','公众舆论与转载动态，看看谁又在 @ 斯塔克工业','twitter'):'',
     ng?item('🛡️','复联频道 '+ng+' 条新消息','频道里有新的战术通讯或讨论',f.groupUnlocked?'avengers':'briefing'):'',
     caps.length?item('⏳','时间胶囊解封 '+caps.length+' 枚','设定开启年份已到：工作笔记 → 时间胶囊可读','notes'):'',
     cal.length?item('📅','今天的日程 '+cal.length+' 项',cal.slice(0,2).map(x=>x.t).join(' · '),'calendar'):'',
-    ...ev.filter(e=>e.type==='brief'||e.type==='crisis').slice(0,2).map(e=>item('⚠️','需要留意 · '+e.title,e.detail,e.target||'mail','gold'))
+    ...unhandledCrises.slice(0,2).map(e=>item('⚠️','需要留意 · '+e.title,e.detail,e.target||'mail','gold'))
   ].filter(Boolean);
   v.innerHTML=`<div class="pad">
     <div class="br-hero">
