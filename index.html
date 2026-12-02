@@ -372,9 +372,11 @@ body.theme-light .bub.me{background:linear-gradient(135deg,#0e7fb8,#0a5f8a);colo
 .post .ft span{cursor:pointer;}
 .post .ft span.on{color:var(--gold);}
 /* ★ 信息流 / 主页头像：强制正圆。任何设备、任何尺寸的头像原图（含非正方形照片）
-   都以 aspect-ratio + overflow:hidden + object-fit:cover 三重保证绝不拉伸成椭圆 */
+   都以 aspect-ratio + overflow:hidden 保证绝不拉伸成椭圆；
+   object-fit 不在此处硬性覆盖，由 AssetUtil.getAvatarInner 按图片特征智能选择
+   （透明边距图→contain 完整显示；实心照片→cover 填满） */
 .post .h .av{border-radius:50%!important;aspect-ratio:1/1!important;overflow:hidden;}
-.post .h .av img{width:100%!important;height:100%!important;aspect-ratio:1/1!important;object-fit:cover!important;border-radius:inherit!important;}
+.post .h .av img{width:100%!important;height:100%!important;aspect-ratio:1/1!important;border-radius:inherit!important;}
 .cmt{font-size:12.5px;line-height:1.6;padding:4px 0;color:var(--text);font-family:var(--font-serif);opacity:0.92;}
 .cmt b{color:var(--cyan);}
 .cmtbox{display:flex;gap:6px;margin-top:8px;}
@@ -11645,18 +11647,69 @@ function socialDeriveHandle(name){
   const h=String(name||'').replace(/[^\u4e00-\u9fa5A-Za-z0-9_]/g,'').toLowerCase().slice(0,12);
   return h?'@'+h:'';
 }
-/* ★ 判断某条评论是否出自帖子主人本人（中文名或英文名命中都算） */
-function socialIsPostOwner(user,ownerName){
+/* ★ 评论者名归一化：忽略大小写、空格、@、下划线、连字符、间隔号
+   （Tony Stark / TonyStark / @tony_stark / 托尼·斯塔克 都能对上） */
+function socialNormId(s){
+  return String(s||'').toLowerCase().replace(/[\s@_.\-·'''`´]/g,'');
+}
+/* ★ 判断某条评论是否出自帖子主人本人：
+   中文名、英文名（有无空格）、@handle、去前缀后完全一致都算 */
+function socialIsPostOwner(user,ownerName,ownerHandle){
   if(!user||!ownerName)return false;
-  if(String(user).trim()===String(ownerName).trim())return true;
+  const u=socialNormId(user);
+  if(!u)return false;
+  if(u===socialNormId(ownerName))return true;
   const en=(WORLD.cast[ownerName]||{}).en;
-  return !!en&&String(user).replace(/^@/,'').trim()===String(en).trim();
+  if(en&&u===socialNormId(en))return true;
+  if(ownerHandle&&u===socialNormId(ownerHandle))return true;
+  return false;
 }
 /* ★ 帖主徽标：评论区里帖主本人的发言不再是「普通评论」 */
-function socialOwnerBadge(user,ownerName){
-  return socialIsPostOwner(user,ownerName)
+function socialOwnerBadge(user,ownerName,ownerHandle){
+  return socialIsPostOwner(user,ownerName,ownerHandle)
     ?'<span style="font-size:9px;color:var(--gold);border:1px solid rgba(245,185,66,.5);background:rgba(245,185,66,.1);border-radius:5px;padding:0 4px;margin-left:5px;vertical-align:1.5px;letter-spacing:1px;font-weight:700">帖主</span>'
     :'';
+}
+/* ★ 评论展示视图：统一补全回复链。
+   追评（帖主评论）必带「↳ 回复 @该评论人」标识：
+   ① 有 replyTo 记录 → 直接用；
+   ② 正文以 @某评论者 开头 → 识别为回复并剥掉前缀；
+   ③ 正文里 @了本帖其他评论者 → 视为回复 TA；
+   ④ 帖主追评仍无目标 → 默认回应最近一条非帖主评论。 */
+function socialCmtView(post,comments,ci){
+  const cm=comments[ci];
+  const owner=socialIsPostOwner(cm.user,post.name,post.handle);
+  let text=String(cm.text||'');
+  let target=cm.replyTo?String(cm.replyTo).replace(/^@/,'').trim():'';
+  const isOtherCommenter=nm=>{
+    if(socialNormId(nm)===socialNormId(cm.user))return false;
+    if(socialIsPostOwner(nm,post.name,post.handle))return true; // @帖主本人也算回复
+    return comments.some((c,j)=>j!==ci&&socialNormId(c&&c.user)===socialNormId(nm));
+  };
+  if(!target){
+    const m=text.match(/^@([A-Za-z0-9_.\-\u4e00-\u9fa5]{1,24})(?=[\s，,：:、!！?？]|$)/);
+    if(m&&isOtherCommenter(m[1])){
+      target=m[1];
+      text=text.slice(m[0].length).trim();
+    }
+  }
+  if(!target){
+    const m2=text.match(/@([A-Za-z0-9_.\-\u4e00-\u9fa5]{2,24})/);
+    if(m2&&isOtherCommenter(m2[1])){
+      target=m2[1];
+      // 去掉正文里这处 @提及，避免与 ↳ 标识重复
+      text=text.replace(m2[0],'').replace(/\s{2,}/g,' ').trim();
+    }
+  }
+  if(!target&&owner){
+    for(let j=ci-1;j>=0;j--){
+      if(comments[j]&&!socialIsPostOwner(comments[j].user,post.name,post.handle)){
+        target=String(comments[j].user).replace(/^@/,'');
+        break;
+      }
+    }
+  }
+  return {owner,target,text};
 }
 /* 帖子合法性总闸 */
 function socialAcceptPost(name,handle,text){
@@ -11868,7 +11921,7 @@ function socialApp(platform,title,hasImg){
         ${hasImg?(p.img?`<img src="${esc(p.img)}">`:(p.imgPrompt?`<div data-gen="${i}" style="aspect-ratio:1.4;background:var(--panel2);border-radius:12px;display:flex;align-items:center;justify-content:center;flex-direction:column;gap:6px;color:var(--muted);cursor:pointer;margin-bottom:10px"><div style="font-size:28px">🖼️</div><div style="font-size:12px">点击生成配图</div></div>`:'')):''}
         <div class="tx">${fmt(p.text)}</div>
         <div class="ft"><span data-like="${i}" class="${p.liked?'on':''}">♡ ${p.likes||0}</span><span data-comment-open="${i}" style="cursor:pointer" title="点击为本帖新增评论与帖主随机追评（数量跟随「每帖评论」设定）">💬 ${(p.comments||[]).length}</span><span data-repost="${i}" style="margin-left:auto;color:var(--cyan)">⇄ 转载给托尼</span></div>
-        ${(p.comments||[]).map((cm,ci)=>`<div class="cmt" data-reply="${i}:${ci}" title="双击追评" style="cursor:pointer">${cm.replyTo?`<span class="hint" style="font-size:10.5px">↳ 回复 @${esc(cm.replyTo)}</span><br>`:''}<b data-profile="${i}" style="cursor:pointer;${socialIsPostOwner(cm.user,p.name)?'color:var(--gold)':''}" title="查看 ${esc(cm.user)} 的主页">${esc(cm.user)}</b>${socialOwnerBadge(cm.user,p.name)} ${esc(cm.text)}<button class="cmt-del" data-del-cmt="${i}:${ci}" title="删除这条评论" style="margin-left:6px">×</button></div>`).join('')}
+        ${(p.comments||[]).map((cm,ci)=>{const cv=socialCmtView(p,p.comments||[],ci);return `<div class="cmt" data-reply="${i}:${ci}" title="双击追评" style="cursor:pointer">${cv.target?`<span class="hint" style="font-size:10.5px">↳ 回复 @${esc(cv.target)}</span><br>`:''}<b data-cprofile="${i}:${ci}" style="cursor:pointer;${cv.owner?'color:var(--gold)':''}" title="查看 ${esc(cm.user)} 的主页">${esc(cm.user)}</b>${socialOwnerBadge(cm.user,p.name,p.handle)} ${esc(cv.text)}<button class="cmt-del" data-del-cmt="${i}:${ci}" title="删除这条评论" style="margin-left:6px">×</button></div>`;}).join('')}
         <div class="cmtbox"><input placeholder="评论…" data-ci="${i}"><button data-cs="${i}">发</button></div>
       </div>`).join('');
             list.querySelectorAll('[data-gen]').forEach(el => el.onclick = async () => {
@@ -12036,11 +12089,11 @@ p2.comments.splice(pos,0,{user:u,text:x,replyTo:first?me:target.user});
           String(res).split('\n').filter(l=>l.includes('|||')).forEach(l=>{
             const[u,t]=l.split('|||').map(x=>x.trim());
             if(!u||!t||u===me||socialIsPlaceholder(u)||socialIsFallbackComment(t))return;
-            if(socialIsPostOwner(u,p2.name)){
+            if(socialIsPostOwner(u,p2.name,p2.handle)){
               // 帖主追评：挂在最近一条非帖主评论之后
               let target=null;
               for(let j=p2.comments.length-1;j>=0;j--){
-                if(!socialIsPostOwner(p2.comments[j].user,p2.name)){target=p2.comments[j].user;break;}
+                if(!socialIsPostOwner(p2.comments[j].user,p2.name,p2.handle)){target=p2.comments[j].user;break;}
               }
               p2.comments.push({user:p2.name,text:t,replyTo:target||null});
               added++;
@@ -12063,6 +12116,13 @@ p2.comments.splice(pos,0,{user:u,text:x,replyTo:first?me:target.user});
         const p=(store.posts()[platform]||[])[i];
         if(!p)return;
         openSocialProfile(p.name, platform);
+      });
+      // ★ 点击评论区用户名 → 打开该评论者的主页（而不是帖主的）
+      list.querySelectorAll('[data-cprofile]').forEach(el=>el.onclick=()=>{
+        const [pi,ci]=el.dataset.cprofile.split(':').map(Number);
+        const p=(store.posts()[platform]||[])[pi];
+        const cm=p&&(p.comments||[])[ci];
+        if(cm&&cm.user)openSocialProfile(cm.user, platform);
       });
  paintContactAvatars(list).catch(()=>{});
     };
@@ -12313,7 +12373,7 @@ function openSocialProfile(name, platform){
           </div>
           ${p.img?`<img src="${esc(p.img)}" style="width:100%;border-radius:10px;margin-bottom:8px;display:block">`:''}
           <div class="story" style="font-size:13px;line-height:1.75;margin:4px 0 8px;white-space:pre-wrap">${fmt(p.text)}</div>
-          ${(p.comments||[]).map(cm=>`<div style="font-size:12px;line-height:1.6;padding:3px 0;color:var(--text);opacity:.9">${cm.replyTo?`<span class="hint" style="font-size:10.5px">↳ 回复 @${esc(cm.replyTo)}</span> `:''}<b style="color:${socialIsPostOwner(cm.user,p.name)?'var(--gold)':'var(--cyan)'}">${esc(cm.user)}</b>${socialOwnerBadge(cm.user,p.name)} ${esc(cm.text)}</div>`).join('')}
+          ${(p.comments||[]).map((cm,ci)=>{const cv=socialCmtView(p,p.comments||[],ci);return `<div style="font-size:12px;line-height:1.6;padding:3px 0;color:var(--text);opacity:.9">${cv.target?`<span class="hint" style="font-size:10.5px">↳ 回复 @${esc(cv.target)}</span> `:''}<b style="color:${cv.owner?'var(--gold)':'var(--cyan)'}">${esc(cm.user)}</b>${socialOwnerBadge(cm.user,p.name,p.handle)} ${esc(cv.text)}</div>`;}).join('')}
         </div>`;
       }).join(''):'<div class="empty">TA 还没有在'+title+'发布过动态。</div>'}
     `;
@@ -12384,12 +12444,12 @@ function openSocialProfile(name, platform){
             let u=seg.slice(0,idx).replace(/^@/,'').trim();
             const t=seg.slice(idx+1).trim();
             if(!u||!t)return;
-            // 帖主本人的追评：记为 name，并尝试关联最近一条他人评论
-            const isSelf = (u===name) || (contact.en && u===contact.en) || (cast.en && u===cast.en);
+            // 帖主本人的追评：归一化识别（中文名 / 英文名 / @handle 都算）
+            const isSelf = socialIsPostOwner(u,name,post.handle);
             if(isSelf){
               // 帖主追评：回复最近一条非自己的评论（不局限第一条）
               let target=null;
-              for(let j=cmts.length-1;j>=0;j--){ if(cmts[j].user!==name && cmts[j].user!==contact.en && cmts[j].user!==cast.en){ target=cmts[j].user; break; } }
+              for(let j=cmts.length-1;j>=0;j--){ if(!socialIsPostOwner(cmts[j].user,name,post.handle)){ target=cmts[j].user; break; } }
               cmts.push({user:name,text:t,replyTo:target||null});
             }else if(u!==me&&!socialIsPlaceholder(u)&&!socialIsFallbackComment(t)){
               cmts.push({user:u,text:t});
@@ -16177,6 +16237,36 @@ const AssetUtil={
   MAX_WALL:3*1024*1024,   // 壁纸 3MB
   MAX_AVATAR:1*1024*1024, // 头像 1MB
   _memCache:{},           // 内存常驻缓存，0延迟同步读取
+  _fitCache:{},           // 头像适配方式缓存：dataUrl → 'contain' | 'cover'
+  /* ★ 智能头像适配：检测图片边缘是否透明。
+     圆形抠图 / 人像抠图（PNG 带透明边距）→ contain 完整显示，绝不被圆形容器裁出残缺弧线；
+     实心照片 → cover 填满圆形，符合常规观感。 */
+  async analyzeFit(dataUrl){
+    if(!dataUrl||typeof dataUrl!=='string'||!dataUrl.startsWith('data:image'))return 'cover';
+    if(this._fitCache[dataUrl])return this._fitCache[dataUrl];
+    const fit=await new Promise(res=>{
+      try{
+        const img=new Image();
+        img.onload=()=>{
+          try{
+            const s=24,cv=document.createElement('canvas');cv.width=s;cv.height=s;
+            const cx=cv.getContext('2d');
+            cx.clearRect(0,0,s,s);
+            cx.drawImage(img,0,0,s,s);
+            const d=cx.getImageData(0,0,s,s).data;
+            // 采样四角 + 四边中点共 8 个像素的 alpha
+            const pts=[[0,0],[s-1,0],[0,s-1],[s-1,s-1],[12,0],[12,s-1],[0,12],[s-1,12]];
+            let tp=0;pts.forEach(([x,y])=>{if(d[(y*s+x)*4+3]<20)tp++;});
+            res(tp>=3?'contain':'cover');
+          }catch(e){res('cover');}
+        };
+        img.onerror=()=>res('cover');
+        img.src=dataUrl;
+      }catch(e){res('cover');}
+    });
+    this._fitCache[dataUrl]=fit;
+    return fit;
+  },
   async pickImage(opts){
     opts=opts||{};
     return new Promise((res,rej)=>{
@@ -16203,6 +16293,7 @@ const AssetUtil={
   },
   async saveAsset(id,dataUrl){
     this._memCache[id]=dataUrl;
+    this.analyzeFit(dataUrl).catch(()=>{});
     await db.put('assets',{id,data:dataUrl,t:Date.now()});
   },
   async loadAsset(id){
@@ -16215,15 +16306,18 @@ const AssetUtil={
     delete this._memCache[id];
     await db.del('assets',id);
   },
-  // 预热所有头像到内存中（开屏时自动执行）
+  // 预热所有头像到内存中（开屏时自动执行），同时预分析适配方式
   async preloadAvatars(){
     try{
       const all=await db.all('assets');
+      const urls=[];
       (all||[]).forEach(row=>{
         if(row && row.id && row.data && row.id.startsWith('avatar:')){
           this._memCache[row.id]=row.data;
+          if(!this._fitCache[row.data])urls.push(this.analyzeFit(row.data).catch(()=>'cover'));
         }
       });
+      if(urls.length)await Promise.all(urls);
     }catch(e){}
   },
   // 核心：直接同步输出头像内容（有图直接出 <img>，无图出文字），0毫秒闪烁
@@ -16234,7 +16328,8 @@ const AssetUtil={
     const key = base.startsWith('avatar:') ? base : ('avatar:' + base);
     const cached = this._memCache[key] || this._memCache[nameOrKey];
     if(cached){
-      return `<img src="${cached}" style="width:100%;height:100%;object-fit:cover;border-radius:inherit;display:block;pointer-events:none">`;
+      const fit=this._fitCache[cached]==='contain'?'contain':'cover';
+      return `<img src="${cached}" style="width:100%;height:100%;object-fit:${fit};border-radius:inherit;display:block;pointer-events:none">`;
     }
     return esc(defaultChar || '?');
   }
@@ -16262,9 +16357,15 @@ async function paintContactAvatars(root){
     // 如果已经由 getAvatarInner 同步渲染了 img 标签，不再做异步背景替换，彻底杜绝闪烁！
     if (el.querySelector('img')) return;
     if (el.dataset.avatarApplied === data) return; // ✅ 防重判定：如果已经是这张图，不再触发 DOM 变更，彻底切断 MutationObserver 循环
-    
+
     el.style.backgroundImage = `url("${data}")`;
-    el.style.backgroundSize = 'cover';
+    // 智能适配：透明边距图（圆形抠图等）contain 完整显示，实心照片 cover 填满
+    el.style.backgroundSize = AssetUtil._fitCache[data]==='contain' ? 'contain' : 'cover';
+    if(!AssetUtil._fitCache[data]){
+      AssetUtil.analyzeFit(data).then(f=>{
+        if(f==='contain'&&el.dataset.avatarApplied===data)el.style.backgroundSize='contain';
+      }).catch(()=>{});
+    }
     el.style.backgroundPosition = 'center';
     el.style.backgroundRepeat = 'no-repeat';
     
