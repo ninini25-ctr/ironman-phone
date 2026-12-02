@@ -12380,13 +12380,40 @@ function getNextPendingAnchor(curAnchor) {
   return null;
 }
 
-// 蜘蛛侠机制 1：构建结构化双层锚点 Prompt（只传进度元数据，不传臃肿历史原文）
+// 蜘蛛侠机制 1：构建结构化双层锚点 Prompt（深度绑定世界书电影原著框架）
 function buildEventAnchorPrompt() {
   const anchors = normalizeAnchorList(store.get('wl_anchors', []));
   const cur = getCurrentAnchor();
   if (!cur) return '';
   const next = getNextPendingAnchor(cur);
   const s = store.state() || {};
+  const f = flags();
+
+  // 1. 从世界书中提取当前公元年所对应的原著电影阶段细节
+  let mcuMovieFramework = '';
+  try {
+    const allEvents = wbMerged().filter(x => x.cat === '事件');
+    // 优先提取完整的总纲，或匹配当前年份的事件条目
+    for (const ev of allEvents) {
+      const txt = String(ev.d || '');
+      // 提取符合当前年份的阶段文本段落
+      const stageRegex = new RegExp(`【阶段[一二三四五六七八九十\\d]+[·\\s]*${f.year}[^】]*】([\\s\\S]*?)(?=(?:【阶段|==|$))`, 'i');
+      const m = txt.match(stageRegex);
+      if (m && m[1]) {
+        mcuMovieFramework = `\n【当前公元年（${f.year} 年）原著电影剧情框架与场景细节（来自世界书 · 最高优先级执行）】：\n${m[0].trim()}\n`;
+        break;
+      }
+    }
+    // 兜底：若未按阶段正则切出，则提取包含当前年份关键词的事件条目
+    if (!mcuMovieFramework && allEvents.length) {
+      const matched = allEvents.find(x => String(x.t + x.d).includes(String(f.year)));
+      if (matched) {
+        mcuMovieFramework = `\n【当前公元年（${f.year} 年）原著电影剧情框架（来自世界书 · 最高优先级执行）】：\n${matched.d.slice(0, 1200)}\n`;
+      }
+    }
+  } catch (err) {
+    mcuMovieFramework = '';
+  }
 
   // 提取当前阶段已完成锚点标题列表（仅标题，常数级 token）
   const samePhaseAnchors = anchors.filter(a => a.phaseTitle === cur.phaseTitle);
@@ -12397,8 +12424,6 @@ function buildEventAnchorPrompt() {
   const minT = MIN_BEAT_TURNS;
   const maxT = Math.min(MAX_BEAT_TURNS, Math.max(minT, cur.maxTurns || 4));
 
-  // 过渡检测 + 时间跳跃分档。跨锚点第 1 回合不再强制「开篇先紧接上一幕结尾写 1~2 段余波」，
-  // 改为按真实间隔分档：跳跃档利落开场，连贯档最多 2 句 / 80 字轻量承接。
   const justSwitchedAnchor = !!(s._justFinishedAnchorTitle);
   const trans = wlTransitionRule(s);
 
@@ -12426,9 +12451,15 @@ function buildEventAnchorPrompt() {
   }
 
   return `
+【世界线原著电影主干框架绑定约束（最高优先级）】
+${mcuMovieFramework}
+【执行铁律】：
+1. 剧情推演必须严格遵循上述原著电影框架与宿命走向，大事件与核心冲突绝不偏移！
+2. 玩家的抉择与行动可以改变具体相处细节、对话台词、情感距离与局部事件的发展，但必须自然收束回大框架的主干节点！
+
 【世界线结构化进度元数据（常数级记忆 · 严禁违背）】
 · 当前宏阶段：${cur.phaseTitle}（${cur.phaseDesc || ''}）
-· 阶段节奏参考（不得与下方开篇规则冲突；时间跳跃是被允许的，不得以「连贯」为由强行承接）：${cur.pacing || '按事件节拍自然推进。'}
+· 阶段节奏参考：${cur.pacing || '按事件节拍自然推进。'}
 ${s._anchorTimeJump ? `· 时间跃迁：由 ${s._anchorTimeJump.fromY} 年 ${s._anchorTimeJump.fromM} 月 ${s._anchorTimeJump.fromD} 日推进至 ${s._anchorTimeJump.toY} 年 ${s._anchorTimeJump.toM} 月（间隔 ${s._anchorTimeJump.gapDays === null ? '未知' : s._anchorTimeJump.gapDays + ' 天'}）` : ''}
 ${pastEvents.length ? `· 往期重大历史回响：${pastEvents.join(' → ')}` : ''}
 ${doneTitles.length ? `· 本阶段已演完的锚点（严禁重新演）：${doneTitles.join('、')}` : ''}
@@ -15822,6 +15853,8 @@ async function paintContactAvatars(root){
   scope.querySelectorAll('[data-user-av="me"]').forEach(el => applyImg(el, userAvatarData));
   scope.querySelectorAll('.bubwrap.me > div > .user-av, .bubwrap.me .user-av').forEach(el => applyImg(el, userAvatarData));
   scope.querySelectorAll('.av-msg.me .av-av').forEach(el => applyImg(el, userAvatarData));
+ // FaceTime 玩家右上角画中画（挂断和通话中都会一直显示玩家头像）
+scope.querySelectorAll('#ft_user_pip').forEach(el => applyImg(el, userAvatarData));
   
   // 关系网雷达中心保留
   const relCenterCircle = scope.querySelector('.rel-center circle');
@@ -15885,32 +15918,27 @@ async function paintContactAvatars(root){
       }
     });
 
-       // FaceTime：严格限定仅当玩家当前正处于 FaceTime App 内且正在通话时，才给视频画面挂载对方头像
-    if (
-      apps.facetime &&
-      apps.facetime.peer === c.name &&
-      apps.facetime.inCall === true &&
-      currentApp === 'facetime'
-    ) {
-      // 精准限定：仅选取 FaceTime 视频画面中代表对方的那个大头像 `.av`
-      // 排除玩家画中画 `#ft_user_pip`、玩家气泡 `.user-av`、所有气泡内头像
-      const ftScope = scope.querySelector('#appBody') || scope;
-      ftScope.querySelectorAll('.av').forEach(el => {
-        // 玩家自身头像节点一律跳过
-        if (el.id === 'ft_user_pip') return;
-        if (el.classList.contains('user-av')) return;
-        if (el.hasAttribute('data-user-av')) return;
-        // 气泡内头像一律跳过（气泡内头像由短信 App 单独处理）
-        if (el.closest('.bubwrap')) return;
-        if (el.closest('.chatrow')) return;
-        if (el.closest('.post')) return;
-        if (el.closest('.rel-card')) return;
-        if (el.closest('.av-msg')) return;
-        if (el.closest('.av-chip-compact')) return;
-        // 剩余的才是 FaceTime 视频画面中代表对方的大头像
-        applyImg(el, data);
-      });
-    }
+      // FaceTime：对方大头像只要打开 FaceTime 就显示（无论是否正在通话）
+if (
+  apps.facetime &&
+  apps.facetime.peer === c.name &&
+  currentApp === 'facetime'
+) {
+  const ftScope = scope.querySelector('#appBody') || scope;
+  ftScope.querySelectorAll('.av').forEach(el => {
+    // 玩家画中画单独处理，气泡内头像跳过
+    if (el.id === 'ft_user_pip') return;
+    if (el.classList.contains('user-av')) return;
+    if (el.hasAttribute('data-user-av')) return;
+    if (el.closest('.bubwrap')) return;
+    if (el.closest('.chatrow')) return;
+    if (el.closest('.post')) return;
+    if (el.closest('.rel-card')) return;
+    if (el.closest('.av-msg')) return;
+    if (el.closest('.av-chip-compact')) return;
+    applyImg(el, data);
+  });
+}
 
     // 复仇者频道
     scope.querySelectorAll(`.av-chip-compact[data-avm="${esel}"] .ring`).forEach(el => applyImg(el, data));
@@ -18119,7 +18147,7 @@ apps.armory = {
       v.querySelectorAll('[data-m]').forEach(el => {
         const no = el.dataset.m;
         const m = MARKS.find(x => x.no === no);
-        if (m.year > f.year) return toast('该型号在 ' + m.year + ' 年方舟档案中尚未诞生');
+        if (m.year > f.year) return toast(`该型号将在 ${m.year} 年才研发问世（当前 ${f.year} 年 · 还需 ${m.year - f.year} 年）`);
         self.cur = no; self.tab = 'suit'; self.render(v);
       });
       return;
@@ -19491,6 +19519,7 @@ async startCall(v){
   const cleanLine = String(line || '喂？').replace(/[*"（）()]/g,'').trim() || '喂？';
   this.log.push({who, text: cleanLine});
   this.render(v);
+  paintContactAvatars(v).catch(() => {});
   this.resetSilenceTimer(v);
   
   // 后台静默刷新建议词，不阻塞当前点击
@@ -19505,10 +19534,22 @@ endCall(v){
   clearTimeout(this._silenceTimer);
   this._timer = null;
   this._silenceTimer = null;
+  const durationSec = this._seconds || 0;
   this._seconds = 0;
-  const h = store.get('ftHistory',[]);
-  h.push(nowTime() + ' 与 ' + this.peer + ' 视频通话结束');
-  store.set('ftHistory',h);
+
+  // 保存完整通话记录（含对话全过程）
+  if (this.log && this.log.length) {
+    const h = store.get('ftHistory', []);
+    h.unshift({
+      id: 'ft_' + Date.now(),
+      peer: this.peer,
+      time: nowTime(),
+      durationSec,
+      log: this.log.slice()  // 深拷贝完整对话流
+    });
+    store.set('ftHistory', h.slice(0, 50));
+  }
+
   toast('通话已挂断');
   this.render(v);
 },
@@ -19610,8 +19651,25 @@ async userSpeak(v, text){
       ` : ''}
 
       <div class="card" style="margin-top:8px;padding:10px">
-        <h3 style="margin:0 0 5px;font-size:12px">◉ 通话记录</h3>
-        <div class="mini">${store.get('ftHistory',[]).slice(-4).map(h=>esc(h)).join('<br>')||'暂无历史通话'}</div>
+        <h3 style="margin:0 0 5px;font-size:12px">◉ 通话记录 (点击查看全过程)</h3>
+        ${(() => {
+          const hist = store.get('ftHistory', []);
+          // 兼容旧版的纯字符串记录
+          const validHist = hist.filter(h => h && typeof h === 'object' && h.id);
+          if (!validHist.length) return '<div class="mini">暂无历史通话</div>';
+          return validHist.slice(0, 8).map(h => {
+            const mins = Math.floor((h.durationSec || 0) / 60);
+            const secs = (h.durationSec || 0) % 60;
+            const durTxt = mins > 0 ? `${mins}分${secs}秒` : `${secs}秒`;
+            return `<div class="mini" data-fthist="${h.id}" style="cursor:pointer;padding:5px 8px;margin:3px 0;background:var(--panel2);border-radius:6px;border-left:3px solid var(--cyan);transition:.15s">
+              <div style="display:flex;justify-content:space-between;align-items:center">
+                <b style="color:var(--text);font-size:11.5px">${esc(h.peer)}</b>
+                <span style="font-size:10px;color:var(--muted)">${esc(h.time)}</span>
+              </div>
+              <div style="font-size:10px;color:var(--muted);margin-top:2px">时长 ${durTxt} · ${(h.log || []).length} 条对话 · 点击查看全过程</div>
+            </div>`;
+          }).join('');
+        })()}
       </div>
     </div>`;
 
@@ -19621,6 +19679,56 @@ async userSpeak(v, text){
       else self.startCall(v);
     };
     v.querySelector('#ft_cap').onclick=()=>{self.caption=!self.caption;self.render(v);};
+
+// 通话记录详情弹窗
+    v.querySelectorAll('[data-fthist]').forEach(el => {
+      el.onclick = () => {
+        const id = el.dataset.fthist;
+        const rec = (store.get('ftHistory', []) || []).find(h => h && h.id === id);
+        if (!rec) return;
+        const mins = Math.floor((rec.durationSec || 0) / 60);
+        const secs = (rec.durationSec || 0) % 60;
+        const durTxt = mins > 0 ? `${mins} 分 ${secs} 秒` : `${secs} 秒`;
+        const d = modal(`
+          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
+            <h2 style="color:var(--cyan);margin:0;font-size:16px">📞 通话全过程 · ${esc(rec.peer)}</h2>
+            <button class="btn ghost sm" data-close style="padding:3px 9px;font-size:11px">关闭</button>
+          </div>
+          <div class="card" style="padding:10px;margin-bottom:10px;background:var(--panel2);border-left:3px solid var(--cyan)">
+            <div class="hint" style="font-size:11.5px">📅 时间：${esc(rec.time)}</div>
+            <div class="hint" style="font-size:11.5px;margin-top:3px">⏱ 时长：<b>${durTxt}</b> · 共 ${(rec.log || []).length} 条对话</div>
+          </div>
+          <div style="max-height:52vh;overflow-y:auto;padding:4px">
+            ${(rec.log || []).length ? (rec.log || []).map(l => `
+              <div style="display:flex;gap:8px;margin-bottom:8px;${l.who === '你' ? 'flex-direction:row-reverse' : ''}">
+                <div style="width:28px;height:28px;border-radius:50%;flex-shrink:0;background:${l.who === '你' ? 'linear-gradient(135deg,var(--cyan),#1479bd)' : 'linear-gradient(135deg,var(--cyan),var(--gold))'};color:#04121a;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700">${esc(String(l.who)[0] || '?')}</div>
+                <div style="flex:1;min-width:0;${l.who === '你' ? 'text-align:right' : ''}">
+                  <div style="font-size:10px;color:${l.who === '你' ? 'var(--cyan)' : 'var(--gold)'};font-weight:600;margin-bottom:2px">${esc(l.who)}</div>
+                  <div style="display:inline-block;max-width:85%;font-size:12.5px;line-height:1.55;padding:7px 11px;border-radius:12px;background:${l.who === '你' ? 'linear-gradient(135deg,#209cee,#1479bd)' : 'var(--panel2)'};color:${l.who === '你' ? '#fff' : 'var(--text)'};border:${l.who === '你' ? 'none' : '1px solid var(--line)'};text-align:left;word-break:break-word">${fmt(l.text)}</div>
+                </div>
+              </div>
+            `).join('') : '<div class="hint">这段通话没有留下对话内容。</div>'}
+          </div>
+          <div class="row" style="gap:6px;margin-top:10px">
+            <button class="btn sm" id="fth_copy">📋 复制全文</button>
+            <button class="btn ghost sm" id="fth_del" style="flex:0 0 64px;color:var(--red)">🗑 删除</button>
+          </div>
+        `);
+        d.querySelector('#fth_copy').onclick = () => {
+          const txt = `=== FaceTime 通话 · ${rec.peer} ===\n时间：${rec.time}\n时长：${durTxt}\n\n` +
+            (rec.log || []).map(l => `${l.who}: ${l.text}`).join('\n');
+          if (navigator.clipboard) navigator.clipboard.writeText(txt).then(() => toast('已复制通话全文'));
+        };
+        d.querySelector('#fth_del').onclick = () => {
+          if (!confirm('确定删除这条通话记录？')) return;
+          const arr = (store.get('ftHistory', []) || []).filter(h => h && h.id !== id);
+          store.set('ftHistory', arr);
+          d.remove();
+          toast('已删除');
+          self.render(v);
+        };
+      };
+    });
 
     if(self.inCall){
       v.querySelectorAll('[data-ftopt]').forEach(b=>{
@@ -19637,6 +19745,7 @@ async userSpeak(v, text){
       VoiceInput.attach(v.querySelector('#ft_mic'),v.querySelector('#ft_custom_in'),{});
       v.querySelector('#ft_custom_in').addEventListener('keydown', e=>{if(e.key==='Enter'){e.preventDefault();doSend();}});
     }
+setTimeout(() => paintContactAvatars(v).catch(() => {}), 30);
   },
 
   onBack(){
@@ -22119,9 +22228,11 @@ RESTRICTED ..... <span class="rd">${Math.floor(Math.random()*4)+2} items · NOT 
     toast('正在整理记录…');
     const sys=isH
       ? buildSystem('general',`你是哈皮·霍根。${castText('哈皮')}
-写一段工作笔记：条目式 6~8 条，每条以「· 」开头，含具体时间点。只记车、行程、等待、现场秩序、设备交接与自己的腹诽；绝不写老板私人情绪与私事。不说脏话。`)
+写一段完整的工作笔记：条目式 6~8 条，每条以「· 」开头，含具体时间点。只记车、行程、等待、现场秩序、设备交接与自己的腹诽；绝不写老板私人情绪与私事。不说脏话。
+【完整输出铁律】必须一次性输出完整笔记，所有条目写完整，最后一条必须带有自然句号收尾。严禁在半句处截断。`)
       : buildSystem('general',`你是 ${who}。${castText(f.ultronAfter?'星期五':'贾维斯')}
-严守保密铁律。输出一份系统日报，使用等宽对齐格式（如 "GRID ........... 99.97%"），8~12 行，含：电网负载、实验室能耗、访客权限变更、可公开日程、受限条目计数（只写「依权限未列出」）。不泄露任何受限内容本身。`);
+严守保密铁律。输出一份完整系统日报，使用等宽对齐格式（如 "GRID ........... 99.97%"），8~12 行，含：电网负载、实验室能耗、访客权限变更、可公开日程、受限条目计数（只写「依权限未列出」）。不泄露任何受限内容本身。
+【完整输出铁律】必须一次性输出完整日报，所有行写完整，最后一行必须自然收尾。严禁在半句处截断，严禁输出 \`\`\` 等多余标记。`);
     const fb=()=>isH
       ? `【${worldDate()} · 工作笔记】
 · 07:40 车已到位，后备箱放了备用西装（他没要求，我也没提）。
@@ -22141,7 +22252,14 @@ HVAC ........... 顶层 +0.5 ℃（按偏好调整）
 COFFEE CYCLES .. 4
 RESTRICTED ..... 3 items · NOT LISTED
 NOTE ........... ${f.ultronAfter?'本日报由 F.R.I.D.A.Y. 生成；J.A.R.V.I.S. 不再以此身份应答。':'系统正常，无需记录其它。'}`;
-    const r=cleanSlur(await ai([{role:'user',content:'请生成今天（'+f.era.name+'）的记录。'+(isH?'':'严守保密规则。')}],sys,fb,'story'));
+    // 使用 summary 通道（有 summaryTokens ≈ 3200 token 预算 + 自动截断续写），避免日报被腰斩
+    let r=cleanSlur(await ai([{role:'user',content:'请生成今天（'+f.era.name+'）的完整记录。'+(isH?'':'严守保密规则。')+'必须一次性完整写完所有条目/行，不要在半句处停止。'}],sys,fb,'summary'));
+    // 清理结尾可能残留的代码块标记
+    r = r.replace(/```+\s*$/g,'').replace(/\s+$/,'').trim();
+    // 若仍在半句处截断（无合理结尾符号），补上省略
+    if(!/[。！？\.\!\?」』）\)】\n\]a-zA-Z0-9]$/.test(r)){
+      r += '（记录已归档）';
+    }
     const a=store.get('notes',[]);
     a.unshift({id:'nt'+Date.now(),kind,title:(isH?'工作笔记':who+' 日报')+' · '+worldDate(),body:r,time:nowTime(),items:[]});
     store.set('notes',a.slice(0,80));
@@ -23471,37 +23589,151 @@ function rulesForPrompt(scope) {
   return out;
 }
 /* ============================================================
-   世界书（人物 / 事件 / 地点 / 技术 / 组织词条）
+   世界书 · 核心事件库（按原著电影阶段深度细化，绑定世界线框架）
    ============================================================ */
-const WB_BASE=[
-  {cat:'人物',t:'托尼·斯塔克',d:'1970 年生于曼哈顿。霍华德·斯塔克之子。斯塔克工业掌舵人、钢铁侠。三层人格：表演型外壳（嘴毒、自大、社交磁铁）、控制欲与不安全感（失眠、钯中毒、创伤后应激）、只对极少数人暴露的笨拙温柔。口头禅："I am Iron Man." 技术天才，会造任何东西，但修不好自己。'},
-  {cat:'人物',t:'小辣椒（佩珀·波茨）',d:'在本宇宙若存在，设定为托尼的老友兼下属，斯塔克工业 CEO／首席运营。1996 年起为托尼工作，从会计做到 CEO。负责把他的日程与烂摊子按优先级排好。格纹裙、草莓过敏、会开车但开不好。严禁写成恋人或暧昧对象。'},
-  {cat:'人物',t:'詹姆斯·罗德上校（罗迪）',d:'空军联络官、托尼的 oldest friend。战争机器。军人与商人之间的桥梁——替军方盯托尼，也替托尼挡军方。比托尼稳重，但会被他拖下水。'},
-  {cat:'人物',t:'J.A.R.V.I.S. → 幻视 → F.R.I.D.A.Y.',d:'奥创事件前：贾维斯在线，星期五未诞生，幻视不存在。事件后：贾维斯被撕碎又与心灵宝石融合成为幻视，不再直接回复；F.R.I.D.A.Y. 接管战甲系统，声音更轻更快，带爱尔兰尾音。'},
-  {cat:'人物',t:'初代复联',d:'史蒂夫·罗杰斯（美国队长，冰封 70 年后苏醒）、托尔（阿斯加德雷神）、布鲁斯·班纳（绿巨人，伽马辐射）、娜塔莎·罗曼诺夫（黑寡妇，前克格勃）、克林特·巴顿（鹰眼，神盾局特工）、托尼·斯塔克。纽约之战后才真正建立联系——此前彼此不熟。'},
-  {cat:'人物',t:'尼克·弗瑞',d:'神盾局局长，独眼。复仇者计划的发起人。"I\'m here to talk to you about the Avengers Initiative." 有自己的议程，从不全说实话。'},
-  {cat:'人物',t:'洛基',d:'托尔的养弟，阿斯加德王子。2012 年入侵地球的元凶。权杖里藏着心灵宝石。诡计之神，说话带莎剧腔。'},
-  {cat:'人物',t:'奥创',d:'托尼与班纳从心灵宝石中提取的"全球维和计划"AI，诞生后 3 分钟就决定人类是最大的威胁。全身振金，能复制自己。'},
-  {cat:'事件',t:'2007-2008 · 杰里科导弹与阿富汗山洞',d:'托尼向军方演示杰里科导弹后在阿富汗遭十环帮伏击，胸口被弹片击中。阴森博士用电磁铁保住他的命。在山洞里用钯元素造了第一套方舟反应堆和 Mark I 装甲逃出。回来后宣布关闭武器部门，公开身份："I am Iron Man."。此阶段他狂妄、挥霍、连珠炮刻薄，不知何为创伤后应激。'},
-  {cat:'事件',t:'2010 · 钯中毒与战争机器',d:'反应堆的钯元素正在毒杀他，血液毛细管发黑。他以为自己快死了，把斯塔克工业交给小辣椒，办了一场"遗产"博览会。伊万·万科（鞭锁）来袭。最终用新元素（由父亲霍华德的地图线索发现）替换钯，解决中毒。罗迪穿上 Mark II 成为战争机器。'},
-  {cat:'事件',t:'2012 · 纽约之战（复联1）',d:'洛基用宇宙魔方打开虫洞，齐塔瑞大军涌入曼哈顿。复联首次集结。核弹被托尼扛入虫洞关闭通道。此后他长期失眠，患创伤后应激，开始造装甲成瘾（到 2013 年已有 42 套）。独立复仇者频道在此之后解锁。'},
-  {cat:'事件',t:'2013 · 曼达林与满大人事件',d:'阿尔德里奇·基里安利用"满大人"假象掩盖绝境病毒实验。托尼的马里布住宅被炸毁，他流落田纳西，与小孩哈雷同行。最终炸毁了所有装甲作为"心理清洁"——但显然没清洁干净。胸口的反应堆被手术取出，弹片摘除。'},
-  {cat:'事件',t:'2014-2015 · 奥创事件',d:'托尼与班纳从洛基权杖（心灵宝石）中提取意识，造出了奥创——一个 3 分钟内就决定消灭人类的"维和 AI"。奥创摧毁了索科维亚，复联大战后贾维斯与心灵宝石融合成为幻视。F.R.I.D.A.Y. 接管战甲系统。此节点是关系网状态切换的分界：贾维斯不再直接回复，星期五诞生。'},
-  {cat:'事件',t:'2016 · 内战（索科维亚协议）',d:'索科维亚协议要求复联接受联合国监管。托尼（协议方）vs 史蒂夫（反协议方）。西伯利亚地下九头蛇基地，托尼得知冬兵（巴基）杀了父母，三人对决。复联按阵营分岔，群聊里的语气也随之改变。史蒂夫留盾走了。'},
-  {cat:'事件',t:'2018 · 响指（无限战争）',d:'灭霸集齐六颗无限宝石，打响指消灭宇宙一半生命。托尼、史蒂夫、托尔等人在泰坦星和瓦坎达分别迎战。克林特、托尔、班纳、旺达等消失。托尼在泰坦星与灭霸正面交锋，被刺穿。谈吐里全是告别，只有他自己不说。不谈恋爱，谈的是把身后事安顿好。'},
-  {cat:'事件',t:'2023 · 终局之战',d:'五年后，时间劫持取回宝石。最终大战中托尼抢下无限宝石，打出"I am Iron Man."的响指，消灭灭霸军队，因能量反噬牺牲。葬礼上只有一片没有名字的方舟反应堆和一段预录的全息影像。"I am inevitable." "I am Iron Man."'},
-  {cat:'地点',t:'马里布悬崖住宅',d:'10880 Malibu Point, 90265。落地窗外是太平洋，车库比客厅大，地下是实验室。2013 年被基里安炸毁后未重建。约饭可选场所之一（仅 T1~T4 时间点可用）。'},
-  {cat:'地点',t:'斯塔克大厦 → 复仇者基地',d:'曼哈顿中城，原斯塔克大厦，后改名为复仇者大厦。玻璃幕墙、全息屏、贾维斯（或星期五）的问候声。复联1 后成为团队基地。内战后搬迁至上州复仇者基地。'},
-  {cat:'地点',t:'湖边小屋',d:'终局之后托尼退隐之所。安静、没有记者、没有信号塔。只有极少数人知道位置。门口有一个信箱，车道上停着一辆没怎么开的车。'},
-  {cat:'地点',t:'瓦坎达',d:'非洲隐秘王国，振金产地。2018 年响指战役的主战场之一。技术远超外界想象，由特查拉（黑豹）统治。'},
-  {cat:'技术',t:'方舟反应堆',d:'胸口那枚，以及城市供电那一套。最初用钯元素（有毒），2010 年后换成新元素（基于霍华德·斯塔克的地图线索）。技术参数属于受限信息，贾维斯不予披露。终局后反应堆被手术取出（弹片早已摘除，胸口的灯只是习惯）。'},
-  {cat:'技术',t:'钢铁侠装甲 Mark 系列',d:'Mark I（山洞焊接）→ Mark VII（纽约之战自动追踪）→ Mark XLII（手势感应碎片组装）→ Mark L（纳米粒子，无限战争）→ Mark LXXXV（终局，可承载无限宝石能量）。每代都有新的弱点与突破。'},
-  {cat:'技术',t:'全息投影与 EDITH',d:'托尼留下的全息影像会在特定时间点播放。EDITH（Even Dead, I\'m The Hero）是托尼留给彼得·帕克的眼镜与控制权限，可调用全球卫星与无人机武装。'},
-  {cat:'组织',t:'斯塔克工业',d:'1939 年由霍华德·斯塔克创立。原为军工巨头，2008 年后转型清洁能源、先进材料与"不再造武器"的公开承诺。总部在曼哈顿斯塔克大厦。公关部对号角日报一律不予置评。'},
-  {cat:'组织',t:'神盾局 / 复仇者计划',d:'二战后由霍华德·斯塔克与佩吉·卡特创立的战略干预与执行后勤局。2014 年被九头蛇渗透，弗瑞假死。复仇者计划是其最后的遗产。简报分级：内部，只列可公开结论。'},
-  {cat:'组织',t:'号角日报',d:'可选的小报来源。主编 J·乔纳·詹姆森。夸张、耸动、爱找超级英雄麻烦。斯塔克工业不在意其报道，归档为"无需回应"。'},
-  {cat:'组织',t:'九头蛇',d:'二战纳粹分支，红骷髅创立。"砍掉一个头，长出两个"。战后渗透神盾局。2014 年被曝光，但地下残党仍在活动。冬兵（巴基·巴恩斯）曾是其洗脑武器。'},
+const WB_BASE = [
+  {
+    cat: '事件',
+    t: '漫威电影宇宙 · 钢铁侠全阶段剧情原著大纲与细节总纲',
+    d: `【使用说明】
+这是一条给“想走原电影剧情”的用户使用的最高级锚点设定。它按时间详细描述每个阶段电影里具体发生了什么（不含强制感情线），包含具体场景、地点、人物、对话片段和动作细节。
+AI 生成日常剧情、小事件与世界线推进时，必须严格参考对应阶段的内容，让小事件成为大事件的铺垫与回响。玩家的行动与选项可改变两人的相处细节与互动走向，但电影大框架、历史宿命与事件锚点严格不变。
+
+========================================
+【阶段一 · 2007年 - 2008年初 · 战火年代与阿富汗山洞】
+========================================
+【开篇状态】
+托尼·斯塔克 37 岁，斯塔克工业掌舵人、全球巅峰军火商与花花公子。此时他狂妄自负、连珠炮式刻薄，未经历绑架与弹片穿心，不知何为创伤后应激，更不知何为方舟反应堆与钢铁战甲。
+【核心场景与动作细节】
+· 凯撒宫赌场：托尼缺席最高荣誉颁奖礼，在轮盘赌桌前掷骰子，顺手把奖杯塞给礼仪小姐；
+· 私人飞机狂饮：万米高空吧台前吃鱼子酱，漫不经心地指出五角大楼合同的利润漏洞；
+· 库纳尔省荒漠试射：在碎石荒漠演示杰里科导弹，背对爆炸气浪张开双臂；
+· 悍马遇袭与山洞苏醒：车队遭火箭弹伏击，被自家炸弹弹片穿透胸口；在阴暗潮湿山洞中咳血醒来，胸口连着汽车蓄电池与粗糙电磁铁；
+· 打造 Mark I 突围：在监控死角用坩埚手搓初版方舟反应堆；伊森中弹牺牲前留下“别浪费生命”的遗言；托尼穿上笨重铁壳喷火杀出血路，荒漠坠毁获救。
+【经典台词回响】
+*"Is it better to be feared or respected? I say, is it too much to ask for both?"*（令人畏惧还是受人尊敬？我说，两者兼得不行吗？）
+*"Don't waste it. Don't waste your life."*（别虚度。别浪费你的生命。）
+
+========================================
+【阶段二 · 2008年 - 2009年 · 铁壳初啼与钢铁侠诞生】
+========================================
+【开篇状态】
+从阿富汗荒漠生还，胸口焊入微型方舟反应堆。宣布关闭武器制造部引发华尔街巨震；夜晚在地下车库调试装甲，战甲成为他唯一的救赎与安全感。
+【核心场景与动作细节】
+· 发布会吃芝士汉堡：坐在讲台前咬着汉堡，宣布斯塔克工业永久停止武器制造；
+· 4号工作台信物：换下旧核心，底座被做成玻璃框信物：“托尼·斯塔克有一颗心”；
+· 车库试飞：推进器初次试喷烧黑天花板，机械臂呆呆慌张喷满灭火干粉；
+· 高空结冰与首次实战：突破高空结冰极限险坠；红金 Mark III 音速突袭格米拉小镇摧毁军火库；
+· 铁霸王决战与公开自白：大厦屋顶超频反应堆击败奥巴代亚；面对满场记者扔掉讲稿，公开宣布“I am Iron Man”。
+【经典台词回响】
+*"Proof that Tony Stark has a heart."*（托尼·斯塔克有一颗心的证明。）
+*"I am Iron Man."*（我是钢铁侠。）
+
+========================================
+【阶段三 · 2010年 · 钯中毒危机与新元素诞生】
+========================================
+【开篇状态】
+方舟反应堆核心的二氧化钯正在毒化血液（毒性超80%），生命进入倒计时。托尼以近乎自毁的狂欢掩盖绝望，把亲近的人推开。
+【核心场景与动作细节】
+· 摩纳哥赛道电光炸裂：万科手持电光鞭切断赛车，手提箱装甲 Mark V 紧急展开合体；
+· 生日派对装甲醉酒：身穿战甲在舞池中用掌心炮炸西瓜，罗迪穿上 Mark II 前来制止并爆发内斗；
+· 巨型甜甜圈屋顶：清晨坐在 Randy's Donuts 巨大招牌环里吃甜点，弗瑞在树下抬头看着他；
+· 合成新元素：用大锤砸穿地下室砖墙架设粒子加速器，根据父亲留下的园区模型光线聚焦烧出全新三角形元素；
+· 展台决战：红金战甲与战争机器背靠背在日式庭院合击击溃无人机军团。
+【经典台词回响】
+*"My greatest creation is you."*（我这一生最伟大的作品，是你。）
+
+========================================
+【阶段四 · 2012年 · 纽约之战与虫洞创伤】
+========================================
+【开篇状态】
+纽约之战爆发，复联初代六人首次集结。托尼扛核弹入虫洞险些丧生，患上严重的创伤后应激障碍（PTSD）与换气过度症，陷入疯狂造甲的失眠怪圈。
+【核心场景与动作细节】
+· 顶层对峙洛基：在吧台给洛基倒酒拖延时间校准手环，被扔出百层窗外在半空完成 Mark VII 穿戴；
+· 扛核弹入虫洞：耗尽最后燃料将战术核弹推入冰冷深空，仰望外星母舰，通讯陷入死寂；
+· 坠地唤醒与沙威玛：从高空坠落被浩克吼醒，六人战后满身尘土坐在废墟沙威玛店一言不发地咀嚼；
+· 焦虑症与机库流水线：地下室流水线疯狂制造 Mark 8 到 41 号；惊厥发作时贾维斯调暗全场灯光。
+【经典台词回响】
+*"We have a Hulk."*（我们有浩克。）
+*"I can't sleep. Every time I close my eyes, I see that wormhole."*（我睡不着。每次闭上眼，我都看到那个虫洞。）
+
+========================================
+【阶段五 · 2013年 · 绝境病毒与浪子协议】
+========================================
+【开篇状态】
+马里布海崖豪宅被袭坠海，失去了全套贾维斯自动化支持，只能依靠五金店廉价零件自制武器雪夜突围。
+【核心场景与动作细节】
+· 豪宅坍塌：武装直升机导弹轰塌落地窗，家具与战甲沉入太平洋；
+· 田纳西雪地突围：拖着没电的 Mark XLII 在暴雪中前行，在哈雷的车库用烙铁修补电路；
+· 码头浪子协议：数十套战甲如流星雨般穿越夜空集结作战；
+· Clean Slate 烟花自毁：下令引爆全部战甲，金红碎片在夜空绽放为漫天烟花；
+· 彻底卸甲：手术取出陪伴多年的胸口电磁铁，将生锈旧反应堆扔入太平洋海湾。
+【经典台词回响】
+*"My armor was never a hobby or a distraction. It was a cocoon."*（我的战甲从不是消遣，它是茧。）
+*"I am Iron Man."*（我就是钢铁侠。）
+
+========================================
+【阶段六 · 2015年 · 奥创纪元与索科维亚之痛】
+========================================
+【开篇状态】
+心灵宝石幻象触发了终极维和妄想，托尼与班纳秘密研发奥创却导致其失控反叛；团队出现不可愈合的信任裂痕。
+【核心场景与动作细节】
+· 聚会试举雷神锤：复联全员在酒后轮流较劲，托尼套上机械手套拉动锤柄纹丝不动；
+· 奥创现身：破损测试机拖着电线在门厅冷酷宣布人类才是灭绝根源；
+· 维罗妮卡压制浩克：近地轨道卫星空投重型反浩克配件，在闹市铁笼压制暴走浩克；
+· 索科维亚反重力地核：城市被推进器升入万米高空，在灭世坠落前超频炸毁地核；
+· 贾维斯升格与星期五：贾维斯核心注入振金身躯成为幻视，爱尔兰女声 F.R.I.D.A.Y. 接管战甲系统。
+【经典台词回响】
+*"Peace in our time."*（属于我们时代的和平。）
+*"A suit of armor around the world."*（给整个世界披上一层装甲。）
+
+========================================
+【阶段七 · 2016年 · 英雄内战与西伯利亚决裂】
+========================================
+【开篇状态】
+索科维亚协议撕碎复联。签与不签成为不可调和的鸿沟；莱比锡机场混战导致罗迪瘫痪，西伯利亚冰原父母惨死真相揭晓。
+【核心场景与动作细节】
+· 协议长桌争执：联合国监管法案拍在会议桌上，托尼按揉额角坚持必须接受约束；
+· 莱比锡机场对决：曾经托付生死的同伴在跑道上正面冲锋；罗迪失控坠地瘫痪；
+· 绝密录像揭晓：西伯利亚昏暗防空洞中，显像管电视播放 1991 年冬兵刺杀霍华德夫妇的录像；
+· 冰原死战：托尼声音发哑质问“你早就知道吗？”，三人殊死搏杀；
+· 盾牌砸碎胸口核心：振金盾砸碎胸甲电弧熄灭，史蒂夫弃盾离去；托尼独自在基地长椅上抚摸骨折手腕与旧翻盖手机。
+【经典台词回响】
+*"He killed my mom."*（他杀了我妈妈。）
+*"That shield doesn't belong to you. My father made that shield!"*（那面盾牌不属于你，是我父亲造的！）
+
+========================================
+【阶段八 · 2018年 - 2022年 · 灰烬、泰坦风沙与烁灭五年】
+========================================
+【开篇状态】
+灭霸降临，宇宙半数生命化灰。泰坦星决战惨败，托尼孤舰漂流返地，随后在长达五年的漫长岁月里退隐湖畔木屋。
+【核心场景与动作细节】
+· 纽约街头飞船对峙：双击胸口激活 Mark 50 纳米粒子战甲；
+· 泰坦星陨石雨决战：把纳米粒子汇聚在右拳拼死肉搏；被灭霸用折断的纳米刃反刺入腹部；奇异博士交出时间宝石换其一命；
+· 飞灰绝望：彼得在怀中虚弱说完“我不想走”化为飞灰；托尼看着沾满尘暴的双手呆立荒漠；
+· 孤舰返地与暴怒：瘦骨嶙峋被救回地球，拔掉输液管崩溃质问史蒂夫；
+· 烁灭五年守望：退隐湖边木屋劈柴洗碗，过着与世隔绝的生活，直到深夜用莫比乌斯环成功逆转时间建模。
+【经典台词回响】
+*"You have my respect, Stark. I hope they remember you."*（你赢得了我的尊重，斯塔克。希望他们能记住你。）
+*"I love you three thousand."*（我爱你三千遍。）
+
+========================================
+【阶段九 · 2023年 · 终局之战与凡人弑神】
+========================================
+【开篇状态】
+烁灭五年之后，斯科特·朗归来带来量子领域契机。托尼为了救回所有人，决定押上现有的平静生活，开启时空劫持。
+【核心场景与动作细节】
+· 送还振金盾牌：奥迪停在基地前，从后备箱取出修好的盾牌递还史蒂夫；
+· 重返 1970 营地：在地库偶遇年轻父亲霍华德，笨拙地替父亲捡起花束，临别拥抱说出“谢谢你所做的一切”；
+· 纳米手套与基地毁灭：六颗宝石集齐于纳米护手，浩克打响指带回众人，下一秒圣殿二号主炮轰塌基地；
+· 废墟传送门集结：三巨头迎战灭霸，身后亮起漫天金色传送门；
+· 终局响指：在最后一刻将六颗宝石转移到右手装甲上，平静说出“And I am Iron Man”，打响终局响指灰化敌军，身躯被反噬力竭殉道。
+【经典台词回响】
+*"I am inevitable." "And I am Iron Man."*（我即必然。而我，是钢铁侠。）
+*"We're gonna be okay. You can rest now."*（我们都会好好的。你现在可以休息了。）`
+  }
 ];
+
 /* 默认词条可编辑：覆盖存 wbOverrides（按标题索引），自定义词条存 wbExtra。
    wbAllForPrompt 供 buildSystem 注入用；wbMerged 供世界书 UI 渲染用（带 _base/_key/_extraIdx 标记）。 */
 function wbAllForPrompt(){
@@ -23536,6 +23768,9 @@ const WB_SCOPE_OPTIONS = [
   { k: 'terminal', name: '斯塔克终端', desc: '终端命令 / 遥测应答', icon: '⌨️' }
 ];
 
+/* ============================================================
+   世界书 · 规则与事件专属版 (仅保留规则与事件两大核心栏目)
+   ============================================================ */
 apps.worldbook = {
   title: '世界书',
   cat: '规则', // 默认打开规则页
@@ -23543,7 +23778,7 @@ apps.worldbook = {
   render(v) {
     const self = this, f = flags();
     $('#actBtn').style.display = 'none';
-    const cats = ['规则', '全部', '人物', '事件', '地点', '技术', '组织'];
+    const cats = ['规则', '事件']; // 仅保留规则和事件
 
     v.innerHTML = `
       <style>
@@ -23563,20 +23798,19 @@ apps.worldbook = {
 
       <div class="pad">
         <div class="card" style="padding:12px; margin-bottom:10px">
-          <div class="eyebrow">THE WORLD BOOK &amp; RULES</div>
-          <div style="font-family:var(--font-serif); font-size:15px; font-weight:700; margin:4px 0">📖 核心设定与行为准则</div>
-          <div class="hint">规则与词条均在推演时作为最高准则注入 AI 上下文，直接影响剧情发展、语言风格与人设界限。</div>
+          <div class="eyebrow">THE WORLD BOOK // MCU TIMELINE & RULES</div>
+          <div style="font-family:var(--font-serif); font-size:15px; font-weight:700; margin:4px 0">📖 核心剧情大纲与行为准则</div>
+          <div class="hint">【规则】与【事件】均作为最高准则深度绑定世界线。开启时世界线将严格按照原著电影时间线推进，玩家可根据选项改变细节走向，但大框架不变。</div>
           <div class="seg" style="margin:9px 0 0; flex-wrap:wrap">
-            ${cats.map(c => `<button data-wbc="${c}" class="${self.cat === c ? 'on' : ''}">${c === '规则' ? '⚡ 规则 (' + userRules().length + ')' : c}</button>`).join('')}
+            ${cats.map(c => `<button data-wbc="${c}" class="${self.cat === c ? 'on' : ''}">${c === '规则' ? '⚡ 规则 (' + userRules().length + ')' : '🎬 电影事件 (' + wbMerged().filter(x => x.cat === '事件').length + ')'}</button>`).join('')}
           </div>
-          ${self.cat !== '规则' ? `<input id="wb_search_inp" class="inp" style="margin-top:9px; font-size:12px; padding:7px 10px" placeholder="🔍 检索词条名称或内容…" value="${esc(self.q)}">` : ''}
+          ${self.cat === '事件' ? `<input id="wb_search_inp" class="inp" style="margin-top:9px; font-size:12px; padding:7px 10px" placeholder="🔍 检索电影剧情、场景、台词或事件关键词…" value="${esc(self.q)}">` : ''}
         </div>
 
         <div id="wb_main_view"></div>
       </div>
     `;
 
-    // 切换分类
     v.querySelectorAll('[data-wbc]').forEach(b => {
       b.onclick = () => { self.cat = b.dataset.wbc; self.render(v); };
     });
@@ -23597,21 +23831,19 @@ apps.worldbook = {
     }
   },
 
-  // ==================== 1. 规则管理视图（紧凑折叠 + 极速新增） ====================
   renderRules(host) {
     const self = this;
     const rules = userRules();
 
     host.innerHTML = `
-      <!-- 新增按钮与预设开关 -->
       <div class="card" style="padding:11px; margin-bottom:10px">
         <button class="btn gold sm" id="btn_open_rule_editor" style="width:100%; font-weight:700; font-size:12.5px; padding:9px">
-          ＋ 新建规则条目
+          ＋ 新建自定义规则条目
         </button>
         <div class="srow" style="margin-top:8px; padding-top:8px; border-top:1px dashed var(--line); border-bottom:none">
           <div>
             <div class="t" style="font-size:12px">启用「反套路亲密规则」预设</div>
-            <div class="d" style="font-size:10px">杜绝脸红/害羞等刻板套路，托尼采用专属若无其事与行动式亲密画像。</div>
+            <div class="d" style="font-size:10px">杜绝脸红/害羞等套路反应，托尼采用若无其事与行动式亲密画像。</div>
           </div>
           <label class="switch" style="flex:0 0 auto">
             <input type="checkbox" id="wb_intim_toggle" ${intimacyOn() ? 'checked' : ''}>
@@ -23620,10 +23852,8 @@ apps.worldbook = {
         </div>
       </div>
 
-      <!-- 规则条目卡片列表（默认全部紧凑收拢，不占屏幕） -->
       <div id="wb_rules_container">
         ${rules.length ? rules.map((r, idx) => {
-          // 兼容单作用域与多作用域数组
           const scopes = Array.isArray(r.scopes) ? r.scopes : [r.scope || 'global'];
           const scopeNames = scopes.map(s => {
             const found = WB_SCOPE_OPTIONS.find(x => x.k === s);
@@ -23646,17 +23876,14 @@ apps.worldbook = {
                 </div>
               </div>
 
-              <!-- 两行紧凑预览 -->
               <div class="wb-rule-preview" data-expand-rule="${idx}">
                 ${esc(r.text)}
               </div>
 
-              <!-- 展开后的全文（默认隐藏） -->
               <div class="wb-rule-full" id="wb_rf_${idx}" style="display:none">
                 ${esc(r.text)}
               </div>
 
-              <!-- 适用作用域标签 -->
               <div class="wb-rule-tags">
                 ${scopeNames.map(sn => `<span class="wb-rule-tag">${esc(sn)}</span>`).join('')}
               </div>
@@ -23664,13 +23891,12 @@ apps.worldbook = {
           `;
         }).join('') : `
           <div class="empty" style="padding:35px 0">
-            暂无自定义规则条目。<br>点击上方「＋ 新建规则条目」配置您的 AI 准则。
+            暂无自定义规则条目。<br>点击上方「＋ 新建自定义规则条目」配置您的 AI 准则。
           </div>
         `}
       </div>
     `;
 
-    // 绑定开闭展开事件
     host.querySelectorAll('[data-expand-rule]').forEach(el => {
       el.onclick = () => {
         const idx = el.dataset.expandRule;
@@ -23682,7 +23908,6 @@ apps.worldbook = {
       };
     });
 
-    // 启用/禁用切换
     host.querySelectorAll('[data-rule-toggle]').forEach(inp => {
       inp.onchange = () => {
         const idx = +inp.dataset.ruleToggle;
@@ -23693,7 +23918,6 @@ apps.worldbook = {
       };
     });
 
-    // 编辑规则
     host.querySelectorAll('[data-rule-edit]').forEach(btn => {
       btn.onclick = () => {
         const idx = +btn.dataset.ruleEdit;
@@ -23703,7 +23927,6 @@ apps.worldbook = {
           toast('规则已更新');
           self.renderRules(host);
         }, () => {
-          // 删除回调
           rules.splice(idx, 1);
           saveUserRules(rules);
           toast('规则已删除');
@@ -23712,7 +23935,6 @@ apps.worldbook = {
       };
     });
 
-    // 快捷删除
     host.querySelectorAll('[data-rule-del]').forEach(btn => {
       btn.onclick = () => {
         const idx = +btn.dataset.ruleDel;
@@ -23724,7 +23946,6 @@ apps.worldbook = {
       };
     });
 
-    // 新增规则按钮
     host.querySelector('#btn_open_rule_editor').onclick = () => {
       self.openRuleEditor(null, (newRule) => {
         rules.push(newRule);
@@ -23734,17 +23955,15 @@ apps.worldbook = {
       });
     };
 
-    // 亲密规则开关
     host.querySelector('#wb_intim_toggle').onchange = (e) => {
       store.set('intimacyRule', e.target.checked);
       toast(e.target.checked ? '已启用反套路亲密规则' : '已关闭');
     };
   },
 
-  // ==================== 2. 规则编辑器（1:1 复刻截图网格多选） ====================
   openRuleEditor(existingItem, onSave, onDelete) {
     const isEdit = !!existingItem;
-    const initialTitle = existingItem ? (existingItem.title || '') : '新条目';
+    const initialTitle = existingItem ? (existingItem.title || '') : '新规则';
     const initialText = existingItem ? (existingItem.text || '') : '';
     let selectedScopes = new Set(
       existingItem
@@ -23762,12 +23981,12 @@ apps.worldbook = {
 
       <div style="max-height:68vh; overflow-y:auto; padding-right:2px">
         <div class="field" style="margin-bottom:12px">
-          <label style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:5px; display:block">条目名称</label>
-          <input class="inp" id="re_title" value="${esc(initialTitle)}" placeholder="例如：托尼言语动作准则" style="font-size:13px; font-weight:700">
+          <label style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:5px; display:block">规则名称</label>
+          <input class="inp" id="re_title" value="${esc(initialTitle)}" placeholder="例如：电影节奏与台词约束" style="font-size:13px; font-weight:700">
         </div>
 
         <div class="field" style="margin-bottom:12px">
-          <label style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:2px; display:block">作用范围 <span style="font-size:10.5px; font-weight:400; color:var(--muted)">（可多选；选「全局」则所有场景生效）</span></label>
+          <label style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:2px; display:block">作用范围 <span style="font-size:10.5px; font-weight:400; color:var(--muted)">（选「全局」则所有模块强制生效）</span></label>
           <div class="wb-scope-grid" id="re_scope_box">
             ${WB_SCOPE_OPTIONS.map(opt => `
               <div class="wb-scope-card ${selectedScopes.has(opt.k) ? 'on' : ''}" data-scope-k="${opt.k}">
@@ -23781,8 +24000,8 @@ apps.worldbook = {
         </div>
 
         <div class="field" style="margin-bottom:14px">
-          <label style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:5px; display:block">设定内容 <span style="font-size:10.5px; font-weight:400; color:var(--muted)">（开启后作为最高准则强制执行）</span></label>
-          <textarea class="inp" id="re_text" rows="8" placeholder="输入强制 AI 遵守的设定、对话风格、行为边界或违禁要求……" style="font-family:var(--font-serif); font-size:12.5px; line-height:1.75">${esc(initialText)}</textarea>
+          <label style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:5px; display:block">设定内容 <span style="font-size:10.5px; font-weight:400; color:var(--muted)">（作为最高准则强制执行）</span></label>
+          <textarea class="inp" id="re_text" rows="8" placeholder="输入强制 AI 遵守的要求……" style="font-family:var(--font-serif); font-size:12.5px; line-height:1.75">${esc(initialText)}</textarea>
         </div>
       </div>
 
@@ -23795,32 +24014,25 @@ apps.worldbook = {
       </div>
     `);
 
-    // 绑定多选卡片逻辑
     const scopeBox = d.querySelector('#re_scope_box');
     scopeBox.querySelectorAll('[data-scope-k]').forEach(card => {
       card.onclick = () => {
         const k = card.dataset.scopeK;
         if (k === 'global') {
-          // 选中全局时，互斥清空其他
           selectedScopes.clear();
           selectedScopes.add('global');
         } else {
           selectedScopes.delete('global');
-          if (selectedScopes.has(k)) {
-            selectedScopes.delete(k);
-          } else {
-            selectedScopes.add(k);
-          }
+          if (selectedScopes.has(k)) selectedScopes.delete(k);
+          else selectedScopes.add(k);
           if (selectedScopes.size === 0) selectedScopes.add('global');
         }
-        // 刷新高亮
         scopeBox.querySelectorAll('[data-scope-k]').forEach(c => {
           c.classList.toggle('on', selectedScopes.has(c.dataset.scopeK));
         });
       };
     });
 
-    // 提交保存
     d.querySelector('#re_submit').onclick = () => {
       const title = d.querySelector('#re_title').value.trim();
       const text = d.querySelector('#re_text').value.trim();
@@ -23833,117 +24045,119 @@ apps.worldbook = {
         text: cleanSlur(text),
         on: existingItem ? (existingItem.on !== false) : true,
         scopes: arr,
-        scope: arr[0] || 'global' // 向下兼容旧字段
+        scope: arr[0] || 'global'
       };
 
       d.remove();
       onSave(ruleObj);
     };
 
-    // 删除
     const delBtn = d.querySelector('#re_delete');
     if (delBtn) {
       delBtn.onclick = () => {
-        if (!confirm('确定彻底删除此条规则？')) return;
+        if (!confirm('确定删除此条规则？')) return;
         d.remove();
         onDelete();
       };
     }
   },
 
-  // ==================== 3. 词条管理视图（人物/事件/地点/技术/组织） ====================
+  // ==================== 3. 电影事件专属视图 ====================
   renderEntries(host) {
     const self = this, f = flags();
-    const all = wbMerged();
-    const filtered = all.filter(x => {
-      const matchCat = (self.cat === '全部' || x.cat === self.cat);
-      const matchQ = !self.q || (x.t + x.d).toLowerCase().includes(self.q.toLowerCase());
-      return matchCat && matchQ;
-    });
+    const all = wbMerged().filter(x => x.cat === '事件'); // 仅检索事件
+    const filtered = all.filter(x => !self.q || (x.t + x.d).toLowerCase().includes(self.q.toLowerCase()));
 
     host.innerHTML = `
-      <div style="display:flex; gap:8px; margin-bottom:10px">
-        <button class="btn sm" id="btn_new_entry" style="flex:1">＋ 新增自定义词条</button>
-        <button class="btn ghost sm" id="btn_ai_entry" style="flex:1">✨ AI 补充词条</button>
+      <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:10px">
+        <div class="hint" style="font-size:11.5px">当前公元年：<b style="color:var(--cyan)">${f.year} 年</b> · 点击卡片展开/收起电影细节</div>
+        <button class="btn sm gold" id="btn_new_entry" style="width:auto; padding:3px 10px; font-size:11px">＋ 新增事件条目</button>
       </div>
 
       <div style="max-height:60vh; overflow-y:auto; padding-right:2px">
         ${filtered.length ? filtered.map((item, idx) => `
-          <div class="card" style="padding:10px 12px; margin-bottom:8px; background:var(--panel2, #171f2a)">
+          <div class="card" style="padding:12px; margin-bottom:10px; background:var(--panel2, #171f2a); border:1px solid var(--line)">
             <div style="display:flex; justify-content:space-between; align-items:center; gap:6px">
-              <div style="display:flex; align-items:center; gap:6px; flex:1; min-width:0">
-                <span class="tag ${item._base ? '' : 'gold'}" style="font-size:9.5px; padding:1px 5px">${esc(item.cat)}</span>
+              <div style="display:flex; align-items:center; gap:6px; flex:1; min-width:0; cursor:pointer" data-expand-event="${idx}">
+                <span class="tag gold" style="font-size:9.5px; padding:1px 5px">电影事件</span>
                 <b style="font-family:var(--font-serif); font-size:13.5px; color:var(--text); overflow:hidden; text-overflow:ellipsis; white-space:nowrap">${esc(item.t)}</b>
               </div>
               <div style="display:flex; gap:4px; flex-shrink:0">
-                <button class="btn sm ghost" data-entry-edit="${idx}" style="padding:2px 7px; font-size:10.5px">✏ 改</button>
+                <button class="btn sm ghost" data-entry-edit="${idx}" style="padding:2px 7px; font-size:10.5px">✏ 编辑</button>
                 <button class="btn sm red ghost" data-entry-del="${idx}" style="padding:2px 7px; font-size:10.5px">🗑 删</button>
               </div>
             </div>
-            <div class="hint" style="font-size:12px; line-height:1.75; margin-top:6px; color:var(--text); opacity:0.85">
-              ${fmt(item.d)}
+
+            <!-- 点击展开/折叠长正文 -->
+            <div id="wb_ev_preview_${idx}" style="font-size:12px; line-height:1.7; margin-top:8px; color:var(--text); opacity:0.85; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; cursor:pointer" data-expand-event="${idx}">
+              ${fmtStory(item.d)}
             </div>
-            ${item._base ? `<div style="font-size:9.5px; color:var(--muted); margin-top:4px">🏛 漫威官方内置设定</div>` : `<div style="font-size:9.5px; color:var(--gold); margin-top:4px">★ 玩家自定义扩展设定</div>`}
+            
+            <div id="wb_ev_full_${idx}" style="display:none; font-size:12.5px; line-height:1.8; margin-top:10px; padding-top:10px; border-top:1px dashed var(--line); color:var(--text); white-space:pre-wrap; font-family:var(--font-serif)">
+              ${fmtStory(item.d)}
+            </div>
+
+            <div style="display:flex; justify-content:space-between; align-items:center; margin-top:6px">
+              <span style="font-size:9.5px; color:var(--gold)">${item._base ? '🏛 官方原著剧情绑定大纲' : '★ 玩家自定义电影事件'}</span>
+              <span style="font-size:10.5px; color:var(--cyan); cursor:pointer" data-expand-event="${idx}" id="wb_ev_toggle_btn_${idx}">展开全文 ▾</span>
+            </div>
           </div>
         `).join('') : `
-          <div class="empty" style="padding:30px 0">没有匹配的词条。点击上方按钮可自行添加。</div>
+          <div class="empty" style="padding:30px 0">未找到匹配的电影事件。</div>
         `}
       </div>
     `;
 
-    // 新增词条
+    // 展开全文/收起
+    host.querySelectorAll('[data-expand-event]').forEach(el => {
+      el.onclick = () => {
+        const idx = el.dataset.expandEvent;
+        const prev = host.querySelector('#wb_ev_preview_' + idx);
+        const full = host.querySelector('#wb_ev_full_' + idx);
+        const btn = host.querySelector('#wb_ev_toggle_btn_' + idx);
+        if (full) {
+          const isOpen = full.style.display !== 'none';
+          full.style.display = isOpen ? 'none' : 'block';
+          if (prev) prev.style.display = isOpen ? '-webkit-box' : 'none';
+          if (btn) btn.textContent = isOpen ? '展开全文 ▾' : '收起全文 ▴';
+        }
+      };
+    });
+
     host.querySelector('#btn_new_entry').onclick = () => {
       self.openEntryEditor(null, (newEntry) => {
         const extra = store.get('wbExtra', []);
         extra.unshift(newEntry);
         store.set('wbExtra', extra);
-        toast(`已创建词条「${newEntry.t}」`);
+        toast(`已添加新电影事件「${newEntry.t}」`);
         self.renderEntries(host);
       });
     };
 
-    // AI 补充词条
-    host.querySelector('#btn_ai_entry').onclick = async () => {
-      toast('AI 正在推演补充词条…');
-      const sys = buildSystem('general', `为世界书补充一条符合 ${f.year} 年漫威世界状态的新词条。只输出：分类 ||| 标题 ||| 80字以内描述。分类必须属于：人物、事件、地点、技术、组织之一。严禁剧透未来。`);
-      const r = await ai([{ role: 'user', content: '请补充一条与当前时间点密切相关的新词条。' }], sys, () => '技术 ||| 弧光微型反应堆 ||| 安装在托尼胸口的电磁发生器，负责吸附弹片同时为初版装甲提供高压电能。', 'story');
-      const p = r.split('|||').map(x => x.trim());
-      if (p.length >= 3) {
-        const extra = store.get('wbExtra', []);
-        extra.unshift({ cat: p[0] || '技术', t: p[1], d: p[2] });
-        store.set('wbExtra', extra);
-        toast(`已自动收录词条「${p[1]}」`);
-        self.renderEntries(host);
-      }
-    };
-
-    // 编辑词条
     host.querySelectorAll('[data-entry-edit]').forEach(btn => {
       btn.onclick = () => {
         const target = filtered[+btn.dataset.entryEdit];
         self.openEntryEditor(target, (saved) => {
           if (target._base) {
             const ov = store.get('wbOverrides', {});
-            ov[target._key] = { cat: saved.cat, d: saved.d };
+            ov[target._key] = { cat: '事件', d: saved.d };
             store.set('wbOverrides', ov);
           } else {
             const extra = store.get('wbExtra', []);
             if (extra[target._extraIdx]) {
-              extra[target._extraIdx] = { cat: saved.cat, t: saved.t, d: saved.d };
+              extra[target._extraIdx] = { cat: '事件', t: saved.t, d: saved.d };
               store.set('wbExtra', extra);
             }
           }
-          toast('词条已保存');
+          toast('电影事件大纲已保存');
           self.renderEntries(host);
         }, () => {
-          // 删除
           self.deleteEntry(target);
           self.renderEntries(host);
         });
       };
     });
 
-    // 直接点击列表删除
     host.querySelectorAll('[data-entry-del]').forEach(btn => {
       btn.onclick = () => {
         const target = filtered[+btn.dataset.entryDel];
@@ -23953,76 +24167,66 @@ apps.worldbook = {
     });
   },
 
-  // 删除词条通用方法
   deleteEntry(target) {
     if (target._base) {
-      if (!confirm(`「${target.t}」是官方内置核心词条，无法物理抹除。是否恢复为出厂默认设定？`)) return;
+      if (!confirm(`「${target.t}」是官方内置事件总纲，无法彻底删除。是否重置为初始设定？`)) return;
       const ov = store.get('wbOverrides', {});
       delete ov[target._key];
       store.set('wbOverrides', ov);
-      toast('已恢复官方默认设定');
+      toast('已重置为官方默认设定');
     } else {
-      if (!confirm(`确定彻底删除自定义词条「${target.t}」？`)) return;
+      if (!confirm(`确定彻底删除自定义事件「${target.t}」？`)) return;
       let extra = store.get('wbExtra', []);
       extra = extra.filter((_, i) => i !== target._extraIdx);
       store.set('wbExtra', extra);
-      toast('词条已彻底删除');
+      toast('事件条目已删除');
     }
   },
 
-  // 词条编辑弹窗
   openEntryEditor(target, onSave, onDelete) {
     const isEdit = !!target;
-    const cats = ['人物', '事件', '地点', '技术', '组织'];
-    const curCat = target ? target.cat : '人物';
     const curTitle = target ? target.t : '';
     const curDesc = target ? target.d : '';
 
     const d = modal(`
       <div style="display:flex; justify-content:space-between; align-items:center; margin-bottom:12px">
         <h2 style="font-size:16px; margin:0; font-family:var(--font-serif); color:var(--text)">
-          ${isEdit ? '✏ 编辑设定词条' : '＋ 新增设定词条'}
+          ${isEdit ? '✏ 编辑电影事件细节' : '＋ 新增电影事件条目'}
         </h2>
         <button class="btn sm ghost" data-close style="padding:2px 8px; font-size:11px">关闭</button>
       </div>
 
-      <div class="field" style="margin-bottom:10px">
-        <label style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:5px; display:block">所属类别</label>
-        <select class="inp" id="ee_cat" style="font-size:13px">
-          ${cats.map(c => `<option value="${c}" ${c === curCat ? 'selected' : ''}>${c}</option>`).join('')}
-        </select>
-      </div>
+      <div style="max-height:68vh; overflow-y:auto; padding-right:2px">
+        <div class="field" style="margin-bottom:10px">
+          <label style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:4px; display:block">
+            事件标题 ${target && target._base ? '<span style="font-size:10px; color:var(--muted)">（内置总纲标题不可更改）</span>' : ''}
+          </label>
+          <input class="inp" id="ee_title" value="${esc(curTitle)}" placeholder="例如：阶段一 · 2007 · 战火年代" ${target && target._base ? 'disabled' : ''} style="font-size:13px; font-weight:700">
+        </div>
 
-      <div class="field" style="margin-bottom:10px">
-        <label style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:5px; display:block">
-          词条标题 ${target && target._base ? '<span style="font-size:10px; color:var(--muted)">（内置词条标题不可更改）</span>' : ''}
-        </label>
-        <input class="inp" id="ee_title" value="${esc(curTitle)}" placeholder="例如：新方舟反应堆合金" ${target && target._base ? 'disabled' : ''} style="font-size:13px; font-weight:700">
-      </div>
-
-      <div class="field" style="margin-bottom:14px">
-        <label style="font-size:11.5px; font-weight:700; color:var(--text); margin-bottom:5px; display:block">
-          词条详述 <span style="font-size:10.5px; font-weight:400; color:var(--muted)">（将作为背景知识常驻注入 AI 记忆）</span>
-        </label>
-        <textarea class="inp" id="ee_desc" rows="6" placeholder="输入该人物、地点或技术的详细设定……" style="font-family:var(--font-serif); font-size:12.5px; line-height:1.75">${esc(curDesc)}</textarea>
+        <div class="field" style="margin-bottom:14px">
+          <label style="font-size:11.5px; font-weight:700; color:var(--gold); margin-bottom:4px; display:block">
+            电影剧情细节、开篇状态与台词回响（最高级绑定世界线）
+          </label>
+          <textarea class="inp" id="ee_desc" rows="12" placeholder="在此编写详细的电影场景、地点、人物动作、开篇状态与对话细节……" style="font-family:var(--font-serif); font-size:12.5px; line-height:1.75; min-height:220px">${esc(curDesc)}</textarea>
+        </div>
       </div>
 
       <div style="display:flex; gap:8px">
-        <button class="btn gold sm" id="ee_save" style="flex:1; font-weight:700">💾 保存词条</button>
+        <button class="btn gold sm" id="ee_save" style="flex:1; font-weight:700">💾 保存并应用</button>
         ${(isEdit && onDelete) ? `<button class="btn red ghost sm" id="ee_del" style="flex:0 0 70px">${target._base ? '↺ 重置' : '🗑 删'}</button>` : ''}
         <button class="btn ghost sm" data-close style="flex:0 0 60px">取消</button>
       </div>
     `);
 
     d.querySelector('#ee_save').onclick = () => {
-      const cat = d.querySelector('#ee_cat').value;
       const t = d.querySelector('#ee_title').value.trim();
       const desc = d.querySelector('#ee_desc').value.trim();
-      if (!t) return toast('请输入词条标题');
-      if (!desc) return toast('请输入词条详述');
+      if (!t) return toast('请输入事件标题');
+      if (!desc) return toast('请输入事件剧情详述');
 
       d.remove();
-      onSave({ cat, t, d: cleanSlur(desc) });
+      onSave({ cat: '事件', t, d: cleanSlur(desc) });
     };
 
     const delBtn = d.querySelector('#ee_del');
@@ -24034,6 +24238,7 @@ apps.worldbook = {
     }
   }
 };
+
 /* ---------- 内置 MCU 角色生日字典 (MM-DD) ---------- */
 const DEFAULT_MCU_BIRTHDAYS = {
   '托尼·斯塔克': '5-29',
