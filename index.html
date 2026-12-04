@@ -3137,12 +3137,12 @@ const store = {
   _mem: {},
   _idbReady: false,
   _initPromise: null,
+  _deletedFp: new Set(), // 记录用户主动删除的废案指纹，禁止再次被意外打捞
   _bigKeys: new Set([
     'chats', 'posts', 'state', 'wl_slots', 'date_slots', 'dateHistory', 
-    'profileSlots', 'memories', 'memWorldline', 'diary', 'notes', 'wtree', 'parallelSnaps'
+    'profileSlots', 'memories', 'memWorldline', 'diary', 'notes', 'wtree', 'parallelSnaps', 'theater_slots'
   ]),
 
-  // 初始化大容量存储后备池（返回固定 Promise，确保 boot 等待完成后再渲染）
   initStorage() {
     if (this._initPromise) return this._initPromise;
     this._initPromise = (async () => {
@@ -3150,7 +3150,7 @@ const store = {
         await db.init();
         this._idbReady = true;
 
-        // 1. 优先从 IndexedDB 恢复所有大容量数据
+        // 1. 先从 IndexedDB 恢复大容量数据到内存缓存
         for (const k of this._bigKeys) {
           try {
             const row = await db.get('assets', 'store_' + k);
@@ -3160,26 +3160,36 @@ const store = {
           } catch (_) {}
         }
 
-        // 2. 专门读取独立存放的完整世界线历史 (store_full_history)
+        // 2. 加载用户主动删除的废案指纹黑名单
+        try {
+          const dfRow = await db.get('assets', 'store_deleted_fp');
+          if (dfRow && Array.isArray(dfRow.val)) {
+            this._deletedFp = new Set(dfRow.val);
+          }
+        } catch (_) {}
+
+        // 3. 核心修复：优先从 store_full_history 恢复最长回忆
         try {
           const fullHistRow = await db.get('assets', 'store_full_history');
-          if (fullHistRow && Array.isArray(fullHistRow.val) && fullHistRow.val.length > 0) {
-            const curState = this._mem['state'] || this.g('state', null);
-            if (curState) {
-              const localHist = Array.isArray(curState.history) ? curState.history : [];
-              // 谁更长/更新就用谁，并合并尾部新增回合
-              if (fullHistRow.val.length >= localHist.length) {
-                curState.history = fullHistRow.val;
-              } else {
-                curState.history = localHist;
-              }
+          const curState = this._mem['state'] || this.g('state', null);
+          if (curState) {
+            const idbHist = (fullHistRow && Array.isArray(fullHistRow.val)) ? fullHistRow.val : [];
+            const curHist = Array.isArray(curState.history) ? curState.history : [];
+            // 谁的历史更长更完整就以谁为基准，坚决防止被 5 幕覆盖
+            if (idbHist.length > curHist.length) {
+              curState.history = idbHist;
+              curState.turn = Math.max(Number(curState.turn) || 1, idbHist.length + 1);
               this._mem['state'] = curState;
             }
           }
         } catch (_) {}
 
-        // 3. 启动时自动执行一次静默打捞，确保历史最完整
-        this.rescueLostHistory('current', true);
+        // 4. 恢复卡槽数据
+        const slotsRow = await db.get('assets', 'store_wl_slots');
+        if (slotsRow && Array.isArray(slotsRow.val)) {
+          this._mem['wl_slots'] = slotsRow.val;
+        }
+
       } catch (err) {
         console.warn('[store.initStorage error]', err);
       }
@@ -3209,58 +3219,83 @@ const store = {
   },
 
   s(k, v) {
-    // 1. 内存层 100% 完整保留（包含全部 200+ 回合的 history）
+    // 内存始终完整保留全量数据
     try { this._mem[k] = JSON.parse(JSON.stringify(v)); } catch (_) { this._mem[k] = v; }
 
-    // 2. 如果是 state，将完整 history 独立写入 IndexedDB 的 store_full_history，并对每个历史节点瘦身（剥离旧版臃肿的 _anchorsSnap）
+    // 1. 如果是 state，处理完整历史
     if (k === 'state' && v && Array.isArray(v.history)) {
+      // 瘦身 _anchorsSnap 释放内存
       v.history.forEach(h => {
         if (h && h._anchorsSnap && Array.isArray(h._anchorsSnap) && h._anchorsSnap.length > 0 && typeof h._anchorsSnap[0].desc === 'string') {
-          // 将庞大的完整锚点拷贝压缩为轻量进度快照，释放 98% 内存，彻底杜绝浏览器雷霆崩溃
           h._anchorsSnap = h._anchorsSnap.map(a => ({ id: a.id, curTurns: a.curTurns, maxTurns: a.maxTurns, done: a.done }));
         }
       });
-      try { this._mem[k] = JSON.parse(JSON.stringify(v)); } catch (_) { this._mem[k] = v; }   // 瘦身后再深拷贝，隔离调用方对象
-      db.put('assets', { id: 'store_full_history', val: v.history, t: Date.now() }).catch(() => {});
+      // 保证 store_full_history 永远不被缩水的历史恶意覆盖（除非用户主动删除）
+      db.get('assets', 'store_full_history').then(oldRow => {
+        const oldLen = (oldRow && Array.isArray(oldRow.val)) ? oldRow.val.length : 0;
+        if (v.history.length >= oldLen || v._allowShrinkHistory) {
+          delete v._allowShrinkHistory;
+          db.put('assets', { id: 'store_full_history', val: v.history, t: Date.now() }).catch(() => {});
+        }
+      }).catch(() => {});
     }
 
-    // 3. 完整数据异步镜像写入无上限的 IndexedDB
+    // 2. 所有关键大容量数据异步写入 IndexedDB
     if (this._bigKeys.has(k)) {
       db.put('assets', { id: 'store_' + k, val: v, t: Date.now() }).catch(() => {});
     }
 
-    // 4. 写入 localStorage：针对 state 和 wtree 做防爆瘦身，保证 localStorage 永远不超 5MB，刷新绝不丢档！
+    // 3. 写入 localStorage：做防爆保护，杜绝 5MB 溢出
     try {
-      if (k === 'state' && v && Array.isArray(v.history) && v.history.length > 6) {
-        // localStorage 里只放完整 state，若体积过大在 catch 里自动降级存轻量版
-        localStorage.setItem('so_' + k, JSON.stringify(v));
-      } else {
-        localStorage.setItem('so_' + k, JSON.stringify(v));
+      if (k === 'wl_slots' && Array.isArray(v)) {
+        // 卡槽做瘦身存入 localStorage：剔除历史全文，全量留在 IndexedDB 中
+        const slimSlots = v.map(sl => {
+          if (!sl || !sl.state) return sl;
+          const slCopy = { ...sl, state: { ...sl.state, history: [] } };
+          return slCopy;
+        });
+        localStorage.setItem('so_' + k, JSON.stringify(slimSlots));
+        return true;
       }
+
+      if (k === 'state' && v && Array.isArray(v.history) && v.history.length > 5) {
+        // state 的全文已经在 IndexedDB，localStorage 里存无 history 的瘦身状态，从根源上杜绝超额截断！
+        const slimState = { ...v, history: [] };
+        localStorage.setItem('so_state', JSON.stringify(slimState));
+        return true;
+      }
+
+      localStorage.setItem('so_' + k, JSON.stringify(v));
       return true;
     } catch (e) {
       this._emergencySlim();
       try {
-        // 当 localStorage 空间不足时，为 localStorage 生成轻量版 state（保留最近 5 回合用于同步急救，全量历史已在 IndexedDB 的 store_state 和 store_full_history 中）
-        if (k === 'state' && v && Array.isArray(v.history)) {
-          const slimState = { ...v, history: v.history.slice(-5), _idbFullCount: v.history.length };
+        if (k === 'state' && v) {
+          const slimState = { ...v, history: [] };
           localStorage.setItem('so_state', JSON.stringify(slimState));
           return true;
         }
-        if (k === 'wtree' && v && Array.isArray(v.nodes)) {
-          const slimTree = { ...v, nodes: v.nodes.slice(-12).map(n => ({ ...n, snap: { ...n.snap, history: [] } })) };
-          localStorage.setItem('so_wtree', JSON.stringify(slimTree));
+        if (k === 'wl_slots' && Array.isArray(v)) {
+          const slimSlots = v.map(sl => sl ? { ...sl, state: { ...sl.state, story: '', options: '', history: [] } } : null);
+          localStorage.setItem('so_wl_slots', JSON.stringify(slimSlots));
           return true;
         }
-        localStorage.setItem('so_' + k, JSON.stringify(v));
-        return true;
       } catch (e2) {
+        // 已由 IndexedDB 保底
         return true;
       }
     }
+    return true;
   },
 
-  // 核心：双模式历史剧情恢复引擎（方案 A 严格限定当前局，杜绝跨周目串档）
+  // 记录并持久化被用户删除的回忆指纹
+  markFpDeleted(fp) {
+    if (!fp) return;
+    this._deletedFp.add(fp);
+    db.put('assets', { id: 'store_deleted_fp', val: Array.from(this._deletedFp), t: Date.now() }).catch(() => {});
+  },
+
+  // 双模式历史剧情恢复引擎（严格屏蔽已废弃的回退草稿）
   rescueLostHistory(mode = 'current', silent = true) {
     try {
       const s = this.state();
@@ -3268,20 +3303,22 @@ const store = {
       s.history = Array.isArray(s.history) ? s.history : [];
       const curEra = s.era;
       const curYear = s.customYear || s.gameYear || (flags().year);
-
-      // 当前局基底：保序、去重指纹，作为方案 A 判定「是否同一局」的锚
       const curRun = String(s.runId || '');
-      // 基底完整保留（包括历史遗留的空记录），避免合并时把现有幕弄丢
       const base = s.history.slice();
       const baseFp = new Set(base.filter(h => h && String(h.story || '').trim().length >= 20).map(h => wlFingerprint(h.story)));
       const baseTailFp = base.length ? wlFingerprint(base[base.length - 1].story) : '';
       const fpOf = t => wlFingerprint(t);
       const candidateChains = [];
 
-      // 只有能证明属于当前局的外部碎片才允许进入合并池
       const pushChain = (chain, containerRunId) => {
         if (!Array.isArray(chain) || !chain.length) return;
-        const clean = chain.filter(h => h && String(h.story || '').trim().length >= 20);
+        // 过滤掉被用户主动删掉的废案指纹
+        const clean = chain.filter(h => {
+          if (!h || !String(h.story || '').trim() || String(h.story).trim().length < 20) return false;
+          const fp = fpOf(h.story);
+          if (this._deletedFp.has(fp)) return false; // 排除被删除的废案
+          return true;
+        });
         if (!clean.length) return;
         let run = String(containerRunId || '');
         if (!run) {
@@ -3289,39 +3326,16 @@ const store = {
           if (own.length === clean.length && own.length && own.every(r => r === own[0])) run = own[0];
         }
         if (mode !== 'all' && !wlRescueChainAllowed(clean, run, curRun, baseFp, mode, fpOf, baseTailFp)) return;
-        // 浅拷贝，避免合并时重编号污染内存池 / 存档槽里的原对象
         candidateChains.push(clean.map(h => Object.assign({}, h)));
       };
 
-      // 1. 分支树（节点自身快照 + 节点串成的链）
-      const wt = this.get('wtree', { nodes: [] });
-      const wtChain = [];
-      const wtNodes = Array.isArray(wt.nodes) ? wt.nodes : [];
-      const wtRunNode = wtNodes.find(n => n && n.snap && n.snap.runId);
-      const wtRun = wtRunNode ? String(wtRunNode.snap.runId) : '';
-      wtNodes.forEach(n => {
-        if (!n) return;
-        const snap = n.snap || {};
-        if (Array.isArray(snap.history) && snap.history.length) {
-          pushChain(snap.history, String(snap.runId || n.runId || wtRun));
-        }
-        if (snap.story && String(snap.story).trim().length > 40) {
-          wtChain.push({
-            turn: n.turn || (wtChain.length + 1),
-            story: snap.story,
-            options: snap.options || '',
-            choice: n.choice || '',
-            _aff: snap.affinity || 0,
-            _year: n.year || curYear,
-            _eraName: snap.era || curEra,
-            _runId: String(snap.runId || wtRun)
-          });
-        }
-      });
-      if (wtChain.length) pushChain(wtChain, wtRun);
+      // 1. 优先读取 IndexedDB 的 store_full_history
+      if (this._mem['store_full_history'] && Array.isArray(this._mem['store_full_history'])) {
+        pushChain(this._mem['store_full_history'], curRun);
+      }
 
-      // 2. 剧情存档槽
-      const wlSlots = this.get('wl_slots', []);
+      // 2. 剧情存档槽（读取内存或 IndexedDB 中的完整 state）
+      const wlSlots = this._mem['wl_slots'] || this.get('wl_slots', []);
       (Array.isArray(wlSlots) ? wlSlots : []).forEach(slot => {
         if (!slot || !slot.state) return;
         const st = slot.state;
@@ -3343,7 +3357,7 @@ const store = {
       });
 
       // 3. 人设存档槽
-      const pSlots = this.get('profileSlots', {});
+      const pSlots = this._mem['profileSlots'] || this.get('profileSlots', {});
       Object.values(pSlots || {}).forEach(slot => {
         if (!slot || !slot.state) return;
         const st = slot.state;
@@ -3352,46 +3366,35 @@ const store = {
         }
       });
 
-      // 4. 全盘扫描 localStorage（方案 A 下仍受同源过滤保护）
-      for (let i = 0; i < localStorage.length; i++) {
-        const key = localStorage.key(i);
-        if (!key || !(key.includes('save') || key.includes('slot') || key.includes('snap') || key.includes('state'))) continue;
-        try {
-          const parsed = JSON.parse(localStorage.getItem(key));
-          if (parsed && Array.isArray(parsed.history) && parsed.history.length) {
-            pushChain(parsed.history, String(parsed.runId || ''));
+      // 4. 注意：在方案 A 下，绝不再遍历分支树的临时 node，彻底杜绝回退撤销的废案混入！
+      if (mode === 'all') {
+        const wt = this.get('wtree', { nodes: [] });
+        const wtNodes = Array.isArray(wt.nodes) ? wt.nodes : [];
+        wtNodes.forEach(n => {
+          if (!n || !n.snap) return;
+          if (Array.isArray(n.snap.history) && n.snap.history.length) {
+            pushChain(n.snap.history, String(n.snap.runId || ''));
           }
-        } catch (_) {}
+        });
       }
 
-      // 5. 内存预热池扫描
-      ['state', 'wtree', 'wl_slots', 'profileSlots'].forEach(bk => {
-        const memObj = this._mem[bk];
-        if (memObj && Array.isArray(memObj.history) && memObj.history.length) {
-          pushChain(memObj.history, String(memObj.runId || ''));
-        }
-      });
-
-      // 以「当前局已有回忆」为基底保序合并，只补入同源链中的独有幕
       const stat = { added: 0 };
       const merged = wlMergeHistory(base, candidateChains, fpOf, stat);
 
-      // 没有找回任何新幕时绝不重写 state：应用启动会自动调用本函数，
-      // 若每次都重建 history 会抹掉 _anchorsSnap 回溯快照并打乱时序。
       if (!merged.length || stat.added === 0) return s.history.length;
 
       s.history = merged;
       s.turn = Math.max(Number(s.turn) || 1, merged.length + 1);
       if (!s.runId) s.runId = curRun || newRunId();
-      // 立即强制持久化到 IndexedDB 和 localStorage，确保刷新浏览器绝不丢失！
+
       this.setState(s);
       db.put('assets', { id: 'store_full_history', val: merged, t: Date.now() }).catch(() => {});
       db.put('assets', { id: 'store_state', val: s, t: Date.now() }).catch(() => {});
 
       if (!silent) {
         toast(mode === 'current'
-          ? `✅ 已校验并固化当前局共 ${merged.length} 幕回忆（本次找回 ${stat.added} 幕，未混入其它周目）`
-          : `✅ 已完成全盘打捞！合并恢复并固化共 ${merged.length} 幕全部记录！`);
+          ? `✅ 已找回并固化当前局共 ${merged.length} 幕完整回忆！`
+          : `✅ 已执行全盘打捞，合并共 ${merged.length} 幕记录！`);
       }
       return merged.length;
     } catch (err) {
@@ -14634,10 +14637,11 @@ ${userDirectRule}
       };
     });
 
-    const saveSlotBtn = v.querySelector('#w_save_slot');
+        const saveSlotBtn = v.querySelector('#w_save_slot');
     if (saveSlotBtn) {
-      saveSlotBtn.onclick = () => {
-        let slots = store.get('wl_slots', []);
+      saveSlotBtn.onclick = async () => {
+        // 先确保拿到完整的 slots
+        let slots = store._mem['wl_slots'] || store.get('wl_slots', []);
         if (!Array.isArray(slots)) slots = [];
         while (slots.length < 10) slots.push(null);
 
@@ -14648,7 +14652,7 @@ ${userDirectRule}
               <span class="hint" style="font-size:10px">${sl ? esc(sl.saveTime) : '空槽位'}</span>
             </div>
             ${sl ? `<div class="hint" style="margin:5px 0;font-size:11px;line-height:1.6">
-              节点：<b>${esc(sl.eraName)}</b> · 第 ${sl.state.turn || 1} 回合（含 ${(sl.state.history||[]).length} 幕回忆） · 好感 ${sl.state.affinity || 0}/200
+              节点：<b>${esc(sl.eraName)}</b> · 第 ${sl.state.turn || 1} 回合（含 ${(sl.state.history||[]).length} 幕完整回忆） · 好感 ${sl.state.affinity || 0}/200
               <div style="max-height:36px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;color:var(--text);opacity:.85">${esc((sl.state.story || '').slice(0, 48))}...</div>
             </div>` : '<div class="hint" style="margin:5px 0">暂无存档记录</div>'}
             <div class="row" style="margin-top:6px">
@@ -14663,9 +14667,14 @@ ${userDirectRule}
           <button class="btn ghost" data-close style="margin-top:10px">关闭</button>`);
 
         const bind = () => {
-          d.querySelectorAll('[data-wlsave]').forEach(b => b.onclick = () => {
+          d.querySelectorAll('[data-wlsave]').forEach(b => b.onclick = async () => {
             const idx = +b.dataset.wlsave;
+            // 存盘时，重新从 IndexedDB 拉取并保证包含当前最完整的全部回忆
             const curSt = JSON.parse(JSON.stringify(store.state()));
+            const fullHistRow = await db.get('assets', 'store_full_history');
+            if (fullHistRow && Array.isArray(fullHistRow.val) && fullHistRow.val.length > (curSt.history || []).length) {
+              curSt.history = fullHistRow.val;
+            }
             slots[idx] = {
               saveTime: nowTime(),
               eraName: eraName(),
@@ -14675,31 +14684,37 @@ ${userDirectRule}
               pinnedAnchorId: wlPinnedId()
             };
             store.set('wl_slots', slots);
-            toast(`已存入剧情槽位 ${idx + 1}（完整保存 ${(curSt.history||[]).length} 幕历史）`);
+            // 立即强刷进 IndexedDB 确保刷新绝不丢失
+            await db.put('assets', { id: 'store_wl_slots', val: slots, t: Date.now() });
+            toast(`已存入剧情槽位 ${idx + 1}（包含全部 ${(curSt.history||[]).length} 幕完整回忆）`);
             d.querySelector('#wl_slot_box').innerHTML = renderSlots();
             bind();
           });
-          d.querySelectorAll('[data-wlload]').forEach(b => b.onclick = () => {
+
+          d.querySelectorAll('[data-wlload]').forEach(b => b.onclick = async () => {
             const idx = +b.dataset.wlload;
             const target = slots[idx];
             if (!target) return;
-            if (!confirm(`确定读取剧情槽位 ${idx + 1}？当前未保存的世界线进度将被覆盖。`)) return;
+            if (!confirm(`确定读取剧情槽位 ${idx + 1}？当前进度将被覆盖。`)) return;
             const loadedState = JSON.parse(JSON.stringify(target.state));
             store.setState(loadedState);
+            // 同步恢复完整历史池
             if (Array.isArray(loadedState.history)) {
-              db.put('assets', { id: 'store_full_history', val: loadedState.history, t: Date.now() }).catch(() => {});
+              await db.put('assets', { id: 'store_full_history', val: loadedState.history, t: Date.now() });
             }
             if (target.profile) store.setProfile(JSON.parse(JSON.stringify(target.profile)));
             if (target.anchors) wlRestoreAnchors(target.anchors, target.pinnedAnchorId);
             d.remove();
-            toast(`已读取剧情槽位 ${idx + 1}`);
+            toast(`已读取剧情槽位 ${idx + 1}（恢复了全部 ${(loadedState.history||[]).length} 幕回忆）`);
             self.render(v).catch(e => showErr('E-RENDER-001', { err: e }));
           });
-          d.querySelectorAll('[data-wldel]').forEach(b => b.onclick = () => {
+
+          d.querySelectorAll('[data-wldel]').forEach(b => b.onclick = async () => {
             const idx = +b.dataset.wldel;
             if (!confirm(`确定清空槽位 ${idx + 1} 的存档？`)) return;
             slots[idx] = null;
             store.set('wl_slots', slots);
+            await db.put('assets', { id: 'store_wl_slots', val: slots, t: Date.now() });
             d.querySelector('#wl_slot_box').innerHTML = renderSlots();
             bind();
           });
@@ -14947,132 +14962,257 @@ function openRescueOptionsModal(onSuccess) {
     if (onSuccess) onSuccess(cnt);
   };
 }
-function showMemory() {
+async function showMemory() {
+  await store.initStorage();
   const s = store.state() || {};
   const f = flags();
   const p = store.profile() || {};
-  const hist = s.history || [];
+  let hist = s.history || [];
+
+  // 关键兼容：如果发现当前显示的历史少于已备份的完整历史，自动拉齐，瞬间找回丢失的几十幕！
+  try {
+    const fullRow = await db.get('assets', 'store_full_history');
+    if (fullRow && Array.isArray(fullRow.val) && fullRow.val.length > hist.length) {
+      hist = fullRow.val;
+      s.history = hist;
+      s.turn = Math.max(Number(s.turn) || 1, hist.length + 1);
+      store.setState(s);
+    }
+  } catch (_) {}
+
   const totalWords = hist.reduce((acc, h) => acc + String(h.story || '').length, 0);
+  const selectedIndices = new Set();
 
   const host = $('#modalHost') || document.body;
   const d = document.createElement('div');
   d.className = 'so-modal';
   d.style.cssText = 'position:fixed;inset:0;background:var(--bg);color:var(--text);z-index:9999;display:flex;flex-direction:column;padding:0;overflow:hidden;';
 
-  d.innerHTML = `
-    <!-- 顶部固定导航栏 -->
-    <div style="flex-shrink:0;height:calc(46px + env(safe-area-inset-top, 0px));padding-top:env(safe-area-inset-top, 0px);display:flex;align-items:center;justify-content:space-between;padding-left:14px;padding-right:14px;background:var(--panel);border-bottom:1px solid var(--line);z-index:10">
-      <div style="display:flex;align-items:center;gap:6px">
-        <span style="font-size:18px">📜</span>
-        <span style="font-family:var(--font-serif);font-size:15px;font-weight:700;color:var(--text)">世界线回忆录</span>
-        <span class="tag gold" style="font-size:10px;margin:0">${hist.length} 幕 · 约 ${totalWords} 字</span>
-      </div>
-      <button class="btn ghost sm" id="mem_close_btn" style="width:auto;padding:4px 12px;font-size:12px">✕ 关闭</button>
-    </div>
-
-        <!-- 顶栏快捷操作：全部折叠/展开 + 强制抢救 + 导出 -->
-    <div style="flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 14px;background:var(--panel2);border-bottom:1px solid var(--line);flex-wrap:wrap">
-      <div style="display:flex;gap:6px">
-        <button class="btn ghost sm" id="mem_toggle_all" style="width:auto;padding:3px 9px;font-size:11px">
-          📖 展开全部
-        </button>
-        <button class="btn sm" id="mem_force_rescue_btn" style="width:auto;padding:3px 9px;font-size:11px;background:rgba(226,54,54,.15);border:1px solid var(--red);color:#ff8f8f;font-weight:700" title="若发现回合缺失，点击扫描全部存档与分支树深度恢复">
-          🚑 一键强制恢复全部回忆
-        </button>
-      </div>
-      <button class="btn gold sm" id="mem_export_txt" ${hist.length ? '' : 'disabled'} style="width:auto;padding:3px 10px;font-size:11px">
-        📥 导出 TXT
-      </button>
-    </div>
-
-    <!-- 回忆内容：手风琴式目录阅读流 -->
-    <div id="mem_scroll_body" style="flex:1;overflow-y:auto;padding:12px 14px calc(24px + var(--safe));-webkit-overflow-scrolling:touch">
-      ${hist.length ? hist.map((h, i) => {
-        const cleanChoice = (h.choice || '').replace(/【系统纠偏指令：.*?】\n?/s, '');
-        const previewTxt = String(h.story || '').replace(/\s+/g, ' ').slice(0, 55);
-        return `
-          <div class="card" style="padding:10px 12px;margin-bottom:8px;background:var(--panel);border-radius:10px;border:1px solid var(--line)">
-            <!-- 幕次卡片头部（点击展开/折叠，指尖极度轻松） -->
-            <div data-mem-toggle="${i}" style="display:flex;align-items:center;justify-content:space-between;gap:6px;cursor:pointer">
-              <div style="flex:1;min-width:0">
-                <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px">
-                  <b style="color:var(--gold);font-size:12.5px">第 ${i + 1} 幕</b>
-                  <span class="tag" style="font-size:9px;margin:0">${esc(h._eraName || f.era.name)}</span>
-                  <span class="tag gold" style="font-size:9px;margin:0">好感 ${h._aff ?? 0}</span>
-                </div>
-                <div id="mem_prev_${i}" style="font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
-                  ${esc(previewTxt)}…
-                </div>
-              </div>
-              <div id="mem_arrow_${i}" style="color:var(--cyan);font-size:12px;font-weight:700;flex-shrink:0;padding-left:6px">
-                展开 ▾
-              </div>
-            </div>
-
-            <!-- 正文详细区（默认全部折叠收拢） -->
-            <div id="mem_full_${i}" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)">
-              <div class="story" style="font-size:13px;line-height:1.85;margin:0 0 10px;color:var(--text);white-space:pre-wrap;word-break:break-word">
-                ${fmtStory(h.story)}
-              </div>
-              ${cleanChoice ? `
-                <div style="background:var(--panel2);border-left:3px solid var(--cyan);border-radius:0 6px 6px 0;padding:6px 10px;font-size:11.5px;color:var(--text)">
-                  <b style="color:var(--cyan)">➤ 你的抉择：</b>${esc(cleanChoice)}
-                </div>` : ''}
-            </div>
-          </div>
-        `;
-      }).join('') : `
-               <div class="card" style="padding:30px 16px;text-align:center;margin-top:20px">
-          <div style="font-size:32px;margin-bottom:10px">📜</div>
-          <div style="font-family:var(--font-serif);font-size:15px;font-weight:700;margin-bottom:6px">当前未检测到历史推演记录</div>
-          <div class="hint" style="font-size:12px;margin-bottom:14px">若此前曾游玩过多回合但此处不显示，可点击下方按钮深度找回：</div>
-          <button class="btn sm gold" id="mem_empty_rescue_btn" style="width:auto;padding:6px 16px;font-weight:700">
-            🚑 立即深度扫描并抢救丢失回忆
-          </button>
+  const renderMemoryView = () => {
+    d.innerHTML = `
+      <!-- 顶部固定导航栏 -->
+      <div style="flex-shrink:0;height:calc(46px + env(safe-area-inset-top, 0px));padding-top:env(safe-area-inset-top, 0px);display:flex;align-items:center;justify-content:space-between;padding-left:14px;padding-right:14px;background:var(--panel);border-bottom:1px solid var(--line);z-index:10">
+        <div style="display:flex;align-items:center;gap:6px">
+          <span style="font-size:18px">📜</span>
+          <span style="font-family:var(--font-serif);font-size:15px;font-weight:700;color:var(--text)">世界线回忆录</span>
+          <span class="tag gold" style="font-size:10px;margin:0">${hist.length} 幕 · 约 ${totalWords} 字</span>
         </div>
-      `}
-    </div>
-  `;
+        <button class="btn ghost sm" id="mem_close_btn" style="width:auto;padding:4px 12px;font-size:12px">✕ 关闭</button>
+      </div>
 
-  host.appendChild(d);
+      <!-- 顶栏快捷操作 -->
+      <div style="flex-shrink:0;display:flex;align-items:center;justify-content:space-between;gap:6px;padding:8px 14px;background:var(--panel2);border-bottom:1px solid var(--line);flex-wrap:wrap">
+        <div style="display:flex;gap:6px;align-items:center">
+          <button class="btn ghost sm" id="mem_toggle_all" style="width:auto;padding:3px 9px;font-size:11px">
+            📖 展开全部
+          </button>
+          <button class="btn sm" id="mem_force_rescue_btn" style="width:auto;padding:3px 9px;font-size:11px;background:rgba(226,54,54,.15);border:1px solid var(--red);color:#ff8f8f;font-weight:700" title="深度恢复全部回忆">
+            🚑 一键安全找回回忆
+          </button>
+          ${selectedIndices.size > 0 ? `
+            <button class="btn red sm" id="mem_batch_del_btn" style="width:auto;padding:3px 9px;font-size:11px">
+              🗑 批量删除 (${selectedIndices.size} 幕)
+            </button>
+          ` : ''}
+        </div>
+        <button class="btn gold sm" id="mem_export_txt" ${hist.length ? '' : 'disabled'} style="width:auto;padding:3px 10px;font-size:11px">
+          📥 导出 TXT
+        </button>
+      </div>
 
-  // 单条手风琴折叠交互
-  let allExpanded = false;
-  d.querySelectorAll('[data-mem-toggle]').forEach(header => {
-    header.onclick = () => {
-      const idx = header.dataset.memToggle;
-      const full = d.querySelector('#mem_full_' + idx);
-      const prev = d.querySelector('#mem_prev_' + idx);
-      const arrow = d.querySelector('#mem_arrow_' + idx);
-      if (full) {
-        const isOpen = full.style.display !== 'none';
-        full.style.display = isOpen ? 'none' : 'block';
-        if (prev) prev.style.display = isOpen ? 'block' : 'none';
-        if (arrow) arrow.textContent = isOpen ? '展开 ▾' : '收起 ▴';
-      }
-    };
-  });
+      <!-- 回忆卡片列表 -->
+      <div id="mem_scroll_body" style="flex:1;overflow-y:auto;padding:12px 14px calc(24px + var(--safe));-webkit-overflow-scrolling:touch">
+        ${hist.length ? hist.map((h, i) => {
+          const cleanChoice = (h.choice || '').replace(/【系统纠偏指令：.*?】\n?/s, '');
+          const previewTxt = String(h.story || '').replace(/\s+/g, ' ').slice(0, 55);
+          const isSelected = selectedIndices.has(i);
+          return `
+            <div class="card" style="padding:10px 12px;margin-bottom:8px;background:var(--panel);border-radius:10px;border:1px solid ${isSelected ? 'var(--cyan)' : 'var(--line)'}">
+              <div style="display:flex;align-items:center;justify-content:space-between;gap:6px">
+                <!-- 勾选框 -->
+                <input type="checkbox" data-mem-select="${i}" ${isSelected ? 'checked' : ''} style="width:16px;height:16px;accent-color:var(--cyan);cursor:pointer;flex-shrink:0">
 
-  // 一键全部展开 / 全部收起
-  const toggleAllBtn = d.querySelector('#mem_toggle_all');
-  if (toggleAllBtn) {
-    toggleAllBtn.onclick = () => {
-      allExpanded = !allExpanded;
-      toggleAllBtn.textContent = allExpanded ? '📕 折叠全部正文' : '📖 展开全部正文';
-      hist.forEach((_, idx) => {
+                <div data-mem-toggle="${i}" style="flex:1;min-width:0;cursor:pointer">
+                  <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px">
+                    <b style="color:var(--gold);font-size:12.5px">第 ${i + 1} 幕</b>
+                    <span class="tag" style="font-size:9px;margin:0">${esc(h._eraName || f.era.name)}</span>
+                    <span class="tag gold" style="font-size:9px;margin:0">好感 ${h._aff ?? 0}</span>
+                  </div>
+                  <div id="mem_prev_${i}" style="font-size:11.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
+                    ${esc(previewTxt)}…
+                  </div>
+                </div>
+
+                <!-- 右侧快捷按钮：编辑与删除 -->
+                <div style="display:flex;gap:4px;flex-shrink:0;align-items:center">
+                  <button class="btn ghost sm" data-mem-edit="${i}" style="padding:2px 7px;font-size:10px;color:var(--cyan)">✎ 编辑</button>
+                  <button class="btn ghost sm" data-mem-del="${i}" style="padding:2px 7px;font-size:10px;color:var(--red)" title="彻底删除此废案幕">🗑 删</button>
+                  <span id="mem_arrow_${i}" data-mem-toggle="${i}" style="color:var(--cyan);font-size:12px;font-weight:700;padding-left:4px;cursor:pointer">展开 ▾</span>
+                </div>
+              </div>
+
+              <!-- 展开全文区域 -->
+              <div id="mem_full_${i}" style="display:none;margin-top:10px;padding-top:10px;border-top:1px dashed var(--line)">
+                <div class="story" style="font-size:13px;line-height:1.85;margin:0 0 10px;color:var(--text);white-space:pre-wrap;word-break:break-word">
+                  ${fmtStory(h.story)}
+                </div>
+                ${cleanChoice ? `
+                  <div style="background:var(--panel2);border-left:3px solid var(--cyan);border-radius:0 6px 6px 0;padding:6px 10px;font-size:11.5px;color:var(--text)">
+                    <b style="color:var(--cyan)">➤ 你的抉择：</b>${esc(cleanChoice)}
+                  </div>` : ''}
+              </div>
+            </div>
+          `;
+        }).join('') : `
+          <div class="card" style="padding:30px 16px;text-align:center;margin-top:20px">
+            <div style="font-size:32px;margin-bottom:10px">📜</div>
+            <div style="font-family:var(--font-serif);font-size:15px;font-weight:700;margin-bottom:6px">当前未检测到历史推演记录</div>
+            <button class="btn sm gold" id="mem_empty_rescue_btn" style="width:auto;padding:6px 16px;font-weight:700">
+              🚑 立即安全找回回忆
+            </button>
+          </div>
+        `}
+      </div>
+    `;
+
+    bindMemoryEvents();
+  };
+
+  const bindMemoryEvents = () => {
+    // 关闭
+    const closeBtn = d.querySelector('#mem_close_btn');
+    if (closeBtn) closeBtn.onclick = () => d.remove();
+
+    // 展开/收拢单条
+    d.querySelectorAll('[data-mem-toggle]').forEach(header => {
+      header.onclick = () => {
+        const idx = header.dataset.memToggle;
         const full = d.querySelector('#mem_full_' + idx);
         const prev = d.querySelector('#mem_prev_' + idx);
         const arrow = d.querySelector('#mem_arrow_' + idx);
-        if (full) full.style.display = allExpanded ? 'block' : 'none';
-        if (prev) prev.style.display = allExpanded ? 'none' : 'block';
-        if (arrow) arrow.textContent = allExpanded ? '收起 ▴' : '展开 ▾';
-      });
+        if (full) {
+          const isOpen = full.style.display !== 'none';
+          full.style.display = isOpen ? 'none' : 'block';
+          if (prev) prev.style.display = isOpen ? 'block' : 'none';
+          if (arrow) arrow.textContent = isOpen ? '展开 ▾' : '收起 ▴';
+        }
+      };
+    });
+
+    // 多选复选框
+    d.querySelectorAll('[data-mem-select]').forEach(chk => {
+      chk.onchange = () => {
+        const i = +chk.dataset.memSelect;
+        if (chk.checked) selectedIndices.add(i);
+        else selectedIndices.delete(i);
+        renderMemoryView();
+      };
+    });
+
+    // 全部展开/折叠
+    const toggleAllBtn = d.querySelector('#mem_toggle_all');
+    if (toggleAllBtn) {
+      toggleAllBtn.onclick = () => {
+        const isCollapsed = toggleAllBtn.textContent.includes('展开');
+        toggleAllBtn.textContent = isCollapsed ? '📕 折叠全部' : '📖 展开全部';
+        hist.forEach((_, idx) => {
+          const full = d.querySelector('#mem_full_' + idx);
+          const prev = d.querySelector('#mem_prev_' + idx);
+          const arrow = d.querySelector('#mem_arrow_' + idx);
+          if (full) full.style.display = isCollapsed ? 'block' : 'none';
+          if (prev) prev.style.display = isCollapsed ? 'none' : 'block';
+          if (arrow) arrow.textContent = isCollapsed ? '收起 ▴' : '展开 ▾';
+        });
+      };
+    }
+
+    // 单条编辑
+    d.querySelectorAll('[data-mem-edit]').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const i = +btn.dataset.memEdit;
+        const target = hist[i];
+        if (!target) return;
+
+        const editM = modal(`
+          <h2 style="color:var(--cyan);font-size:16px;margin-top:0">✏ 修改第 ${i + 1} 幕剧情</h2>
+          <div class="card">
+            <div class="field">
+              <label>剧情正文</label>
+              <textarea id="med_story" rows="12" class="inp" style="font-family:var(--font-serif);font-size:13px;line-height:1.8">${esc(target.story)}</textarea>
+            </div>
+            <div class="field">
+              <label>玩家抉择</label>
+              <input id="med_choice" class="inp" value="${esc(target.choice || '')}">
+            </div>
+            <div class="row" style="margin-top:8px">
+              <button class="btn gold sm" id="med_save">保存修改</button>
+              <button class="btn ghost sm" data-close>取消</button>
+            </div>
+          </div>
+        `);
+
+        editM.querySelector('#med_save').onclick = () => {
+          target.story = editM.querySelector('#med_story').value.trim();
+          target.choice = editM.querySelector('#med_choice').value.trim();
+          s.history = hist;
+          s._allowShrinkHistory = true;
+          store.setState(s);
+          db.put('assets', { id: 'store_full_history', val: hist, t: Date.now() }).catch(() => {});
+          editM.remove();
+          toast('本幕剧情已修改并更新入库');
+          renderMemoryView();
+        };
+      };
+    });
+
+    // 单条彻底删除
+    d.querySelectorAll('[data-mem-del]').forEach(btn => {
+      btn.onclick = (e) => {
+        e.stopPropagation();
+        const i = +btn.dataset.memDel;
+        if (!confirm(`确定彻底删除第 ${i + 1} 幕回忆？删除后该废案将被拉黑，不会再次被错误恢复。`)) return;
+        const delItem = hist.splice(i, 1)[0];
+        if (delItem && delItem.story) {
+          store.markFpDeleted(wlFingerprint(delItem.story));
+        }
+        // 重新编号
+        hist.forEach((h, idx) => { h.turn = idx + 1; });
+        s.history = hist;
+        s.turn = Math.max(1, hist.length + 1);
+        s._allowShrinkHistory = true;
+        store.setState(s);
+        db.put('assets', { id: 'store_full_history', val: hist, t: Date.now() }).catch(() => {});
+        toast(`第 ${i + 1} 幕已彻底删除`);
+        renderMemoryView();
+      };
+    });
+
+    // 批量彻底删除
+    const batchDelBtn = d.querySelector('#mem_batch_del_btn');
+    if (batchDelBtn) {
+      batchDelBtn.onclick = () => {
+        if (!selectedIndices.size) return;
+        if (!confirm(`确定彻底删除选中的 ${selectedIndices.size} 幕废案？删除后不会再次被意外拉回。`)) return;
+        const sorted = Array.from(selectedIndices).sort((a, b) => b - a);
+        sorted.forEach(idx => {
+          const it = hist.splice(idx, 1)[0];
+          if (it && it.story) store.markFpDeleted(wlFingerprint(it.story));
+        });
+        selectedIndices.clear();
+        hist.forEach((h, idx) => { h.turn = idx + 1; });
+        s.history = hist;
+        s.turn = Math.max(1, hist.length + 1);
+        s._allowShrinkHistory = true;
+        store.setState(s);
+        db.put('assets', { id: 'store_full_history', val: hist, t: Date.now() }).catch(() => {});
+        toast('已批量删除选中的回忆');
+        renderMemoryView();
+      };
     };
-  }
-      // 绑定一键强制恢复所有回忆记录按钮（弹出方案 A/B 供用户自由选择）
-  const rescueBtn = d.querySelector('#mem_force_rescue_btn');
-  if (rescueBtn) {
-    rescueBtn.onclick = () => {
+
+    // 找回回忆
+    const triggerRescue = () => {
       openRescueOptionsModal((cnt) => {
         d.remove();
         showMemory();
@@ -15081,46 +15221,38 @@ function showMemory() {
         }
       });
     };
-  }
 
-  // 空列表提示卡片中的按钮同样接入弹窗
-  const emptyRescueBtn = d.querySelector('#mem_empty_rescue_btn');
-  if (emptyRescueBtn) {
-    emptyRescueBtn.onclick = () => {
-      openRescueOptionsModal((cnt) => {
-        d.remove();
-        showMemory();
-        if (currentApp === 'worldline') {
-          safeRender('worldline', document.getElementById('appBody'));
-        }
-      });
-    };
-  }
+    const rescueBtn = d.querySelector('#mem_force_rescue_btn');
+    if (rescueBtn) rescueBtn.onclick = triggerRescue;
+    const emptyRescueBtn = d.querySelector('#mem_empty_rescue_btn');
+    if (emptyRescueBtn) emptyRescueBtn.onclick = triggerRescue;
 
-  d.querySelector('#mem_close_btn').onclick = () => d.remove();
+    // 导出 TXT
+    const expBtn = d.querySelector('#mem_export_txt');
+    if (expBtn) {
+      expBtn.onclick = () => {
+        let txt = `=================================================================\r\n`;
+        txt += `  STARK OS · 世界线完整推演回忆录\r\n`;
+        txt += `  时间锚点: ${f.year} 年 · ${f.era.name}\r\n`;
+        txt += `  观测玩家: ${p.name || '访客'}\r\n`;
+        txt += `  总记录数: ${hist.length} 幕 (共约 ${totalWords} 字)\r\n`;
+        txt += `  导出时间: ${nowTime()}\r\n`;
+        txt += `=================================================================\r\n\r\n`;
 
-  // 导出全本 TXT 保持不变
-  const expBtn = d.querySelector('#mem_export_txt');
-  if (expBtn) {
-    expBtn.onclick = () => {
-      let txt = `=================================================================\r\n`;
-      txt += `  STARK OS · 世界线完整推演回忆录\r\n`;
-      txt += `  时间锚点: ${f.year} 年 · ${f.era.name}\r\n`;
-      txt += `  观测玩家: ${p.name || '访客'}\r\n`;
-      txt += `  总记录数: ${hist.length} 幕 (共约 ${totalWords} 字)\r\n`;
-      txt += `  导出时间: ${nowTime()}\r\n`;
-      txt += `=================================================================\r\n\r\n`;
+        hist.forEach((h, idx) => {
+          txt += `-----------------------------------------------------------------\r\n`;
+          txt += `【第 ${idx + 1} 幕】 (${h._eraName || f.era.name} · 好感度: ${h._aff ?? 0})\r\n\r\n`;
+          txt += `${(h.story || '').replace(/\r?\n/g, '\r\n')}\r\n\r\n`;
+          if (h.choice) txt += `➤ 你的抉择：${h.choice}\r\n\r\n`;
+        });
 
-      hist.forEach((h, idx) => {
-        txt += `-----------------------------------------------------------------\r\n`;
-        txt += `【第 ${idx + 1} 幕】 (${h._eraName || f.era.name} · 好感度: ${h._aff ?? 0})\r\n\r\n`;
-        txt += `${(h.story || '').replace(/\r?\n/g, '\r\n')}\r\n\r\n`;
-        if (h.choice) txt += `➤ 你的抉择：${h.choice}\r\n\r\n`;
-      });
+        safeExportFile(`StarkOS_Memory_${f.year}_T${s.turn || 1}.txt`, txt, 'text/plain;charset=utf-8');
+      };
+    }
+  };
 
-      safeExportFile(`StarkOS_Memory_${f.year}_T${s.turn || 1}.txt`, txt, 'text/plain;charset=utf-8');
-    };
-  }
+  host.appendChild(d);
+  renderMemoryView();
 }
 
 /* ============================================================
