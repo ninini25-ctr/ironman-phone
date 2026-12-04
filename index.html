@@ -13125,6 +13125,8 @@ function buildEventAnchorPrompt() {
 
   let turnPacingRule = '';
   // 核心防鬼打墙规则：若玩家选择就地深入余波，禁止AI复述前情或强行切出下一事件
+   const _lastH = Array.isArray(s.history) && s.history.length ? s.history[s.history.length - 1] : null;
+  const cleanLastChoice = _lastH ? String(_lastH.choice || '').replace(/【系统纠偏指令：.*?】\n?/s, '').trim() : '';
   if (s._anchorExtended) {
     turnPacingRule = `【锚点余波深入推演 · 第 ${curT} 回合（玩家选择继续留在此事件，演化上一行动后果）】：
 1. 【绝对严禁“鬼打墙”与从头开场】：绝对严禁重新描写事件背景起因，严禁复述前情，严禁原地踏步重复已经讨论过的观点！
