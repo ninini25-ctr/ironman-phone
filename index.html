@@ -2411,6 +2411,144 @@ function cleanSlur(s){
   return t;
 }
 /* ============================================================
+   全局社交角色归一化中心 (Canonical Identity Resolver)
+   彻底解决“一人多号”、中英分裂、加粗星号混杂、以及英文无头像问题
+   ============================================================ */
+const CANONICAL_MCU_IDENTITIES = [
+  {
+    name: '托尼·斯塔克',
+    handle: '@TonyStark',
+    aliases: ['tony stark', 'tonystark', 'tony', 'iron man', 'ironman', '托尼', '托尼·斯塔克', '钢铁侠', '斯塔克先生', 'mr. stark', 'mr stark']
+  },
+  {
+    name: '小辣椒',
+    handle: '@PepperPotts',
+    aliases: ['pepper potts', 'pepper_potts', 'pepperpotts', 'pepper', '小辣椒', '佩珀', '佩珀·波茨', '波茨']
+  },
+  {
+    name: '哈皮',
+    handle: '@HappyHogan',
+    aliases: ['happy hogan', 'happy_hogan', 'happyhogan', 'happy', '哈皮', '哈罗德', '哈罗德·霍根', '哈皮·霍根']
+  },
+  {
+    name: '斯塔克工业',
+    handle: '@StarkIndustries',
+    aliases: ['stark industries', 'starkindustries', 'stark_industries', '斯塔克工业', '斯塔克工业公关部', '斯塔克工业发言人']
+  },
+  {
+    name: '号角日报',
+    handle: '@DailyBugle',
+    aliases: ['daily bugle', 'dailybugle', 'dailybuglenow', 'daily_bugle', '号角日报', '号角日报编辑部', 'j. jonah jameson', '詹姆森']
+  },
+  {
+    name: '贾维斯',
+    handle: '@JARVIS',
+    aliases: ['j.a.r.v.i.s.', 'jarvis', 'jarvis_starksystems', '贾维斯']
+  },
+  {
+    name: '星期五',
+    handle: '@FRIDAY',
+    aliases: ['f.r.i.d.a.y.', 'friday', '星期五']
+  },
+  {
+    name: '幻视',
+    handle: '@Vision',
+    aliases: ['vision', '幻视']
+  },
+  {
+    name: '史蒂夫·罗杰斯',
+    handle: '@SteveRogers',
+    aliases: ['steve rogers', 'steverogers', 'steve', 'captain america', '史蒂夫', '史蒂夫·罗杰斯', '美国队长', '队长']
+  },
+  {
+    name: '娜塔莎·罗曼诺夫',
+    handle: '@NatashaRomanoff',
+    aliases: ['natasha romanoff', 'natasharomanoff', 'natasha', 'black widow', '娜塔莎', '娜塔莎·罗曼诺夫', '黑寡妇']
+  },
+  {
+    name: '布鲁斯·班纳',
+    handle: '@BruceBanner',
+    aliases: ['bruce banner', 'brucebanner', 'bruce', 'hulk', '班纳', '布鲁斯·班纳', '浩克', '班纳博士']
+  },
+  {
+    name: '托尔',
+    handle: '@ThorOdinson',
+    aliases: ['thor', 'thor odinson', 'god of thunder', 'godofthunder', 'godofthunder_2006', '托尔', '雷神']
+  },
+  {
+    name: '克林特·巴顿',
+    handle: '@ClintBarton',
+    aliases: ['clint barton', 'clintbarton', 'clint', 'hawkeye', '克林特', '克林特·巴顿', '鹰眼']
+  },
+  {
+    name: '罗迪',
+    handle: '@JamesRhodes',
+    aliases: ['james rhodes', 'jamesrhodes', 'rhodey', 'war machine', '罗迪', '詹姆斯·罗德', '战争机器', '罗德上校']
+  },
+  {
+    name: '彼得·帕克',
+    handle: '@PeterParker',
+    aliases: ['peter parker', 'peterparker', 'peter', 'spider-man', 'spiderman', '彼得', '彼得·帕克', '蜘蛛侠']
+  }
+];
+
+// 将任意形式的名字/账号映射为标准通讯录真实姓名与标准 Handle
+function resolveCanonicalIdentity(rawName, rawHandle) {
+  const clean = (s) => String(s || '').replace(/[*#@_.\-·'"`´]/g, '').trim().toLowerCase();
+  const cName = clean(rawName);
+  const cHdl = clean(rawHandle);
+
+  // 1. 精确匹配
+  for (const item of CANONICAL_MCU_IDENTITIES) {
+    if (clean(item.name) === cName || clean(item.handle) === cHdl || clean(item.handle) === cName) {
+      return { name: item.name, handle: item.handle, isOfficial: true };
+    }
+    for (const alias of item.aliases) {
+      const ca = clean(alias);
+      if (ca === cName || ca === cHdl) return { name: item.name, handle: item.handle, isOfficial: true };
+    }
+  }
+
+  // 1.5 宽松前缀归一：IronManOfficial / GodOfThunder_2006 / Happy_Hogan_Driver / JARVIS_StarkSystems 等变体统一回标准身份
+  const tryLoose = (val) => {
+    if (!val || val.length < 6) return null;
+    for (const item of CANONICAL_MCU_IDENTITIES) {
+      const strong = [clean(item.handle)].concat(item.aliases.filter(a => /\s/.test(a)).map(clean));
+      for (const st of strong) {
+        if (st.length >= 6 && val.startsWith(st) && (val.length - st.length) <= 12) {
+          return { name: item.name, handle: item.handle, isOfficial: true };
+        }
+      }
+    }
+    return null;
+  };
+  const loose = tryLoose(cName) || tryLoose(cHdl);
+  if (loose) return loose;
+
+  // 2. 在通讯录自定义联系人列表中查找
+  const contacts = (typeof store !== 'undefined' && store.contacts) ? store.contacts() : [];
+  for (const c of contacts) {
+    if (clean(c.name) === cName || clean(c.en) === cName || clean(c.en) === cHdl) {
+      const hdl = c.en ? ('@' + c.en.replace(/\s+/g, '')) : ('@' + c.name);
+      return { name: c.name, handle: hdl, isOfficial: true };
+    }
+  }
+
+  // 3. 确实是普通路人网友：清理掉多余符号
+  let finalName = String(rawName || '').replace(/[*#]/g, '').trim();
+  let finalHdl = String(rawHandle || '').replace(/[*#]/g, '').trim();
+  if (finalName.startsWith('@') && !finalHdl) {
+    finalHdl = finalName;
+    finalName = finalName.slice(1);
+  }
+  if (!finalHdl && finalName) {
+    finalHdl = '@' + finalName.replace(/\s+/g, '');
+  }
+  if (finalHdl && !finalHdl.startsWith('@')) finalHdl = '@' + finalHdl;
+
+  return { name: finalName, handle: finalHdl, isOfficial: false };
+}
+/* ============================================================
    全局意象池 · 跨 App 去重
    目的：杜绝「每个 App 都在写焊点 / 咖啡杯 / 蓝盒子」
    机制：记录最近用过的意象，每次生成时抽新的喂给 AI，并把高频词列入禁用
@@ -3168,18 +3306,27 @@ const store = {
           }
         } catch (_) {}
 
-        // 3. 核心修复：优先从 store_full_history 恢复最长回忆
+        // 3. 核心修复：从所有来源(full_history / state / 剧情槽)中恢复最长回忆
         try {
           const fullHistRow = await db.get('assets', 'store_full_history');
           const curState = this._mem['state'] || this.g('state', null);
           if (curState) {
+            let best = Array.isArray(curState.history) ? curState.history : [];
             const idbHist = (fullHistRow && Array.isArray(fullHistRow.val)) ? fullHistRow.val : [];
-            const curHist = Array.isArray(curState.history) ? curState.history : [];
-            // 谁的历史更长更完整就以谁为基准，坚决防止被 5 幕覆盖
-            if (idbHist.length > curHist.length) {
-              curState.history = idbHist;
-              curState.turn = Math.max(Number(curState.turn) || 1, idbHist.length + 1);
+            if (idbHist.length > best.length) best = idbHist;
+            if (best.length === 0) {
+              const slots = this._mem['wl_slots'] || this.g('wl_slots', []);
+              (Array.isArray(slots) ? slots : []).forEach(sl => {
+                const h = (sl && sl.state && Array.isArray(sl.state.history)) ? sl.state.history : [];
+                if (h.length > best.length) best = h;
+              });
+            }
+            const curLen = Array.isArray(curState.history) ? curState.history.length : 0;
+            if (best.length > curLen) {
+              curState.history = best;
+              curState.turn = Math.max(Number(curState.turn) || 1, best.length + 1);
               this._mem['state'] = curState;
+              db.put('assets', { id: 'store_full_history', val: best, runId: String(curState.runId || ''), t: Date.now() }).catch(() => {});
             }
           }
         } catch (_) {}
@@ -3218,26 +3365,48 @@ const store = {
     });
   },
 
+    _saveFullHistory(history, runId, force) {
+    if (!Array.isArray(history)) return;
+    const curRun = String(runId || '');
+    db.get('assets', 'store_full_history').then(oldRow => {
+      const hasOld = oldRow && Array.isArray(oldRow.val);
+      const oldLen = hasOld ? oldRow.val.length : 0;
+      const oldRun = hasOld ? String(oldRow.runId || '') : '';
+      const inc = history.length;
+      let write;
+      if (force) write = true;                                       // 删除回忆/手动打捞：按意图覆盖
+      else if (curRun && oldRun && curRun !== oldRun) write = inc > 0; // 新一局：有内容即接管备份
+      else if (inc === 0) write = false;                             // 空历史绝不覆盖已有备份
+      else write = inc >= oldLen;                                    // 同一局：仅更长时写入
+      if (write) db.put('assets', { id: 'store_full_history', val: history, runId: curRun, t: Date.now() }).catch(() => {});
+    }).catch(() => {});
+  },
+
   s(k, v) {
+    // 【防回忆蒸发铁律】同一局(runId相同)内，严禁用空历史覆盖内存中已有的更长历史
+    if (k === 'state' && v && !v._allowShrinkHistory) {
+      const inc = Array.isArray(v.history) ? v.history : [];
+      const mem = this._mem.state;
+      const prev = (mem && Array.isArray(mem.history)) ? mem.history : [];
+      if (inc.length === 0 && prev.length > 0 && String(v.runId || '') && String(v.runId || '') === String(mem.runId || '')) {
+        v.history = prev.slice();
+        if (!Number(v.turn) || Number(v.turn) <= prev.length) v.turn = prev.length + 1;
+      }
+    }
+
     // 内存始终完整保留全量数据
     try { this._mem[k] = JSON.parse(JSON.stringify(v)); } catch (_) { this._mem[k] = v; }
 
     // 1. 如果是 state，处理完整历史
     if (k === 'state' && v && Array.isArray(v.history)) {
-      // 瘦身 _anchorsSnap 释放内存
       v.history.forEach(h => {
         if (h && h._anchorsSnap && Array.isArray(h._anchorsSnap) && h._anchorsSnap.length > 0 && typeof h._anchorsSnap[0].desc === 'string') {
           h._anchorsSnap = h._anchorsSnap.map(a => ({ id: a.id, curTurns: a.curTurns, maxTurns: a.maxTurns, done: a.done }));
         }
       });
-      // 保证 store_full_history 永远不被缩水的历史恶意覆盖（除非用户主动删除）
-      db.get('assets', 'store_full_history').then(oldRow => {
-        const oldLen = (oldRow && Array.isArray(oldRow.val)) ? oldRow.val.length : 0;
-        if (v.history.length >= oldLen || v._allowShrinkHistory) {
-          delete v._allowShrinkHistory;
-          db.put('assets', { id: 'store_full_history', val: v.history, t: Date.now() }).catch(() => {});
-        }
-      }).catch(() => {});
+      const allow = !!v._allowShrinkHistory;
+      delete v._allowShrinkHistory;
+      this._saveFullHistory(v.history, v.runId, allow);
     }
 
     // 2. 所有关键大容量数据异步写入 IndexedDB
@@ -3245,26 +3414,8 @@ const store = {
       db.put('assets', { id: 'store_' + k, val: v, t: Date.now() }).catch(() => {});
     }
 
-    // 3. 写入 localStorage：做防爆保护，杜绝 5MB 溢出
+    // 3. 写入 localStorage：优先完整保存，仅在真正触发容量溢出时才降级瘦身
     try {
-      if (k === 'wl_slots' && Array.isArray(v)) {
-        // 卡槽做瘦身存入 localStorage：剔除历史全文，全量留在 IndexedDB 中
-        const slimSlots = v.map(sl => {
-          if (!sl || !sl.state) return sl;
-          const slCopy = { ...sl, state: { ...sl.state, history: [] } };
-          return slCopy;
-        });
-        localStorage.setItem('so_' + k, JSON.stringify(slimSlots));
-        return true;
-      }
-
-      if (k === 'state' && v && Array.isArray(v.history) && v.history.length > 5) {
-        // state 的全文已经在 IndexedDB，localStorage 里存无 history 的瘦身状态，从根源上杜绝超额截断！
-        const slimState = { ...v, history: [] };
-        localStorage.setItem('so_state', JSON.stringify(slimState));
-        return true;
-      }
-
       localStorage.setItem('so_' + k, JSON.stringify(v));
       return true;
     } catch (e) {
@@ -3281,7 +3432,6 @@ const store = {
           return true;
         }
       } catch (e2) {
-        // 已由 IndexedDB 保底
         return true;
       }
     }
@@ -3309,6 +3459,7 @@ const store = {
       const baseTailFp = base.length ? wlFingerprint(base[base.length - 1].story) : '';
       const fpOf = t => wlFingerprint(t);
       const candidateChains = [];
+      const baseEmpty = base.length === 0;
 
       const pushChain = (chain, containerRunId) => {
         if (!Array.isArray(chain) || !chain.length) return;
@@ -3325,7 +3476,7 @@ const store = {
           const own = clean.filter(h => h._runId).map(h => String(h._runId));
           if (own.length === clean.length && own.length && own.every(r => r === own[0])) run = own[0];
         }
-        if (mode !== 'all' && !wlRescueChainAllowed(clean, run, curRun, baseFp, mode, fpOf, baseTailFp)) return;
+        if (mode !== 'all' && !baseEmpty && !wlRescueChainAllowed(clean, run, curRun, baseFp, mode, fpOf, baseTailFp)) return;
         candidateChains.push(clean.map(h => Object.assign({}, h)));
       };
 
@@ -3366,17 +3517,15 @@ const store = {
         }
       });
 
-      // 4. 注意：在方案 A 下，绝不再遍历分支树的临时 node，彻底杜绝回退撤销的废案混入！
-      if (mode === 'all') {
-        const wt = this.get('wtree', { nodes: [] });
-        const wtNodes = Array.isArray(wt.nodes) ? wt.nodes : [];
-        wtNodes.forEach(n => {
-          if (!n || !n.snap) return;
-          if (Array.isArray(n.snap.history) && n.snap.history.length) {
-            pushChain(n.snap.history, String(n.snap.runId || ''));
-          }
-        });
-      }
+           // 4. 从分支树 (wtree) 中打捞回忆（方案 A 下 pushChain 会自动校验 runId / 同源指纹，不会混入其他周目）
+      const wt = this.get('wtree', { nodes: [] });
+      const wtNodes = Array.isArray(wt.nodes) ? wt.nodes : [];
+      wtNodes.forEach(n => {
+        if (!n || !n.snap) return;
+        if (Array.isArray(n.snap.history) && n.snap.history.length) {
+          pushChain(n.snap.history, String(n.snap.runId || ''));
+        }
+      });
 
       const stat = { added: 0 };
       const merged = wlMergeHistory(base, candidateChains, fpOf, stat);
@@ -3388,7 +3537,7 @@ const store = {
       if (!s.runId) s.runId = curRun || newRunId();
 
       this.setState(s);
-      db.put('assets', { id: 'store_full_history', val: merged, t: Date.now() }).catch(() => {});
+      db.put('assets', { id: 'store_full_history', val: merged, runId: String(s.runId || ''), t: Date.now() }).catch(() => {});
       db.put('assets', { id: 'store_state', val: s, t: Date.now() }).catch(() => {});
 
       if (!silent) {
@@ -11915,6 +12064,22 @@ function socialApp(platform,title,hasImg){
   const cleanLegacyComments = list => (list || []).filter(c => c && c.user && c.text
     && (c.user === meName || (!socialIsPlaceholder(c.user) && !socialIsFallbackComment(c.text))));
   const cleaned = (ps[platform] || []).filter(p => {
+    // 【同一人多号根治】把 Tony Stark / @IronManOfficial / tonystark 等变体统一到标准联系人，头像即可正常显示
+    if (!isPlayerOrRepost(p)) {
+      const canon = resolveCanonicalIdentity(p.name, p.handle);
+      if (canon.isOfficial && (p.name !== canon.name || p.handle !== canon.handle)) {
+        p.name = canon.name; p.handle = canon.handle; dirtyFixed = true;
+      }
+      (p.comments || []).forEach(c => {
+        if (!c || !c.user) return;
+        const cu = resolveCanonicalIdentity(c.user, '');
+        if (cu.isOfficial && c.user !== cu.name) { c.user = cu.name; dirtyFixed = true; }
+        if (c.replyTo) {
+          const cr = resolveCanonicalIdentity(c.replyTo, '');
+          if (cr.isOfficial && c.replyTo !== cr.name) { c.replyTo = cr.name; dirtyFixed = true; }
+        }
+      });
+    }
     if (!isPlayerOrRepost(p)) {
       if (socialIsPlaceholder(p.name) || socialIsPlaceholder(p.handle || '') || socialIsFallbackText(String(p.text || ''))) {
         dirtyFixed = true;
@@ -12951,7 +13116,7 @@ function buildEventAnchorPrompt() {
   const doneTitles = samePhaseAnchors.filter(a => a.done).map(a => a.title);
   const pastEvents = Array.isArray(s.pastEvents) ? s.pastEvents.slice(-8) : [];
 
-  const curT = Math.max(1, cur.curTurns || 1);
+    const curT = Math.max(1, cur.curTurns || 1);
   const minT = MIN_BEAT_TURNS;
   const maxT = Math.min(MAX_BEAT_TURNS, Math.max(minT, cur.maxTurns || 4));
 
@@ -12959,7 +13124,14 @@ function buildEventAnchorPrompt() {
   const trans = wlTransitionRule(s);
 
   let turnPacingRule = '';
-  if (curT === 1) {
+  // 核心防鬼打墙规则：若玩家选择就地深入余波，禁止AI复述前情或强行切出下一事件
+  if (s._anchorExtended) {
+    turnPacingRule = `【锚点余波深入推演 · 第 ${curT} 回合（玩家选择继续留在此事件，演化上一行动后果）】：
+1. 【绝对严禁“鬼打墙”与从头开场】：绝对严禁重新描写事件背景起因，严禁复述前情，严禁原地踏步重复已经讨论过的观点！
+2. 必须100%直接紧承上一回合末尾玩家的选择【${cleanLastChoice || '深入交流'}】，细腻推演此选择带来的直接后果、在场角色的即时情感反应、延伸对话与余波细节；
+3. 本回合是在当前事件中的深度延伸，将现场气氛推向更具沉浸感的阶段性余韵；
+4. 正文末尾给出 A/B/C/D 四个新选项，并输出标记：【锚点完成: ${cur.title}】。`;
+  } else if (curT === 1) {
     turnPacingRule = (justSwitchedAnchor ? trans.ruleText : `【当前锚点开篇 · 第 1/${maxT} 回合】：
 第一句话直接写事件【${cur.title}】（${cur.desc}）的现场场景或人物动作，铺开冲突，严禁在一回合内把事件演完，严禁复述任何前情。`)
       + `\n【本幕篇幅分配】：全部字数用于当前锚点的场景、冲突、对话与细节；严禁以总结上一篇、承接过渡或时间说明凑字数。`;
@@ -12974,11 +13146,10 @@ function buildEventAnchorPrompt() {
 2. 若本事件的核心冲突在本回合已自然演透，请在正文后额外输出一行标记：【锚点完成: ${cur.title}】，同时给出的 A/B/C/D 四个选项应当能够自然引向后续过渡或下一拍事件${next ? `「${next.title}」` : ''}；
 3. 若当前情节正在高潮、尚未演完，则不必强行收尾，不输出完成标记，继续给出深化当前冲突的四个选项。`;
   } else {
-    turnPacingRule = `【锚点最终顺延回合 · 第 ${curT}/${maxT} 回合（已达最大 5 回合上限 · 必顺延至下一锚点）】：
-1. 这是当前事件【${cur.title}】的最后一幕收官回合！必须紧接上一回合结尾与玩家行动，将当前事件推向阶段性落点。
-2. 【绝不生硬腰斩】：在收束当前画面的同时，要在结尾埋下通往下一事件${next ? `【${next.title}】（${next.desc}）` : ''}的伏笔或转机！
-3. 本回合末尾给出的 A/B/C/D 四个选项，必须作为【承上启下的桥梁】——玩家点选其中任何一个选项后，都将在下一回合顺理成章地引发${next ? `【${next.title}】` : '下一阶段剧情'}！
-4. 请在正文末尾输出标记：【锚点完成: ${cur.title}】。`;
+    turnPacingRule = `【锚点最终顺延回合 · 第 ${curT}/${maxT} 回合（已达最大 5 回合上限 · 准备顺延至下一锚点）】：
+1. 这是当前事件【${cur.title}】的收官回合！必须紧接上一回合结尾与玩家行动，将当前事件推向阶段性落点。
+2. 在收束当前画面的同时，在结尾为下一事件${next ? `【${next.title}】（${next.desc}）` : ''}留下自然伏笔；
+3. 正文末尾给出 A/B/C/D 四个选项，并输出标记：【锚点完成: ${cur.title}】。`;
   }
 
   return `
@@ -13049,7 +13220,7 @@ function archiveCurrentTurn(choiceText, anchorId){
 }
 
 // 蜘蛛侠机制 3：当玩家在锚点最后一幕做出选择时，正式流转锚点或递增回合
-function advanceCurrentAnchorTurn(forceComplete = false) {
+function advanceCurrentAnchorTurn(forceComplete = false, allowAdvance = true) {
   try {
     let anchors = normalizeAnchorList(store.get('wl_anchors', []));
     if (!anchors || !anchors.length) return;
@@ -13068,7 +13239,21 @@ function advanceCurrentAnchorTurn(forceComplete = false) {
     const currentTurn = Math.max(1, cur.curTurns || 1);
     const shortCur = String(cur.title || '').length > 18 ? String(cur.title || '').slice(0, 18) + '…' : cur.title;
 
-    // 只要点击了强制推进(forceComplete)，或者满足自然收束条件(满2回合且AI标记完成，或达到上限)
+    // 如果玩家在弹窗中选择了【否：继续留在此事件】
+    if (allowAdvance === false) {
+      cur.curTurns = currentTurn + 1;
+      cur.done = false;
+      s._anchorExtended = true;         // 标记处于拓展回合
+      s._anchorReadyToComplete = true;   // 下一回合结束后再次弹出判定
+      delete s._justFinishedAnchorTitle;
+      delete s._anchorTimeJump;
+      store.setState(s);
+      store.set('wl_anchors', anchors);
+      toast(`⏳ 已选择在此事件停留：【${shortCur}】继续深入推演余波 (第 ${cur.curTurns} 回合)`);
+      return;
+    }
+
+    // 如果允许推进且符合完成条件
     const shouldMoveNext = forceComplete || (currentTurn >= max) || (currentTurn >= MIN_BEAT_TURNS && s._anchorReadyToComplete);
 
     if (shouldMoveNext) {
@@ -13081,9 +13266,9 @@ function advanceCurrentAnchorTurn(forceComplete = false) {
         if (s.pastEvents.length > 24) s.pastEvents = s.pastEvents.slice(-24);
       }
       
-      // 记录平滑过渡标记
       s._justFinishedAnchorTitle = cur.title;
       delete s._anchorReadyToComplete;
+      delete s._anchorExtended;
 
       let nextAnchor = null;
       for (let i = curIndex + 1; i < anchors.length; i++) {
@@ -13095,21 +13280,15 @@ function advanceCurrentAnchorTurn(forceComplete = false) {
         nextAnchor.curTurns = 1;
         wlSetPinned(nextAnchor.id);
 
-        // 跨越时代/年份自动跃迁时间
         const oldYear = s.curYear || s.customYear || (cur && cur.phaseYear);
         const newYear = nextAnchor.phaseYear || (nextAnchor.phaseTitle && parseInt(nextAnchor.phaseTitle.match(/\d{4}/)?.[0]));
         const startMonth = nextAnchor.phaseMonthStart || 1;
 
-        // 记录跨锚点的真实时间跃迁，供开篇规则分档（时间跳跃档 / 日期连贯档）。
-        // 旧版完全没有把日期跳变量告诉模型，却强制要求「紧接上一幕结尾」，
-        // 于是把半个月前的事写成「昨天」，也逼出大段前情总结。
         const fromY = Number(oldYear || 0);
         const fromM = Number(s.curMonth || 1);
         const fromD = Number(s.curDay || 1);
         const toY = Number(newYear || fromY);
         const toM = Number(startMonth || fromM);
-        // 7/12 -> 同月锚点这类「元数据只到月份、真实间隔不可推算」的情况返回 null，
-        // 由 wlTransitionRule 按时间跳跃档利落开场。
         const gapDays = wlAnchorGapDays(fromY, fromM, fromD, toY, toM);
         s._anchorTimeJump = {
           fromY: fromY, fromM: fromM, fromD: fromD,
@@ -13141,9 +13320,8 @@ function advanceCurrentAnchorTurn(forceComplete = false) {
         }
 
         store.setState(s);
-
         const shortNext = String(nextAnchor.title || '').length > 18 ? String(nextAnchor.title || '').slice(0, 18) + '…' : nextAnchor.title;
-        toast(`🎯【${shortCur}】已收官，平滑过渡至下一事件：【${shortNext}】`);
+        toast(`🎯【${shortCur}】已收官，自然过渡至下一事件：【${shortNext}】`);
       } else {
         wlSetPinned(cur.id);
         store.setState(s);
@@ -13153,7 +13331,8 @@ function advanceCurrentAnchorTurn(forceComplete = false) {
       cur.curTurns = currentTurn + 1;
       delete s._justFinishedAnchorTitle;
       delete s._anchorReadyToComplete;
-      delete s._anchorTimeJump;   // 同锚点内的连续回合，不再套用跨锚点开篇规则
+      delete s._anchorTimeJump;
+      delete s._anchorExtended;
       store.setState(s);
       wlSetPinned(cur.id);
       toast(`⏳ 事件深入：【${shortCur}】(第 ${cur.curTurns} 回合)`);
@@ -14782,6 +14961,7 @@ ${userDirectRule}
         const cs = store.contacts();
         const t = cs.find(x => x.isTony);
         if (t) { t.affinity = s.affinity; store.setContacts(cs); }
+        s._allowShrinkHistory = true; // 回退是用户主动缩短，允许同步备份
         store.setState(s);
         toast(`已回退到第 ${s.turn} 回合`);
         self.render(v).catch(e => showErr('E-RENDER-001', { err: e }));
@@ -14803,50 +14983,122 @@ ${userDirectRule}
       };
     }
 
-    // ====== 推进回合核心动作（统一归档 + 单次 render + 弹性流转下一锚点） ======
-    function pick(choice0) {
-      const before = store.state() || {};
-      // 流式生成期间正文尚未落盘；此时推进会归档空正文，把刚生成的一幕弄丢
-      if (!wlStoryReady()) return toast('当前幕剧情仍在生成中，请稍候再推进');
-      AIGuard.unlock('worldline_turn_' + before.turn);
-      let choice = choice0; // 不再拼接任何携带物品说明
+       // 美化版锚点过渡询问弹窗（自适应当前主题与高对比度排版）
+    function showAnchorTransitionToast(curAnc, nextAnc, curT, onYes, onNo) {
+      const host = $('#modalHost') || document.body;
+      const overlay = document.createElement('div');
+      overlay.className = 'so-modal';
+      overlay.style.cssText = 'position:fixed;inset:0;background:rgba(3,6,12,.72);backdrop-filter:blur(8px);z-index:10001;display:flex;align-items:center;justify-content:center;padding:16px;animation:fadeIn .2s ease;';
 
-      const finishedStory = String(before.story || '').trim();
-      const activeAnchorId = curAnchor ? curAnchor.id : '';
+      overlay.innerHTML = `
+        <div style="width:100%;max-width:390px;background:var(--panel,#10151c);border:1.5px solid var(--cyan,#35d0ff);box-shadow:0 0 35px rgba(53,208,255,.22),0 12px 36px rgba(0,0,0,.6);border-radius:18px;padding:18px;color:var(--text);box-sizing:border-box">
+          <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px">
+            <span class="rr2" style="width:20px;height:20px;flex-shrink:0;background:radial-gradient(circle,#eafcff,var(--cyan) 40%,#0a3b55 76%);box-shadow:0 0 10px var(--cyanGlow);border-radius:50%"></span>
+            <b style="color:var(--gold,#f5b942);font-family:var(--font-serif);font-size:14px;letter-spacing:.5px">时空事件 · 节点过渡判定</b>
+            <span class="tag gold" style="margin-left:auto;font-size:10px">第 ${curT} 回合已落点</span>
+          </div>
 
-      // 统一归档当前幕（内部完成 setState，幂等）。之后所有写入都从 store 重读，
-      // 不再用局部旧 history 覆盖，避免锚点切换把刚归档的幕冲掉。
-      archiveCurrentTurn(choice, activeAnchorId);
+          <div style="background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:10px 12px;margin:10px 0">
+            <div style="font-size:11px;color:var(--muted)">当前事件节点：</div>
+            <div style="font-family:var(--font-serif);font-size:13px;font-weight:700;color:var(--text);margin:2px 0 6px">
+              ▶ 【${esc(curAnc.title)}】
+            </div>
+            <div style="height:1px;background:var(--line);margin:6px 0"></div>
+            <div style="font-size:11px;color:var(--muted)">准备开启的下一事件节点：</div>
+            <div style="font-family:var(--font-serif);font-size:13px;font-weight:700;color:var(--cyan);margin:2px 0 2px">
+              ⬜ 【${esc(nextAnc.title)}】
+            </div>
+            <div style="font-size:10.5px;color:var(--muted);line-height:1.4">${esc(nextAnc.desc || '')}</div>
+          </div>
 
-      const tags = WT.keyTag(choice, finishedStory);
-      WT.addNode(choice, tags);
+          <div class="hint" style="font-size:11.5px;line-height:1.6;color:var(--text);margin-bottom:14px">
+            检测到当前事件已达成收官落点，准备开启下一阶段推演。<br>
+            <b style="color:var(--gold)">是否现在收束本事件，自然过渡推进至下一事件锚点？</b>
+          </div>
 
-      // 推进锚点（若本幕已满 3~5 回合收束条件，自动顺延至下一锚点）
-      advanceCurrentAnchorTurn(!!before._anchorReadyToComplete);
+          <div style="display:flex;flex-direction:column;gap:8px">
+            <button class="btn gold sm" id="btn_tr_yes" style="font-weight:700;font-size:12.5px;padding:10px">
+              ⚡ 是，顺应剧情过渡进入下一事件
+            </button>
+            <button class="btn ghost sm" id="btn_tr_no" style="font-size:12px;padding:9px;color:var(--text)">
+              ⏳ 否，继续在此事件深挖余波与行动后果
+            </button>
+          </div>
+        </div>
+      `;
 
-      const updatedState = store.state() || before;
-      updatedState.story = '';
-      updatedState.options = '';
-      delete updatedState.localOnly;
-      updatedState.turn = (Number(before.turn) || 1) + 1;
-      store.setState(updatedState);
+      host.appendChild(overlay);
 
-      // 剧情告一段落：让刚出场的联系人发来与剧情挂钩的主动短信
-      setTimeout(() => { triggerWorldlineSMS(finishedStory, choice); }, 1800 + Math.random() * 2200);
+      overlay.querySelector('#btn_tr_yes').onclick = () => {
+        overlay.remove();
+        onYes();
+      };
 
-      // 阶段记忆压缩：严格按玩家设定的频率触发；中途改频率也按「距上次压缩点」补齐，绝不漏幕
-      const compactFreq = wlSummaryFreq();
-      const compactSince = Number(updatedState.lastCompactTurn) || 0;
-      const turnsSinceCompact = (Number(updatedState.turn) || 1) - 1 - compactSince;
-      if ((Number(updatedState.turn) % compactFreq === 0) || turnsSinceCompact >= compactFreq) {
-        Promise.resolve(wlCompactNow(updatedState)).catch(() => {});
-      }
-
-      // 只触发一次 render：旧版首尾各调一次，两个异步生成任务并发会互相覆盖正文
-      self.render(v).catch(e => showErr('E-RENDER-001', { err: e }));
+      overlay.querySelector('#btn_tr_no').onclick = () => {
+        overlay.remove();
+        onNo();
+      };
     }
 
-        const handleCustomSend = () => {
+    // ====== 推进回合核心动作（判断是否弹出过渡询问） ======
+    function pick(choice0) {
+      const before = store.state() || {};
+      if (!wlStoryReady()) return toast('当前幕剧情仍在生成中，请稍候再推进');
+      AIGuard.unlock('worldline_turn_' + before.turn);
+      let choice = choice0;
+
+      const max = Math.min(MAX_BEAT_TURNS, Math.max(MIN_BEAT_TURNS, curAnchor ? curAnchor.maxTurns : 4));
+      const currentTurn = Math.max(1, curAnchor ? curAnchor.curTurns : 1);
+      const isReadyToAdvance = curAnchor && ((currentTurn >= max) || (currentTurn >= MIN_BEAT_TURNS && before._anchorReadyToComplete));
+      const nextAnc = getNextPendingAnchor(curAnchor);
+
+      // 执行推演的统一闭包函数 (allowAdvance: true = 进入新锚点, false = 就地深入)
+      const executeAdvance = (allowAdvance) => {
+        const finishedStory = String(before.story || '').trim();
+        const activeAnchorId = curAnchor ? curAnchor.id : '';
+
+        archiveCurrentTurn(choice, activeAnchorId);
+        const tags = WT.keyTag(choice, finishedStory);
+        WT.addNode(choice, tags);
+
+        // 传入 allowAdvance 参数，决定推进新事件还是留在此事件拓展
+        advanceCurrentAnchorTurn(allowAdvance && !!before._anchorReadyToComplete, allowAdvance);
+
+        const updatedState = store.state() || before;
+        updatedState.story = '';
+        updatedState.options = '';
+        delete updatedState.localOnly;
+        updatedState.turn = (Number(before.turn) || 1) + 1;
+        store.setState(updatedState);
+
+        setTimeout(() => { triggerWorldlineSMS(finishedStory, choice); }, 1800 + Math.random() * 2200);
+
+        const compactFreq = wlSummaryFreq();
+        const compactSince = Number(updatedState.lastCompactTurn) || 0;
+        const turnsSinceCompact = (Number(updatedState.turn) || 1) - 1 - compactSince;
+        if ((Number(updatedState.turn) % compactFreq === 0) || turnsSinceCompact >= compactFreq) {
+          Promise.resolve(wlCompactNow(updatedState)).catch(() => {});
+        }
+
+        self.render(v).catch(e => showErr('E-RENDER-001', { err: e }));
+      };
+
+      // 检测到准备推进新锚点：弹出美化弹窗询问
+      if (isReadyToAdvance && nextAnc) {
+        showAnchorTransitionToast(
+          curAnchor,
+          nextAnc,
+          currentTurn,
+          () => executeAdvance(true),  // 选“是”：正常过渡推进
+          () => executeAdvance(false) // 选“否”：就地拓展余波
+        );
+      } else {
+        // 未达推进条件，常规推进回合
+        executeAdvance(true);
+      }
+    }
+
+   const handleCustomSend = () => {
       let raw = v.querySelector('#w_act').value.trim();
       if (!raw || raw === '（）' || raw === '()') return toast('请输入行动内容');
       let correction = '';
@@ -15158,7 +15410,7 @@ async function showMemory() {
           s.history = hist;
           s._allowShrinkHistory = true;
           store.setState(s);
-          db.put('assets', { id: 'store_full_history', val: hist, t: Date.now() }).catch(() => {});
+          store._saveFullHistory(hist, (store.state() || {}).runId, true);
           editM.remove();
           toast('本幕剧情已修改并更新入库');
           renderMemoryView();
@@ -15182,7 +15434,7 @@ async function showMemory() {
         s.turn = Math.max(1, hist.length + 1);
         s._allowShrinkHistory = true;
         store.setState(s);
-        db.put('assets', { id: 'store_full_history', val: hist, t: Date.now() }).catch(() => {});
+        store._saveFullHistory(hist, (store.state() || {}).runId, true);
         toast(`第 ${i + 1} 幕已彻底删除`);
         renderMemoryView();
       };
@@ -15205,7 +15457,7 @@ async function showMemory() {
         s.turn = Math.max(1, hist.length + 1);
         s._allowShrinkHistory = true;
         store.setState(s);
-        db.put('assets', { id: 'store_full_history', val: hist, t: Date.now() }).catch(() => {});
+        store._saveFullHistory(hist, (store.state() || {}).runId, true);
         toast('已批量删除选中的回忆');
         renderMemoryView();
       };
@@ -16477,17 +16729,22 @@ const AssetUtil={
     }catch(e){}
   },
   // 核心：直接同步输出头像内容（有图直接出 <img>，无图出文字），0毫秒闪烁
-  getAvatarInner(nameOrKey, defaultChar){
+    getAvatarInner(nameOrKey, defaultChar){
     if (!nameOrKey) return esc(defaultChar || '?');
-    // 去除 (代录)、(代回)、(Proxy) 等后缀，还原真实角色名
-    let base = String(nameOrKey).replace(/[\s（\(].*?[）\)]/g, '').replace(/代录/g, '').trim();
-    const key = base.startsWith('avatar:') ? base : ('avatar:' + base);
-    const cached = this._memCache[key] || this._memCache[nameOrKey];
+    // 1. 去除 (代录)、(代回) 等后缀
+    let base = String(nameOrKey).replace(/[\s（\(].*?[）\)]/g, '').replace(/代录/g, '').replace(/[*#]/g, '').trim();
+
+    // 2. 通过归一化解析器映射到真实联系人主键（如 "Tony Stark" / "@PepperPotts" 自动解析为 "托尼·斯塔克" / "佩珀"）
+    const canon = resolveCanonicalIdentity(base, base);
+    const targetName = canon.isOfficial ? canon.name : base;
+
+    const key = targetName.startsWith('avatar:') ? targetName : ('avatar:' + targetName);
+    const cached = this._memCache[key] || this._memCache[nameOrKey] || this._memCache['avatar:' + base];
     if(cached){
-      const fit=this._fitCache[cached]==='contain'?'contain':'cover';
+      const fit = this._fitCache[cached] === 'contain' ? 'contain' : 'cover';
       return `<img src="${cached}" style="width:100%;height:100%;object-fit:${fit};border-radius:inherit;display:block;pointer-events:none">`;
     }
-    return esc(defaultChar || '?');
+    return esc(defaultChar || (targetName ? avatarInitial(targetName) : '?'));
   }
 };
 
