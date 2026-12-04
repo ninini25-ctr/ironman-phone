@@ -1936,7 +1936,101 @@ body.theme-light .fs-pop{box-shadow:0 16px 44px rgba(0,0,0,.25),0 0 18px rgba(14
   padding:5px 4px;font-size:var(--fs-2xs);cursor:pointer;white-space:nowrap;font-weight:600;}
 .fs-pop .fp-pres button.on{border-color:var(--cyan);color:var(--cyan);background:var(--brand-tint);}
 .fs-pop .fp-hint{font-size:var(--fs-2xs);color:var(--muted);line-height:1.55;}
+/* ===== 专属复古拍立得纪念小票 ===== */
+.polaroid-ticket {
+  position: relative;
+  background: #fdfaf2;
+  color: #2b2318;
+  border-radius: 6px;
+  padding: 16px 14px 20px;
+  box-shadow: 0 10px 28px rgba(0,0,0,0.22), 0 1px 3px rgba(0,0,0,0.1);
+  font-family: var(--font-mono);
+  border-top: 5px solid #d4a359;
+  margin: 12px auto;
+  max-width: 330px;
+  background-image: repeating-linear-gradient(0deg, transparent 0 24px, rgba(160,120,60,0.05) 24px 25px);
+}
+.polaroid-ticket::after {
+  content: "";
+  position: absolute;
+  left: 0; right: 0; bottom: -8px;
+  height: 9px;
+  background: radial-gradient(circle, transparent 4px, #fdfaf2 4px);
+  background-size: 12px 10px;
+}
+.pt-head {
+  text-align: center;
+  border-bottom: 1.5px dashed #c4a47c;
+  padding-bottom: 8px;
+  margin-bottom: 10px;
+}
+.pt-title {
+  font-family: var(--font-serif);
+  font-size: 15px;
+  font-weight: 800;
+  letter-spacing: 1px;
+}
+.pt-meta {
+  font-size: 9.5px;
+  color: #7a6855;
+  margin-top: 3px;
+}
+.pt-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 11px;
+  margin-bottom: 8px;
+}
+.pt-table td {
+  padding: 3px 0;
+}
+.pt-table td:last-child {
+  text-align: right;
+  font-weight: 700;
+}
+.pt-doodle {
+  margin-top: 10px;
+  padding-top: 8px;
+  border-top: 1.5px dashed #c4a47c;
+  font-family: var(--font-serif);
+  font-size: 11px;
+  color: #8c2a2a;
+  line-height: 1.6;
+  font-style: italic;
+  background: rgba(245, 185, 66, 0.08);
+  border-radius: 4px;
+  padding: 6px 8px;
+}
+.pt-sign {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-top: 8px;
+  font-size: 10px;
+  color: #7a6855;
+}
+.pt-barcode {
+  font-family: "Courier New", monospace;
+  font-size: 15px;
+  letter-spacing: 5px;
+  text-align: center;
+  margin-top: 8px;
+  opacity: 0.6;
+}
 
+/* ===== 托尼专属略倾斜连笔手写体质感 ===== */
+.tony-handwriting {
+  font-family: "Georgia", "Songti SC", "STSong", "Times New Roman", serif !important;
+  font-style: italic !important;
+  letter-spacing: 0.02em !important;
+  line-height: 2.05 !important;
+  color: #1a2530 !important;
+  transform: skewX(-2deg);
+  text-shadow: 0 0 1px rgba(0,0,0,0.1);
+}
+body.theme-light .tony-handwriting {
+  color: #16222f !important;
+}
 </style>
 </head>
 <body>
@@ -9701,18 +9795,91 @@ apps.settings = {
         safeExportFile(`stark_save_${Date.now()}.json`, JSON.stringify(d, null, 2), 'application/json');
       };
 
+            host.querySelector('#s_export').onclick = async () => {
+        toast('正在打包全部完整数据（含回忆与卡槽）…');
+        const dump = {};
+        for (let i = 0; i < localStorage.length; i++) {
+          const k = localStorage.key(i);
+          if (k?.startsWith('so_')) dump[k] = localStorage.getItem(k);
+        }
+        // 关键保护：确保导出的 state 和 wl_slots 是全量完整版，绝不导出空 history
+        const curSt = store._mem['state'] || store.state();
+        if (curSt) dump['so_state'] = JSON.stringify(curSt);
+        const curSlots = store._mem['wl_slots'] || store.get('wl_slots', []);
+        if (curSlots) dump['so_wl_slots'] = JSON.stringify(curSlots);
+
+        safeExportFile(`stark_save_${Date.now()}.json`, JSON.stringify(dump, null, 2), 'application/json');
+      };
+
       host.querySelector('#s_import').onclick = () => host.querySelector('#s_file_inp').click();
       host.querySelector('#s_file_inp').onchange = (e) => {
         const f0 = e.target.files[0]; if (!f0) return;
         const rd = new FileReader();
-        rd.onload = () => {
+        rd.onload = async () => {
           try {
             const data = JSON.parse(rd.result);
-            if (!confirm('导入存档将覆盖当前环境，继续？')) return;
-            Object.keys(data).forEach(k => { if (k.startsWith('so_')) localStorage.setItem(k, data[k]); });
-            toast('导入成功，即将刷新');
-            setTimeout(() => location.reload(), 500);
-          } catch (err) { toast('解析失败：' + err.message); }
+            if (!confirm('导入存档将彻底覆盖当前所有数据（包括底层数据库与回忆），确定？')) return;
+            
+            // 1. 彻底清空内存常驻缓存与删除指纹黑名单
+            store._mem = {};
+            store._deletedFp = new Set();
+
+            // 2. 写入 localStorage（带类型保护，确保对象正确序列化，防止 [object Object]）
+            const keys = Object.keys(data);
+            for (const k of keys) {
+              if (k.startsWith('so_')) {
+                const rawVal = data[k];
+                const strVal = typeof rawVal === 'string' ? rawVal : JSON.stringify(rawVal);
+                localStorage.setItem(k, strVal);
+              }
+            }
+
+            // 3. 核心修复：强制物理覆盖写入 IndexedDB！抹除所有旧 47/52 幕残留！
+            await db.init();
+            
+            // 解析导入的 state
+            let importedState = null;
+            try {
+              const rawSt = data['so_state'];
+              importedState = typeof rawSt === 'string' ? JSON.parse(rawSt) : rawSt;
+            } catch (_) {}
+
+            if (importedState && typeof importedState === 'object') {
+              const impHist = Array.isArray(importedState.history) ? importedState.history : [];
+              await db.put('assets', { id: 'store_state', val: importedState, t: Date.now() });
+              // 用导入文件里的真实历史强制覆盖 store_full_history！
+              await db.put('assets', { id: 'store_full_history', val: impHist, runId: String(importedState.runId || ''), t: Date.now() });
+            }
+
+            // 解析导入的 wl_slots 剧情卡槽并写入 IndexedDB
+            let importedSlots = null;
+            try {
+              const rawSlots = data['so_wl_slots'];
+              importedSlots = typeof rawSlots === 'string' ? JSON.parse(rawSlots) : rawSlots;
+            } catch (_) {}
+
+            if (Array.isArray(importedSlots)) {
+              await db.put('assets', { id: 'store_wl_slots', val: importedSlots, t: Date.now() });
+            }
+
+            // 同步写入其他大模块数据
+            for (const bk of store._bigKeys) {
+              if (bk === 'state' || bk === 'wl_slots') continue;
+              const rawBk = data['so_' + bk];
+              if (rawBk !== undefined) {
+                try {
+                  const parsedBk = typeof rawBk === 'string' ? JSON.parse(rawBk) : rawBk;
+                  await db.put('assets', { id: 'store_' + bk, val: parsedBk, t: Date.now() });
+                } catch (_) {}
+              }
+            }
+
+            // 清理已删除指纹表
+            await db.put('assets', { id: 'store_deleted_fp', val: [], t: Date.now() });
+
+            toast('✅ 导入完成！底层数据库与回忆已彻底替换');
+            setTimeout(() => location.reload(), 600);
+          } catch (err) { toast('导入失败：' + err.message); }
         };
         rd.readAsText(f0);
       };
@@ -14858,7 +15025,7 @@ ${userDirectRule}
             </div>
             ${sl ? `<div class="hint" style="margin:5px 0;font-size:11px;line-height:1.6">
               节点：<b>${esc(sl.eraName)}</b> · 第 ${sl.state.turn || 1} 回合（含 ${(sl.state.history||[]).length} 幕完整回忆） · 好感 ${sl.state.affinity || 0}/200
-              <div style="max-height:36px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;color:var(--text);opacity:.85">${esc((sl.state.story || '').slice(0, 48))}...</div>
+              <div style="max-height:36px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;color:var(--text);opacity:.85">${esc((sl.state.story || (sl.state.history && sl.state.history.length ? sl.state.history[sl.state.history.length-1].story : '') || '').slice(0, 48))}...</div>
             </div>` : '<div class="hint" style="margin:5px 0">暂无存档记录</div>'}
             <div class="row" style="margin-top:6px">
               <button class="btn sm" data-wlsave="${idx}">覆盖保存</button>
@@ -14901,7 +15068,15 @@ ${userDirectRule}
             const target = slots[idx];
             if (!target) return;
             if (!confirm(`确定读取剧情槽位 ${idx + 1}？当前进度将被覆盖。`)) return;
-            const loadedState = JSON.parse(JSON.stringify(target.state));
+        const loadedState = JSON.parse(JSON.stringify(target.state));
+         
+         // 核心修复：如果该卡槽当前幕 story 为空，但 history 有记录，取最后一幕展示，绝不自动调用 API 触发推演
+         if (!loadedState.story && loadedState.history && loadedState.history.length > 0) {
+           const lastTurn = loadedState.history[loadedState.history.length - 1];
+           loadedState.story = lastTurn.story || '';
+           loadedState.options = lastTurn.options || '';
+         }
+
             store.setState(loadedState);
             // 同步恢复完整历史池
             if (Array.isArray(loadedState.history)) {
@@ -17011,15 +17186,52 @@ async function openFTSearch(){
 /* ============================================================
    Web Audio：触控音效 + 4 套 Stark Ambience 声景（实时合成）
    ============================================================ */
-const SFX={ctx:null,on:true,
-  ensure(){if(!this.ctx){try{this.ctx=new (window.AudioContext||window.webkitAudioContext)();}catch(e){}}
-    if(this.ctx&&this.ctx.state==='suspended')this.ctx.resume();return this.ctx;},
-  tap(kind){if(!this.on)return;const c=this.ensure();if(!c)return;const t=c.currentTime;
-    const o=c.createOscillator(),g=c.createGain();
-    const f=kind==='nav'?[720,1180]:kind==='warn'?[420,300]:[1150,1500];
-    o.type='sine';o.frequency.setValueAtTime(f[0],t);o.frequency.exponentialRampToValueAtTime(f[1],t+.05);
-    g.gain.setValueAtTime(.001,t);g.gain.exponentialRampToValueAtTime(.07,t+.012);g.gain.exponentialRampToValueAtTime(.0001,t+.12);
-    o.connect(g).connect(c.destination);o.start(t);o.stop(t+.14);},
+const SFX = {
+  ctx: null, on: true,
+  ensure() {
+    if (!this.ctx) {
+      try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {}
+    }
+    if (this.ctx && this.ctx.state === 'suspended') this.ctx.resume();
+    return this.ctx;
+  },
+  tap(kind) {
+    if (!this.on) return;
+    const c = this.ensure(); if (!c) return; const t = c.currentTime;
+    const o = c.createOscillator(), g = c.createGain();
+    const f = kind === 'nav' ? [720, 1180] : kind === 'warn' ? [420, 300] : [1150, 1500];
+    o.type = 'sine'; o.frequency.setValueAtTime(f[0], t); o.frequency.exponentialRampToValueAtTime(f[1], t + .05);
+    g.gain.setValueAtTime(.001, t); g.gain.exponentialRampToValueAtTime(.07, t + .012); g.gain.exponentialRampToValueAtTime(.0001, t + .12);
+    o.connect(g).connect(c.destination); o.start(t); o.stop(t + .14);
+  },
+  // ★ 新增：纯 Web Audio 实时合成真纸摩擦沙沙翻页声
+  pageFlip() {
+    if (!this.on) return;
+    const c = this.ensure(); if (!c) return;
+    const t = c.currentTime;
+    const bufferSize = Math.floor(c.sampleRate * 0.18);
+    const buffer = c.createBuffer(1, bufferSize, c.sampleRate);
+    const data = buffer.getChannelData(0);
+    for (let i = 0; i < bufferSize; i++) {
+      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (bufferSize * 0.45));
+    }
+    const noise = c.createBufferSource();
+    noise.buffer = buffer;
+
+    const filter = c.createBiquadFilter();
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1400, t);
+    filter.frequency.exponentialRampToValueAtTime(450, t + 0.16);
+    filter.Q.value = 1.6;
+
+    const gain = c.createGain();
+    gain.gain.setValueAtTime(0.001, t);
+    gain.gain.exponentialRampToValueAtTime(0.12, t + 0.02);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.17);
+
+    noise.connect(filter).connect(gain).connect(c.destination);
+    noise.start(t);
+  }
 };
 document.addEventListener('pointerdown',e=>{
   if(!e.target.closest('button,.icon,.chip,.opt,.skin-card,.era-card,.ft-hit,.mk-card'))return;
@@ -22536,7 +22748,7 @@ apps.diary={title:'双人日记',tab:'write',paper:0,fs:14,mood:'calm',filtAutho
                 <span style="font-size:9.5px;opacity:0.5">${esc(String(x.time||'').slice(11,16))}</span>
               </div>
               
-              <div class="story" style="font-size:${x.fs||13.5}px;line-height:2.0;margin:0 0 10px;color:inherit;white-space:pre-wrap;word-break:break-word">${fmtStory(x.text)}</div>
+                          <div class="story ${isMe ? '' : 'tony-handwriting'}" style="font-size:${x.fs||13.5}px;line-height:2.0;margin:0 0 10px;color:inherit;white-space:pre-wrap;word-break:break-word">${fmtStory(x.text)}</div>
 
               ${(x.note || x.tonyReplyNote)?`
                 <div style="margin-top:12px;padding:10px 12px;background:rgba(255,255,255,0.45);border-radius:10px;border-left:3px solid var(--gold);font-family:var(--font-serif)">
@@ -22568,6 +22780,7 @@ apps.diary={title:'双人日记',tab:'write',paper:0,fs:14,mood:'calm',filtAutho
       const [d0,role,delta]=btn.dataset.dypg.split('|');
       const pg=self.bookPages[d0]||(self.bookPages[d0]={me:0,them:0});
       pg[role]=Math.max(0,(pg[role]||0)+Number(delta));
+      try { SFX.pageFlip(); } catch (_) {}
       self.renderBook(body,v);
     });
     body.querySelectorAll('[data-dyopen]').forEach(el=>el.onclick=()=>self.openLocked(el.dataset.dyopen,v));
@@ -22668,8 +22881,8 @@ apps.diary={title:'双人日记',tab:'write',paper:0,fs:14,mood:'calm',filtAutho
         </div>
       </div>
       <div id="dc_day" style="margin-top:10px"></div>`;
-    body.querySelector('#dc_prev').onclick=()=>{const m=ym.m-1;self.calYm=m<1?{y:ym.y-1,m:12}:{y:ym.y,m};self.render(v);};
-    body.querySelector('#dc_next').onclick=()=>{const m=ym.m+1;self.calYm=m>12?{y:ym.y+1,m:1}:{y:ym.y,m};self.render(v);};
+       body.querySelector('#dc_prev').onclick=()=>{try { SFX.pageFlip(); } catch (_) {}const m=ym.m-1;self.calYm=m<1?{y:ym.y-1,m:12}:{y:ym.y,m};self.render(v);};
+    body.querySelector('#dc_next').onclick=()=>{try { SFX.pageFlip(); } catch (_) {}const m=ym.m+1;self.calYm=m>12?{y:ym.y+1,m:1}:{y:ym.y,m};self.render(v);};
     body.querySelectorAll('[data-dcd]').forEach(el=>el.onclick=()=>{
       const dd=+el.dataset.dcd,k=keyOf(dd);
       const same=arr.filter(x=>String(x.time||'').startsWith(k));
@@ -26999,10 +27212,8 @@ D. ...`);
   },
 
   // ====== 约饭结算：严格分离【全过程剧情】与【50字内简短评价】，杜绝剧情混入评价 ======
-  async renderResult(v, session) {
+    async renderResult(v, session) {
     const self = this;
-
-    // 1. 组装本场约会的完整逐幕记录数组
     const hist = Array.isArray(session.history) ? session.history : [];
     const turns = hist.map((h, idx) => ({
       turn: h.turn || (idx + 1),
@@ -27011,7 +27222,6 @@ D. ...`);
       choice: h.choice || ''
     })).filter(x => x.story);
 
-    // 把当前正在看的最后一幕也收录进 turns
     const lastTurn = turns[turns.length - 1];
     if (session.story && (!lastTurn || lastTurn.story !== session.story)) {
       turns.push({
@@ -27026,54 +27236,84 @@ D. ...`);
 
     v.innerHTML = `
       <div class="pad">
-        <div class="card" style="padding:20px 14px;text-align:center">
-          <div style="font-size:36px;margin-bottom:6px">${session.emoji || '🍷'}</div>
-          <h2 style="font-family:var(--font-serif);font-size:16px;margin:0 0 6px">这场聚会圆满收束</h2>
-          <div class="hint" style="font-size:11.5px">${esc(session.place)} · ${esc(session.spot)}<br>同行伙伴：${esc((session.people || []).join('、'))}（已记录全部 ${turns.length} 幕过程）</div>
+        <div class="card" style="padding:16px 14px;text-align:center">
+          <div style="font-size:32px;margin-bottom:4px">${session.emoji || '🍷'}</div>
+          <h2 style="font-family:var(--font-serif);font-size:15px;margin:0 0 4px">这场聚会圆满收束</h2>
+          <div class="hint" style="font-size:11px">${esc(session.place)} · ${esc(session.spot)}<br>同行伙伴：${esc((session.people || []).join('、'))}</div>
           <div class="divider"></div>
-          <div id="dt_result_eval" class="hint">正在生成结算评价…</div>
+          <div id="dt_result_eval" class="hint"><div class="spin" style="display:inline-block;width:12px;height:12px;border-width:2px;vertical-align:middle;margin-right:4px"></div>正在打印专属拍立得纪念小票…</div>
         </div>
       </div>
     `;
 
     try {
-      const sys = buildSystem('general', `你是约会结算评价器。请严格按以下三段式输出（中间用 ||| 隔开，绝对禁止复述剧情正文！）：
-氛围词(2~4字，如：愉快/微醺/默契) ||| 好感整数(-5到+5) ||| 一句话简短结语(严格控制在40字以内)`);
+      const companion = (session.people && session.people[0]) || '托尼·斯塔克';
+      const sys = buildSystem('general', `你现在是约会记忆结算与纪念小票打印机。
+地点：${session.place} · ${session.spot}，同行：${companion}。
+请严格输出以下四项，中间严格用 ||| 隔开：
+氛围词(2~4字) ||| 好感整数(-5到+5) ||| 一句话结语(35字内) ||| 拟真菜单(2-3道菜品以顿号隔开) ||| 双人手写吐槽(格式为：玩家说一句/伴随${companion}一句反击吐槽，40字内)`);
+
       const r = await ai(
-        [{ role: 'user', content: `地点：${session.place} · ${session.spot}，同行：${(session.people || []).join('、')}。\n剧情摘要：${fullStory.slice(-600)}\n请严格输出：氛围 ||| 整数 ||| 40字内结语` }],
+        [{ role: 'user', content: `剧情节选：\n${fullStory.slice(-500)}\n请严格按指定格式输出小票数据。` }],
         sys,
-        () => '愉快 ||| 2 ||| 彼此在不被打扰的时光里卸下了防备。',
+        () => '微醺默契 ||| 3 ||| 在没有闪光灯与警报的角落，时间过得比平时慢了一点。 ||| 黑松露炙烤和牛排、冰摇浓缩黑咖啡、野莓舒芙蕾 ||| 你：「记在研发账上？」/ 托尼：「早就划到公关损耗了，吃你的。」',
         'summary'
       );
 
-      // 强容错解析：即使 AI 没按 ||| 输出，也绝对不把长文塞进 mood 或 comment
       const parts = String(r || '').split('|||').map(x => x.trim());
-      let mood = '愉快';
-      let aff = 2;
-      let comment = '彼此在不被打扰的时光里卸下了防备。';
-
-      if (parts.length >= 3) {
-        mood = parts[0].replace(/[\r\n]/g, '').slice(0, 8) || '愉快';
-        aff = Math.max(-5, Math.min(5, parseInt(parts[1]) || 2));
-        comment = parts[2].replace(/[\r\n]+/g, ' ').slice(0, 80) || comment;
-      } else {
-        const cleanOneLine = String(r || '').replace(/[\r\n]+/g, ' ').trim();
-        if (cleanOneLine.length > 0 && cleanOneLine.length <= 80) {
-          comment = cleanOneLine;
-        }
-      }
+      const mood = parts[0] || '愉快';
+      const aff = Math.max(-5, Math.min(5, parseInt(parts[1]) || 2));
+      const comment = parts[2] || '彼此在不被打扰的时光里卸下了防备。';
+      const dishes = (parts[3] || '招牌特调饮品、主厨特选主食').split(/[、,]/).map(d => d.trim()).filter(Boolean);
+      const snark = parts[4] || `你：「这顿算你的？」\n${companion}：「贾维斯五分钟前就付过账了。」`;
 
       const evalBox = v.querySelector('#dt_result_eval');
       if (evalBox) {
         evalBox.innerHTML = `
-          <div style="font-size:14px;font-weight:700;color:var(--text);margin-bottom:4px">氛围感受：${esc(mood)}</div>
-          <div style="font-size:18px;font-weight:800;color:var(--gold);margin-bottom:8px">好感变动 ${aff >= 0 ? '+' : ''}${aff}</div>
-          <div style="font-size:12.5px;background:var(--panel2);padding:9px 12px;border-radius:8px;text-align:left;color:var(--text);line-height:1.6">
-            ✨ <b>结束评价：</b>${esc(comment)}
+          <!-- 拍立得复古小票展示 -->
+          <div class="polaroid-ticket" id="dt_ticket_card">
+            <div class="pt-head">
+              <div class="pt-title">${esc(session.place)}</div>
+              <div class="pt-meta">TABLE // ${esc(session.spot)} · ${esc(worldDate())}</div>
+            </div>
+            
+            <table class="pt-table">
+              ${dishes.map((dish, i) => `
+                <tr>
+                  <td>${i + 1}. ${esc(dish)}</td>
+                  <td>✓ SERVED</td>
+                </tr>
+              `).join('')}
+              <tr>
+                <td style="color:#8a6a3e;padding-top:6px">ATMOSPHERE:</td>
+                <td style="color:#8a6a3e;padding-top:6px">${esc(mood)} (${aff >= 0 ? '+' : ''}${aff})</td>
+              </tr>
+            </table>
+
+            <div class="pt-doodle">
+              ${fmt(snark.replace(/\n/g, '<br>'))}
+            </div>
+
+            <div class="pt-sign">
+              <span>GUEST: ${(store.profile()||{}).name||'YOU'}</span>
+              <span>COMPANION: ${esc(companion)} ✍️</span>
+            </div>
+
+            <div class="pt-barcode">||| | |||| | | ||||| ||</div>
           </div>
-          <div class="row" style="margin-top:12px;gap:8px">
-            <button class="btn gold sm" id="dt_res_save_btn" style="flex:1">💾 保存全过程并结算</button>
-            <button class="btn ghost sm" id="dt_res_cont_btn" style="flex:0 0 105px">↩ 继续下一幕</button>
+
+          <div style="font-size:12px;background:var(--panel2);padding:8px 12px;border-radius:8px;text-align:left;color:var(--text);margin:10px 0 12px;line-height:1.6">
+            ✨ <b>综合评语：</b>${esc(comment)}
+          </div>
+
+          <div style="display:flex;flex-direction:column;gap:7px">
+            <button class="btn gold sm" id="dt_attach_diary_btn" style="font-weight:700">
+              📌 贴进今日双人日记并结算
+            </button>
+            <div class="row" style="gap:6px">
+              <button class="btn sm" id="dt_res_save_btn" style="flex:1">💾 常规保存归档</button>
+              <button class="btn ghost sm" id="dt_res_cont_btn" style="flex:0 0 95px">↩ 继续下幕</button>
+            </div>
           </div>
         `;
 
@@ -27082,7 +27322,7 @@ D. ...`);
           self.renderDate(v, session);
         };
 
-        v.querySelector('#dt_res_save_btn').onclick = () => {
+        const doSave = (attachToDiary = false) => {
           const h = store.get('dateHistory', []);
           h.unshift({
             id: session.id || ('dt' + Date.now()),
@@ -27090,16 +27330,18 @@ D. ...`);
             spot: session.spot,
             emoji: session.emoji || '🍷',
             people: (session.people || []).slice(),
-            turns,       // 每一幕的完整剧情与玩家行动数组
-            fullStory,   // 完整拼接全文
-            mood,        // 仅 2~4 字氛围词
-            aff,         // 好感变化数值
-            comment,     // 仅 ≤80 字独立结束评语
+            turns,
+            fullStory,
+            mood,
+            aff,
+            comment,
+            dishes,
+            snark,
             time: nowTime()
           });
           store.set('dateHistory', h);
 
-          // 同步同行联系人的好感度
+          // 更新好感
           const cs = store.contacts();
           (session.people || []).forEach(pName => {
             const c = cs.find(x => x.name === pName);
@@ -27110,48 +27352,44 @@ D. ...`);
             applyAffinity(((store.state() || {}).affinity || 0) + aff);
           }
 
+          // 核心联动：一键把小票作为附件贴入双人日记
+          if (attachToDiary) {
+            const dList = store.get('diary', []);
+            const diaryEntry = `【附注 · ${session.place} 纪念小票】\n地点：${session.spot}\n餐点：${dishes.join('、')}\n\n${snark}\n\n（当天的聚会氛围被封存在了这张压平的小票上。）`;
+            dList.unshift({
+              id: 'd_ticket_' + Date.now(),
+              author: '我',
+              text: diaryEntry,
+              paper: 3, // 牛皮纸复古质感
+              mood: 'warm',
+              locked: false,
+              star: true,
+              time: nowTime(),
+              note: `在${session.spot}留下的小票`,
+              fs: 13
+            });
+            store.set('diary', dList.slice(0, 200));
+            toast('✅ 拍立得小票已贴入【双人日记】');
+          }
+
           store.set('dateSession', null);
 
-         // ✅ 修复后：提前克隆锁定同行人名单、地点与剧情摘要，防止 session 销毁后异步丢失
+          // 触发约饭后自动短信（如开启）
           const peerList = Array.isArray(session.people) ? session.people.filter(Boolean) : [];
-        const placeSnap = `${session.place || '餐厅'} · ${session.spot || ''}`;
-          const storySnap = String(fullStory || session.story || '').slice(-300);
-
           if (dtAutoMsgOn() && peerList.length > 0) {
             const mainPeer = peerList[0];
-            toast(`📩 ${mainPeer} 稍后会给你发来短信…`);
-
             setTimeout(async () => {
-              let cleanSms = '';
+              let cleanSms = mainPeer === '托尼·斯塔克'
+                ? `安全返回。刚才那张账单我已经让贾维斯平账了，下次换你挑地方。`
+                : `今天在${session.spot || session.place}非常开心，回到住处记得早点休息。`;
               try {
-                const smsSys = buildSystem('chat', `你现在扮演【${mainPeer}】。${castText(mainPeer)}
-你刚刚和玩家结束了一场在【${placeSnap}】的约会/聚餐。
-刚发生的事：${storySnap}
-请立刻给玩家发一条回味或报平安的短消息（15~38字），自然提起刚才在【${placeSnap}】的细节，符合你的人设口吻。严禁动作神态描写，直接输出纯口语短信正文。`);
+                const smsSys = buildSystem('chat', `你现在扮演【${mainPeer}】。刚与玩家结束在【${session.place} · ${session.spot}】的约会。发一条15~35字的随性回味短信。`);
+                const sms = await ai([{ role: 'user', content: '发短信。' }], smsSys, () => cleanSms, 'social');
+                if (sms) cleanSms = cleanSlur(sms).replace(/[*"（）()]/g, '').trim();
+              } catch (_) {}
 
-                const sms = await ai(
-                  [{ role: 'user', content: `刚在 ${placeSnap} 结束约饭，请发一条短信给玩家。` }],
-                  smsSys,
-                  () => mainPeer === '托尼·斯塔克'
-                    ? `到实验室了。刚才在${session.spot || session.place}那杯东西还凑合，下次换我挑地方。`
-                    : `我到家了。今天在${session.spot || session.place}聊得很开心，下次再一起出来。`,
-                  'social'
-                );
-                cleanSms = cleanSlur(String(sms || '')).replace(/^\s*[*"“”‘’（）()]+|[*"“”‘’（）()]+\s*$/g, '').split('||')[0].trim();
-              } catch (err) {
-                console.warn('[约饭自动短信 AI 降级]', err);
-              }
-
-              // 保底：无论 AI 是否报错或返回空，100% 确保生成一条符合人设的短信
-              if (!cleanSms) {
-                cleanSms = mainPeer === '托尼·斯塔克'
-                  ? `安全抵达。顺便说一句，刚才在${session.spot || session.place}你点的那道菜品味勉强及格。`
-                  : `刚回去，今天在${session.spot || session.place}度过了很棒的时间，早点休息。`;
-              }
-
-              // 原子化写入聊天记录数据库
               const ch = store.chats();
-              ch[mainPeer] = Array.isArray(ch[mainPeer]) ? ch[mainPeer] : [];
+              ch[mainPeer] = ch[mainPeer] || [];
               ch[mainPeer].push({
                 role: 'them',
                 who: mainPeer,
@@ -27161,14 +27399,7 @@ D. ...`);
                 worldEvent: true
               });
               store.setChats(ch);
-
-              // 若玩家此时正停留在「信息」App，立即刷新界面把新消息顶上来
-              if (currentApp === 'messages') {
-                try { apps.messages.render($('#appBody')); } catch (_) {}
-              }
-
-              // 直接调用 banner 强提醒（不受简报静默开关拦截），点击横幅直达该联系人聊天窗
-              banner(`💬 ${mainPeer} · 约饭后消息`, cleanSms, () => {
+              banner(`💬 ${mainPeer} · 约会后续`, cleanSms, () => {
                 apps.messages.cur = mainPeer;
                 apps.messages.view = 'chat';
                 openApp('messages');
@@ -27176,13 +27407,16 @@ D. ...`);
             }, 1200);
           }
 
-          toast(`✅ 已存入约饭历史档案（共 ${turns.length} 幕完整记录）`);
+          toast('✅ 约会记录已归档保存');
           self._view = 'setup';
           self.render(v);
         };
+
+        v.querySelector('#dt_res_save_btn').onclick = () => doSave(false);
+        v.querySelector('#dt_attach_diary_btn').onclick = () => doSave(true);
       }
     } catch (e) {
-      console.error('[renderResult error]', e);
+      console.error(e);
       self._view = 'setup';
       store.set('dateSession', null);
       self.render(v);
