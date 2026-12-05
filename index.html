@@ -2301,6 +2301,235 @@ body.theme-light .tony-handwriting {
 .tm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 @media (max-width:430px){.tm-actions{flex-direction:column}.tm-actions>*{width:100%;flex:0 0 auto}}
 @media (prefers-reduced-motion:reduce){.tm-era-cap,.tm-lock{transition:none}}
+
+/* ===== 时间点选择器 · 模式二选一 / 10时期胶囊 / echo回显 ===== */
+.tm-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:8px}
+.tm-mode-opt{min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer;padding:4px 6px;transition:background .16s,border-color .16s,color .16s}
+.tm-mode-opt::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.45}
+.tm-mode-opt .tm-mode-t{font-size:var(--fs-sm);font-weight:700;line-height:1.2}
+.tm-mode-opt .tm-mode-d{font-size:var(--fs-2xs);line-height:1.25;opacity:.85}
+.tm-mode-opt[data-tm-mode="free"][aria-pressed="true"]{background:color-mix(in srgb,var(--gold) 14%,var(--panel));border-color:color-mix(in srgb,var(--gold) 55%,transparent);color:var(--gold)}
+.tm-mode-opt[data-tm-mode="follow"][aria-pressed="true"]{background:color-mix(in srgb,var(--cyan) 14%,var(--panel));border-color:color-mix(in srgb,var(--cyan) 55%,transparent);color:var(--cyan)}
+.tm-mode-opt[aria-pressed="true"]::before{opacity:1;box-shadow:0 0 8px currentColor}
+.tm-mode-opt:hover:not([aria-pressed="true"]){background:color-mix(in srgb,var(--panel) 60%,transparent)}
+.tm-mode-note{font-size:var(--fs-2xs);line-height:1.55;color:var(--muted);padding:5px 8px;margin-bottom:8px;border-left:2px solid var(--gold);background:color-mix(in srgb,var(--gold) 7%,transparent);border-radius:0 8px 8px 0}
+.tm-mode-note[data-mode="follow"]{border-left-color:var(--cyan);background:color-mix(in srgb,var(--cyan) 7%,transparent)}
+.tm-eras{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:10px}
+.tm-era-divider{grid-column:1/-1;display:flex;align-items:center;gap:6px;font-size:var(--fs-2xs);letter-spacing:.5px;color:var(--muted);margin:2px 0}
+.tm-era-divider::after{content:"";flex:1;height:1px;background:var(--line)}
+.tm-era-cap{min-height:44px;padding:4px 5px;line-height:1.2}
+.tm-era-cap small{font-size:var(--fs-2xs);opacity:.8}
+.tm-cap-check{width:10px;min-width:10px;font-size:var(--fs-2xs)}
+.tm-cap-check:empty::before{content:"○";color:var(--muted);opacity:.4}
+.tm-card[data-mode="follow"] .tm-era-cap[aria-checked="true"]{border-color:var(--cyan);background:color-mix(in srgb,var(--cyan) 14%,transparent);color:var(--cyan)}
+.tm-card[data-mode="follow"] .tm-era-cap[aria-checked="true"] small{color:var(--cyan)}
+.tm-card[data-mode="free"] .tm-era-cap[aria-checked="true"]{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,transparent);color:var(--gold)}
+.tm-card[data-mode="free"] .tm-era-cap[aria-checked="true"] small{color:var(--gold)}
+.tm-era-custom{grid-column:span 2;flex-direction:row;gap:8px;border-style:dashed;color:var(--gold)}
+.tm-era-custom[aria-checked="true"]{border-style:solid;border-color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,transparent);color:var(--gold)}
+.tm-era-custom[aria-checked="true"] small{color:var(--gold)}
+.tm-echo{position:relative;border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:12px;padding:10px 12px;margin-top:10px;background:linear-gradient(135deg,color-mix(in srgb,var(--cyan) 8%,transparent),color-mix(in srgb,var(--gold) 5%,transparent))}
+.tm-echo[data-mode="free"]{border-left-color:var(--gold);background:linear-gradient(135deg,color-mix(in srgb,var(--gold) 9%,transparent),color-mix(in srgb,var(--cyan) 4%,transparent))}
+.tm-echo-main{display:flex;align-items:baseline;gap:6px;flex-wrap:wrap}
+.tm-echo-year{font-family:var(--font-mono);font-variant-numeric:tabular-nums;font-size:var(--fs-2xl);line-height:1.1;color:var(--cyan);font-weight:700}
+.tm-echo[data-mode="free"] .tm-echo-year{color:var(--gold)}
+.tm-echo-unit,.tm-echo-sep{font-size:var(--fs-xs);color:var(--muted)}
+.tm-echo-era{font-family:var(--font-serif);font-size:var(--fs-md);font-weight:700;color:var(--text)}
+.tm-echo-badges{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:7px}
+.tm-echo-mode{display:inline-flex;align-items:center;gap:4px;padding:4px 8px;border-radius:8px;font-size:var(--fs-2xs);font-weight:700;color:var(--cyan);border:1px solid color-mix(in srgb,var(--cyan) 32%,transparent);background:color-mix(in srgb,var(--cyan) 14%,transparent)}
+.tm-echo[data-mode="free"] .tm-echo-mode{color:var(--gold);border-color:color-mix(in srgb,var(--gold) 36%,transparent);background:color-mix(in srgb,var(--gold) 14%,transparent)}
+.tm-echo-era-id{font-family:var(--font-mono);font-size:var(--fs-2xs);color:var(--muted);padding:3px 6px;border:1px solid var(--line);border-radius:6px}
+.tm-echo-sub{font-size:var(--fs-2xs);line-height:1.55;color:var(--muted);margin-top:6px}
+.tm-2012-switch{display:flex;align-items:center;gap:6px;margin-top:8px}
+.tm-2012-switch .tm-2012-vs{font-size:var(--fs-2xs);color:var(--muted)}
+.tm-2012-opt{flex:1;min-height:40px;border:1px dashed var(--line);border-radius:10px;background:transparent;color:var(--muted);font-size:var(--fs-2xs);cursor:pointer}
+.tm-2012-opt.on{border-style:solid;border-color:var(--cyan);color:var(--cyan);background:color-mix(in srgb,var(--cyan) 12%,transparent);font-weight:700}
+.tm-card .tag{background:color-mix(in srgb,var(--cyan) 14%,transparent);color:var(--cyan)}
+.tm-card .tag.gold{background:color-mix(in srgb,var(--gold) 16%,transparent);color:var(--gold)}
+.tm-year-hint,.tm-year-err,.tm-hint{font-size:var(--fs-2xs)}
+#tm_year_range{min-height:44px}
+.tm-guide{font-size:var(--fs-2xs);color:var(--muted);line-height:1.5;margin:0 0 8px}
+
+/* ===== Phase 1d 收口 · 覆盖前述模式段 / 说明条 / 胶囊 / 按钮态 / 吸底 ===== */
+/* A. 模式段 radiogroup（默认 follow） */
+.tm-mode{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:var(--panel2);border:1px solid var(--line);border-radius:12px;padding:4px;margin-bottom:8px}
+.tm-mode-opt{min-height:44px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;border:1px solid transparent;border-radius:9px;background:transparent;color:var(--muted);cursor:pointer;padding:4px 6px;transition:background .16s,border-color .16s,color .16s}
+.tm-mode-opt::before{content:"";width:6px;height:6px;border-radius:50%;background:currentColor;opacity:.45}
+.tm-mode-opt .tm-mode-t{font-size:var(--fs-sm);font-weight:700;line-height:1.2}
+.tm-mode-opt .tm-mode-d{font-size:var(--fs-2xs);line-height:1.25;opacity:.85}
+.tm-mode-opt[data-tm-mode="free"][aria-checked="true"],.tm-mode-opt[data-tm-mode="free"][aria-pressed="true"]{background:color-mix(in srgb,var(--gold) 14%,var(--panel));border-color:color-mix(in srgb,var(--gold) 55%,transparent);color:var(--gold)}
+.tm-mode-opt[data-tm-mode="follow"][aria-checked="true"],.tm-mode-opt[data-tm-mode="follow"][aria-pressed="true"]{background:color-mix(in srgb,var(--cyan) 14%,var(--panel));border-color:color-mix(in srgb,var(--cyan) 55%,transparent);color:var(--cyan)}
+.tm-mode-opt[aria-checked="true"]::before,.tm-mode-opt[aria-pressed="true"]::before{opacity:1;box-shadow:0 0 8px currentColor}
+.tm-mode-opt:hover:not([aria-checked="true"]):not([aria-pressed="true"]){background:color-mix(in srgb,var(--panel) 60%,transparent)}
+/* B. 模式说明条（互斥）+ 非模式同步提示 */
+.tm-mode-desc{font-size:var(--fs-2xs);line-height:1.55;color:var(--muted);padding:5px 8px;margin-bottom:8px;border-left:2px solid var(--gold);background:color-mix(in srgb,var(--gold) 7%,transparent);border-radius:0 8px 8px 0}
+.tm-mode-desc[data-mode="follow"]{border-left-color:var(--cyan);background:color-mix(in srgb,var(--cyan) 7%,transparent)}
+.tm-mode-desc[hidden]{display:none}
+.tm-sync-note,.tm-mode-note{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding:7px 9px;border-radius:9px;border:1px solid color-mix(in srgb,var(--gold) 32%,transparent);background:color-mix(in srgb,var(--gold) 10%,transparent);font-size:var(--fs-2xs);line-height:1.55;color:var(--gold)}
+.tm-sync-note[hidden],.tm-mode-note[hidden]{display:none}
+.tm-sync-fix,.tm-echo-oos-fix{min-height:44px;padding:6px 10px;border:1px solid color-mix(in srgb,var(--gold) 55%,transparent);border-radius:8px;background:transparent;color:var(--gold);font-size:var(--fs-2xs);font-weight:700;cursor:pointer}
+.tm-sync-fix:focus-visible,.tm-echo-oos-fix:focus-visible{outline:2px solid var(--gold);outline-offset:2px}
+/* C. 胶囊：3 列 + 行内分组标签（整行 divider 隐藏兼容旧 DOM） */
+.tm-eras{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:6px;margin-bottom:8px}
+.tm-era-divider{display:none}
+.tm-era-cap{position:relative;min-height:44px;padding:4px 5px;line-height:1.2}
+.tm-era-cap[data-group]{padding-top:11px}
+.tm-era-cap[data-group]::before{content:attr(data-group);position:absolute;top:1px;left:5px;font-size:var(--fs-2xs);line-height:1.1;color:var(--muted);letter-spacing:.3px}
+.tm-card[data-custom="true"] .tm-era-cap:not(.tm-era-custom){opacity:.5;filter:saturate(.7)}
+.tm-card[data-custom="true"] .tm-era-cap[aria-checked="true"]:not(.tm-era-custom){opacity:1}
+.tm-card[data-compact="true"] .tm-eras{grid-template-columns:repeat(4,minmax(0,1fr))}
+.tm-card[data-compact="true"] .tm-era-cap[data-group]::before{content:none}
+.tm-card[data-compact="true"] .tm-era-cap[data-group]{padding-top:4px}
+.tm-card[data-compact="true"] .tm-era-custom{grid-column:span 2}
+/* D. 底部同步按钮分态 */
+#tm_card[data-mode="follow"][data-synced="false"] #tm_follow_btn{border-color:color-mix(in srgb,var(--gold) 55%,transparent);color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,transparent);font-weight:700}
+#tm_card[data-mode="free"] #tm_follow_btn{border-color:color-mix(in srgb,var(--cyan) 45%,transparent);color:var(--cyan)}
+#tm_card[data-mode="follow"][data-synced="true"] #tm_follow_btn{opacity:.55;cursor:not-allowed}
+/* E. 操作条 sticky 吸底（内容超 68vh 时锁按钮常驻可见） */
+.tm-card{position:relative}
+.tm-actions{position:sticky;bottom:calc(-1 * var(--ui-card-pad));z-index:5;
+  margin:11px calc(-1 * var(--ui-card-pad)) calc(-1 * var(--ui-card-pad));
+  padding:10px var(--ui-card-pad) calc(var(--ui-card-pad) + env(safe-area-inset-bottom,0px));
+  background:linear-gradient(to bottom,transparent,var(--panel) 14px);
+  border-radius:0 0 var(--ui-radius) var(--ui-radius)}
+.tm-hint{margin-bottom:52px}
+/* 补充采纳 · outOfSync 警示（gold 非 red）/ 标签色统一 / 2012 切换色随模式 */
+.tm-echo-oos{display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:8px;padding:7px 9px;border-radius:9px;border:1px solid color-mix(in srgb,var(--gold) 32%,transparent);background:color-mix(in srgb,var(--gold) 10%,transparent);font-size:var(--fs-2xs);line-height:1.55;color:var(--gold)}
+.tm-card .tag,.tm-card .tm-tag{background:color-mix(in srgb,var(--cyan) 14%,transparent);color:var(--cyan);font-size:var(--fs-2xs)}
+.tm-card .tag.gold,.tm-card .tm-tag.gold{background:color-mix(in srgb,var(--gold) 16%,transparent);color:var(--gold)}
+.tm-card[data-mode="free"] .tm-2012-opt.on{border-color:var(--gold);color:var(--gold);background:color-mix(in srgb,var(--gold) 12%,transparent)}
+
+/* ============================================================
+   v9.5 小剧场历史 · 剧情折叠 / 档案速览 / 删除防护（置于字号缩放层之后）
+   ============================================================ */
+:root{
+  --th-danger-line:rgba(226,54,54,.32);--th-danger-soft:rgba(226,54,54,.10);
+  --th-danger-text:#ff5d5d;--th-selected-bg:rgba(53,208,255,.08);
+  --th-hover-bg:rgba(53,208,255,.06);--th-ease:cubic-bezier(.4,0,.2,1);
+}
+body.theme-light{
+  --th-danger-line:rgba(198,45,45,.36);--th-danger-soft:rgba(198,45,45,.06);
+  --th-danger-text:var(--red);--th-selected-bg:rgba(14,127,184,.08);
+  --th-hover-bg:rgba(14,127,184,.06);
+}
+/* —— 全幕回顾：逐幕折叠 —— */
+.th-fold{padding:0 !important;overflow:hidden;transition:border-color .22s var(--th-ease);}
+.th-fold.open{border-color:var(--cyan);}
+.th-fold-head{display:flex;align-items:center;gap:8px;width:100%;min-height:40px;padding:8px 10px;
+  border:0;background:transparent;color:var(--text);text-align:left;cursor:pointer;
+  font-family:var(--font-ui);font-size:var(--fs-sm);border-radius:calc(var(--ui-radius) - 2px);}
+.th-fold-head:hover{background:var(--th-hover-bg);}
+.th-fold-arrow{flex:0 0 auto;width:7px;height:7px;margin:0 2px 3px 0;
+  border-right:1.5px solid var(--cyan);border-bottom:1.5px solid var(--cyan);
+  transform:rotate(-45deg);transition:transform .22s var(--th-ease);}
+.th-fold.open .th-fold-arrow{transform:rotate(45deg);margin:0 0 3px 2px;}
+.th-fold-no{flex:0 0 auto;color:var(--cyan);font-family:var(--font-serif);font-size:var(--fs-sm);font-weight:700;white-space:nowrap;}
+.th-fold-meta{flex:1;min-width:0;color:var(--muted);font-size:var(--fs-xs);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.th-fold-meta .pick{color:var(--gold);}
+.th-fold-body{padding:8px 0 2px;margin:0 10px;border-top:1px dashed var(--line);}
+.th-fold-body[hidden]{display:none;}
+.th-fold-body .story{margin:2px 0 8px;}
+.th-choice{margin-top:6px;padding:6px 10px;background:var(--panel2);border-left:3px solid var(--gold);
+  border-radius:0 6px 6px 0;font-size:var(--fs-xs);color:var(--gold);line-height:1.55;}
+.th-foldbar{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;}
+.th-foldbar .hint{margin:0;min-width:0;}
+.th-fold-all{flex:0 0 auto;border-color:var(--cyan);color:var(--cyan);}
+/* —— 剧场历史档案：速览 / 多选 / 删除 —— */
+.th-arch-item{padding:10px 12px;margin-bottom:8px;background:var(--panel);border:1px solid var(--line);
+  border-radius:var(--ui-radius);transition:border-color .18s var(--th-ease),background .18s var(--th-ease),box-shadow .18s var(--th-ease);}
+.th-arch-item.selected{border-color:var(--cyan);background:var(--th-selected-bg);box-shadow:inset 2px 0 0 var(--cyan);}
+.th-arch-row{display:flex;align-items:center;gap:8px;min-height:52px;}
+.th-arch-row>input[type=checkbox]{flex:0 0 auto;width:16px;height:16px;margin:0;accent-color:var(--cyan);cursor:pointer;}
+.th-arch-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px;padding:4px 2px;
+  border:0;background:transparent;color:var(--text);text-align:left;cursor:pointer;
+  font-family:var(--font-ui);border-radius:6px;}
+.th-arch-main:hover .th-arch-title{color:var(--cyan);}
+.th-arch-title{font-family:var(--font-serif);font-size:var(--fs-sm);font-weight:700;color:var(--text);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.th-arch-sub{font-size:var(--fs-2xs);color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.th-arch-sub .who{color:var(--cyan);}
+.th-arch-actions{flex:0 0 auto;display:flex;align-items:center;gap:4px;}
+.th-arch-toggle{width:32px;height:32px;min-height:32px;padding:0;display:inline-flex;align-items:center;justify-content:center;
+  border:1px solid var(--line);border-radius:8px;background:var(--panel2);color:var(--cyan);
+  font-size:var(--fs-sm);cursor:pointer;transition:background .22s var(--th-ease),border-color .22s var(--th-ease);}
+.th-arch-toggle:hover{background:var(--th-hover-bg);}
+.th-arch-toggle[aria-expanded=true]{border-color:var(--cyan);}
+.th-arch-caret{display:inline-block;transition:transform .22s var(--th-ease);}
+.th-arch-toggle[aria-expanded=true] .th-arch-caret{transform:rotate(180deg);}
+.th-arch-preview{margin-top:8px;padding:8px 10px;background:var(--panel2);
+  border-left:2px solid var(--cyan);border-radius:0 8px 8px 0;}
+.th-arch-preview[hidden]{display:none;}
+.th-arch-scenes{max-height:96px;overflow:hidden;
+  -webkit-mask-image:linear-gradient(to bottom,#000 68%,transparent 100%);
+  mask-image:linear-gradient(to bottom,#000 68%,transparent 100%);}
+.th-arch-scene{display:flex;align-items:baseline;gap:6px;font-family:var(--font-ui);
+  font-size:var(--fs-xs);color:var(--text);line-height:1.6;min-width:0;}
+.th-arch-scene .no{flex:0 0 auto;color:var(--cyan);font-family:var(--font-serif);font-weight:700;white-space:nowrap;}
+.th-arch-scene .tx{flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.th-arch-ending{margin-top:6px;padding-top:6px;border-top:1px dashed var(--line);
+  font-size:var(--fs-xs);color:var(--text);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.th-arch-ending b{color:var(--gold);}
+.th-arch-more{margin-top:5px;font-size:var(--fs-2xs);color:var(--muted);}
+.th-arch-empty{font-size:var(--fs-xs);color:var(--muted);}
+.th-arch-detail{min-height:32px;margin-top:6px;}
+.th-fold.open .th-fold-body,.th-arch-preview:not([hidden]){animation:thFadeIn .18s var(--th-ease);}
+@keyframes thFadeIn{from{opacity:0;transform:translateY(-2px);}to{opacity:1;transform:none;}}
+/* —— 删除按钮：红色面积严格控制在弹窗 5% 以内 —— */
+.th-del,.th-batch-del{min-height:32px;border-radius:8px;cursor:pointer;font-family:var(--font-ui);font-size:var(--fs-xs);
+  transition:background .22s var(--th-ease),border-color .22s var(--th-ease),color .22s var(--th-ease),transform .22s var(--th-ease);}
+.th-del{display:inline-flex;align-items:center;justify-content:center;padding:0 8px;white-space:nowrap;
+  background:transparent;border:1px solid var(--th-danger-line);color:var(--th-danger-text);}
+.th-del:hover:not(:disabled){background:var(--th-danger-soft);}
+.th-del:active:not(:disabled){transform:translateY(1px);}
+.th-del:disabled{opacity:.35;cursor:not-allowed;}
+.th-batch-del{display:inline-flex;align-items:center;justify-content:center;padding:0 10px;
+  background:var(--th-danger-soft);border:1px solid var(--th-danger-line);color:var(--th-danger-text);}
+.th-batch-del:hover:not(:disabled){background:linear-gradient(135deg,var(--red),#a01f1f);border-color:var(--red);color:#fff;}
+.th-batch-del:disabled{background:var(--panel2);border-color:var(--line);color:var(--muted);cursor:not-allowed;}
+.th-del.is-busy,.th-batch-del.is-busy{opacity:.6;pointer-events:none;}
+/* 删除失败：危险色 toast（克制，不整屏红） */
+.toast.err{border-color:var(--red);box-shadow:0 0 18px rgba(226,54,54,.3);}
+body.theme-light .toast.err{border-color:var(--red);box-shadow:0 8px 24px rgba(198,45,45,.18);}
+/* —— 键盘可达性 / 减弱动效 —— */
+.th-fold-head:focus-visible,.th-arch-toggle:focus-visible,.th-arch-main:focus-visible,
+.th-del:focus-visible,.th-batch-del:focus-visible,.th-fold-all:focus-visible,
+.th-arch-item input:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}
+@media(prefers-reduced-motion:reduce){
+  .th-fold,.th-fold-arrow,.th-fold-body,.th-arch-item,.th-arch-toggle,.th-arch-caret,
+  .th-arch-preview,.th-del,.th-batch-del{transition:none !important;animation:none !important;}
+}
+/* ===== 全屏 · 桌面图标区留白修复 ===== */
+body.fullscreen #home .grid{flex:0 0 auto !important;min-height:0;padding:6px 0 0;}
+body.fullscreen #home .grid-page{align-content:start;
+  padding:6px max(16px, calc((100% - 560px) / 2 + 16px)) 14px;
+  row-gap:clamp(14px, calc((100dvh - 720px) / 8), 26px);}
+body.fullscreen #home .grid-dots{padding:4px 0 6px;}
+body.fullscreen #home .gd-swipe{position:static;align-self:center;margin:2px 0 0;font-size:var(--fs-2xs);}
+body.fullscreen #home .wm{font-size:var(--fs-2xs);}
+body.fullscreen #home::after{content:"";position:absolute;left:0;right:0;bottom:0;height:min(26dvh,220px);
+  background:linear-gradient(to top,color-mix(in srgb,var(--bg) 86%,transparent) 0%,color-mix(in srgb,var(--bg) 20%,transparent) 55%,transparent 100%);
+  pointer-events:none;z-index:1;}
+body.fullscreen #home::before{content:"";position:absolute;left:50%;bottom:calc(58px + var(--safe));transform:translateX(-50%);
+  width:min(420px,52vw);height:1px;background:linear-gradient(90deg,transparent,color-mix(in srgb,var(--cyan) 40%,transparent),transparent);
+  pointer-events:none;z-index:1;}
+body.theme-light.fullscreen #home::after{background:linear-gradient(to top,color-mix(in srgb,var(--bg) 92%,transparent) 0%,color-mix(in srgb,var(--bg) 32%,transparent) 55%,transparent 100%);}
+/* ===== 全屏 · 外观面板高度约束 ===== */
+body.fullscreen #home .skin-panel{top:clamp(96px,18dvh,176px) !important;bottom:auto !important;
+  left:50% !important;right:auto !important;transform:translateX(-50%);
+  width:min(720px, calc(100vw - 24px));height:auto;
+  max-height:calc(100dvh - clamp(96px,18dvh,176px) - 40px);overscroll-behavior:contain;}
+body.theme-light.fullscreen #home .skin-panel{box-shadow:0 14px 36px rgba(27,41,32,.18),0 0 0 1px color-mix(in srgb,var(--cyan) 22%,transparent);}
+@media(min-width:760px){body.fullscreen #home .skin-panel .skin-grid{grid-template-columns:repeat(3,minmax(0,1fr));}}
+/* ===== 全屏 · 三态状态行（full / addressbar / off） ===== */
+.fs-status{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;padding-top:8px;border-top:1px dashed var(--line)}
+.fs-status-t{display:inline-flex;align-items:center;gap:6px;font-size:var(--fs-2xs);line-height:1.55;color:var(--muted)}
+.fs-status-t::before{content:"";width:6px;height:6px;border-radius:50%;background:var(--muted);flex:0 0 auto}
+.fs-status[data-state="full"] .fs-status-t::before{background:var(--cyan);box-shadow:0 0 8px var(--cyanGlow)}
+.fs-status[data-state="addressbar"] .fs-status-t::before{background:var(--gold);box-shadow:0 0 8px color-mix(in srgb,var(--gold) 45%,transparent)}
+.fs-status[data-state="addressbar"] .fs-status-t{color:var(--gold)}
+.fs-native-btn{min-height:44px;padding:8px 12px;border-radius:11px;border:1px solid color-mix(in srgb,var(--gold) 50%,transparent);background:color-mix(in srgb,var(--gold) 12%,var(--panel));color:var(--gold);font-size:var(--fs-xs);font-weight:700;cursor:pointer}
+.fs-status[data-state="full"] .fs-native-btn,.fs-status[data-state="off"] .fs-native-btn{display:none}
+.fs-native-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 </style>
 </head>
 <body>
@@ -2566,7 +2795,7 @@ function avatarInitial(name) {
   // 3. 兜底：中文首字
   return String(name).trim()[0] || '?';
 }
-function toast(m){const t=document.createElement('div');t.className='toast';t.textContent=m;document.body.appendChild(t);requestAnimationFrame(()=>t.classList.add('show'));setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),300);},2300);}
+function toast(m,kind){const t=document.createElement('div');t.className='toast'+(kind?' '+kind:'');t.textContent=m;document.body.appendChild(t);requestAnimationFrame(()=>t.classList.add('show'));setTimeout(()=>{t.classList.remove('show');setTimeout(()=>t.remove(),300);},2300);}
 /* ============================================================
    移动端与大文件安全导出核心引擎 (Web Share API + 离线后台防崩溃下载)
    ============================================================ */
@@ -3950,7 +4179,8 @@ const store = {
   async saveTheaterArchive(list) {
     try {
       await db.put('assets', { id: 'store_theater_full_archive', val: list, t: Date.now() });
-    } catch (_) {}
+      return true;
+    } catch (_) { return false; }
   },
 
   get(k, d) { return this.g(k, d); },
@@ -4730,7 +4960,7 @@ function sceneTimeFlags(st){
 }
 function defaultSceneDraft(){
   const f=flags();
-  return {mode:'follow',year:f.year,eraId:f.era.id,customYear:null,brief:'',locked:false,lockedAt:0};
+  return {mode:'follow',year:f.year,rangeYear:f.year,eraId:f.era.id,customYear:null,brief:'',locked:false,lockedAt:0};
 }
 function draftToSceneTime(d){
   d=d||defaultSceneDraft();
@@ -10807,8 +11037,16 @@ apps.settings = {
 /* ============================================================
    版本检测与更新说明（纯本地常量；可配置远端端点）
    ============================================================ */
-const APP_VERSION = { current:'v9.4', released:'2026-12-05' };
+const APP_VERSION = { current:'v9.5', released:'2026-12-05' };
 const UPDATE_NOTES = [
+  { version:'v9.5', date:'2026-12-05', items:[
+    {tag:'新增',text:'小剧场「剧场回顾」历史档案与全幕回顾新增剧情折叠：可逐幕展开/收起，支持一键全部展开/折叠；档案列表新增剧情速览预览，不展开也能定位与判断。'},
+    {tag:'新增',text:'小剧场历史档案强化删除：单条删除与全选/多选批量删除均给出条数与幕数确认，删除后保留滚动位置与焦点，空状态区分「尚未归档」与「已清空」。'},
+    {tag:'优化',text:'剧场档案删除增加本地存储写入结果校验，写失败时不再误报成功或错误清空内存；批量删除按钮修复重复 style 属性，补齐键盘可达性与读屏标签。'},
+    {tag:'修复',text:'全屏自适应：修复退出重进后需重新开启的问题（首帧即从本地设置恢复铺满，不再被授权门禁阻塞），并消除浅色外观下桌面图标与分页点之间的大段留白；外观面板改为按内容收缩、不再拉出空板。'},
+    {tag:'修复',text:'约饭 / 小剧场时间点选择器：修复「跟随锚点却显示错误年份」「2012《复仇者联盟》无对应时期选项」「跟随模式仍显示独立说明」等问题；时期补齐至全部 10 个（含 2012 集结前夜 / 虫洞之后、2013 卸甲）。'},
+    {tag:'优化',text:'时间点选择器重构为两步：先选「跟随主线锚点 / 独立剧情」模式，再选时期或年份；模式与时间点互不干扰，手动调整后给出与主线差异提示并可一键恢复同步，年份与时期始终一致。'}
+  ]},
   { version:'v9.4', date:'2026-12-05', items:[
     {tag:'新增',text:'OTA 热更新引擎：打开应用检测到云端新版即弹窗确认，选“立即更新”无感热覆盖，选“稍后”可到 设置→系统说明与诊断 手动更新；历史存档全程无损。'},
     {tag:'新增',text:'PWA Service Worker：导航走网络优先，保证每次打开加载线上最新固件，同时支持离线兜底。'}
@@ -22949,6 +23187,8 @@ apps.theater = {
   title: '小剧场',
   cur: null,
   _busy: false,
+  _foldOpenIds: new Set(),      // 全幕回顾展开状态（内存态，key = record.id#幕序号）
+  _previewOpenIds: new Set(),   // 档案速览展开状态（内存态，key = String(record.id)）
 
   render(v) {
     const self = this, f = flags();
@@ -22973,7 +23213,7 @@ apps.theater = {
         <div class="row" style="margin-top:8px"><button class="btn gold sm" id="th_resume">▶ 继续这场</button><button class="btn ghost sm" id="th_abandon">放弃本场</button></div></div>` : ''}
       <div class="row" style="margin-bottom:12px;gap:8px">
         <button class="btn gold sm" id="th_custom_create" style="flex:1;font-weight:700">✨ 自定义开一场 (自定剧名/人设/背景)</button>
-        <button class="btn ghost sm" id="th_mem" style="flex:0 0 85px">📜 剧场回顾（${done.length}）</button>
+        <button class="btn ghost sm" id="th_mem" title="已演过场次" style="flex:0 0 85px">📜 剧场回顾（${done.length}）</button>
       </div>
       <div style="font-size:11.5px;font-weight:700;color:var(--cyan);margin:6px 0 6px 2px">◉ 剧本库与专属里程碑：</div>
       ${list.map(q => `<div class="card ${q.milestone ? 'ms-quest' : ''}" style="padding:12px;margin-bottom:8px;cursor:pointer" data-q="${q.id}">
@@ -22992,123 +23232,218 @@ apps.theater = {
         v.querySelector('#th_mem').onclick = async () => {
       let archive = await store.getTheaterArchive();
       let selectedIds = new Set(); // 存放批量勾选的 ID
+      let hasDeleted = false; // 本次弹窗内是否发生过删除（区分空状态文案）
 
       const d = modal(`<div id="th_archive_host"></div>`);
       const host = d.querySelector('#th_archive_host');
 
-      const renderArchiveList = () => {
+      const turnsOf = r => Array.isArray(r.turns) ? r.turns.length : 0;
+      const countOf = r => Number(r.turnsCount) || turnsOf(r);
+      const flat = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+      const shortTitle = t => {
+        const s = flat(t || '未命名剧场');
+        return s.length > 12 ? s.slice(0, 12) + '…' : s;
+      };
+      const previewHtml = (r, idx) => {
+        const turns = Array.isArray(r.turns) ? r.turns : [];
+        if (!turns.length) return '<div class="th-arch-empty">这场没有留下分幕记录。</div>';
+        const scenes = turns.slice(0, 3).map((t, i) => {
+          const tx = String((t && t.story) || '').replace(/\s+/g, ' ').slice(0, 60);
+          return `<div class="th-arch-scene"><span class="no">${i + 1}.</span><span class="tx">${esc(tx)}</span></div>`;
+        }).join('');
+        const more = turns.length > 3
+          ? `<div class="th-arch-more">另有 ${turns.length - 3} 幕未展示，点下方查看全幕详情</div>` : '';
+        const ending = String(r.ending || '').replace(/\s+/g, ' ').slice(0, 50);
+        return `<div class="th-arch-scenes">${scenes}</div>${more}
+          <div class="th-arch-ending"><b>结局：</b>${esc(ending || '暂无记录')}</div>
+          <button type="button" class="btn ghost sm th-arch-detail" data-open-th-detail="${idx}">查看完整回顾 →</button>`;
+      };
+
+      // 只同步控件状态，不重建列表（保住焦点 / 滚动位置）
+      const syncSelectionUI = () => {
+        const selAll = host.querySelector('#th_select_all');
+        if (selAll) {
+          const n = selectedIds.size, total = archive.length;
+          selAll.checked = total > 0 && n === total;
+          selAll.indeterminate = n > 0 && n < total;
+        }
+        const batch = host.querySelector('#th_batch_del');
+        if (batch) {
+          batch.textContent = `🗑 批量删除 (${selectedIds.size})`;
+          batch.disabled = selectedIds.size === 0;
+        }
+        const title = host.querySelector('#th_archive_title');
+        if (title) title.textContent = `📜 剧场历史档案 (${archive.length})`;
+      };
+
+      const renderArchiveList = (focusSel) => {
+        const oldScroll = host.querySelector('#th_archive_scroll');
+        const scrollTop = oldScroll ? oldScroll.scrollTop : 0;
         host.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-            <h2 style="color:var(--cyan);margin:0;font-size:16px">📜 剧场历史档案 (${archive.length})</h2>
-            <button class="btn ghost sm" data-close style="width:auto;padding:3px 9px;font-size:11.5px">关闭</button>
+            <h2 id="th_archive_title" style="color:var(--cyan);margin:0;font-size:16px">📜 剧场历史档案 (${archive.length})</h2>
+            <button type="button" class="btn ghost sm" data-close style="width:auto;padding:3px 9px;font-size:11.5px">关闭</button>
           </div>
-          <div class="hint" style="margin-bottom:10px">
-            存储于本地 IndexedDB。支持单独删除或多选批量清理。
-          </div>
+          <div class="hint" style="margin-bottom:10px">存储于本地 IndexedDB。支持单独删除或多选批量清理；点标题看全幕，点 ▾ 看剧情速览。</div>
 
-          <!-- 批量操作控制条 -->
           ${archive.length ? `
             <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:var(--panel2);border-radius:8px;margin-bottom:8px">
               <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text);cursor:pointer">
-                <input type="checkbox" id="th_select_all" ${selectedIds.size === archive.length && archive.length > 0 ? 'checked' : ''} style="accent-color:var(--cyan)">
+                <input type="checkbox" id="th_select_all" style="accent-color:var(--cyan)">
                 <span>全选</span>
               </label>
-              <div style="display:flex;gap:6px">
-                <button class="btn sm red" id="th_batch_del" ${selectedIds.size ? '' : 'disabled style="opacity:.4"'} style="padding:3px 10px;font-size:11px">
-                  🗑 批量删除 (${selectedIds.size})
-                </button>
-              </div>
-            </div>
-          ` : ''}
+              <button type="button" class="th-batch-del" id="th_batch_del" disabled>🗑 批量删除 (0)</button>
+            </div>` : ''}
 
-          <!-- 列表区 -->
-          <div style="max-height:55vh;overflow-y:auto;padding-right:2px">
-            ${archive.length ? archive.map((r, idx) => `
-              <div class="card" style="padding:10px 12px;margin-bottom:8px;display:flex;align-items:center;gap:10px;background:var(--panel)">
-                <!-- 批量多选框 -->
-                <input type="checkbox" data-check-id="${r.id}" ${selectedIds.has(r.id) ? 'checked' : ''} style="accent-color:var(--cyan);width:16px;height:16px;flex-shrink:0;cursor:pointer">
-                
-                <div style="flex:1;min-width:0;cursor:pointer" data-open-th-detail="${idx}">
-                  <div style="display:flex;align-items:center;gap:6px;margin-bottom:2px">
-                    <span class="tag gold" style="margin:0">共 ${r.turnsCount || (r.turns || []).length} 幕</span>
-                    <span class="hint" style="font-size:10px">${esc(r.time || '—')}</span>
+          <div id="th_archive_scroll" style="max-height:55vh;overflow-y:auto;overscroll-behavior:contain;padding-right:2px">
+            ${archive.length ? archive.map((r, idx) => {
+              const key = String(r.id);
+              const open = self._previewOpenIds.has(key);
+              return `
+              <div class="th-arch-item ${selectedIds.has(r.id) ? 'selected' : ''}">
+                <div class="th-arch-row">
+                  <input type="checkbox" data-check-id="${esc(r.id)}" ${selectedIds.has(r.id) ? 'checked' : ''} aria-label="选择《${esc(shortTitle(r.title))}》剧场记录">
+                  <button type="button" class="th-arch-main" data-open-th-detail="${idx}" title="查看全幕详情" aria-label="查看《${esc(shortTitle(r.title))}》全幕回顾">
+                    <span class="th-arch-sub"><span class="tag gold" style="margin:0">共 ${countOf(r)} 幕</span> ${esc(r.time || '—')}</span>
+                    <span class="th-arch-title">${esc(r.title || '未命名剧场')}</span>
+                    <span class="th-arch-sub">出场：<span class="who">${esc((r.peers || []).join('、'))}</span></span>
+                  </button>
+                  <div class="th-arch-actions">
+                    <button type="button" class="th-arch-toggle" data-preview-toggle="${esc(key)}" data-preview-idx="${idx}" data-preview-title="${esc(shortTitle(r.title))}"
+                      aria-expanded="${open}" aria-controls="th_prev_${idx}" aria-label="${open ? '收起' : '展开'}《${esc(shortTitle(r.title))}》剧情速览" title="${open ? '📕 收起速览' : '📖 剧情速览'}"><span class="th-arch-caret" aria-hidden="true">▾</span></button>
+                    <button type="button" class="th-del" data-single-del="${esc(r.id)}" aria-label="删除《${esc(shortTitle(r.title))}》剧场记录" title="删除《${esc(shortTitle(r.title))}》">🗑 删</button>
                   </div>
-                  <b style="font-size:13px;color:var(--text);font-family:var(--font-serif)">${esc(r.title)}</b>
-                  <div class="hint" style="font-size:10.5px;margin-top:2px">出场：<span style="color:var(--cyan)">${esc((r.peers || []).join('、'))}</span></div>
                 </div>
-
-                <!-- 单个快捷删除按键 -->
-                <button class="btn ghost sm" data-single-del="${r.id}" style="flex:0 0 auto;padding:4px 8px;font-size:11px;color:var(--red);border-color:rgba(226,54,54,.3)" title="删除此记录">
-                  🗑 删
-                </button>
-              </div>
-            `).join('') : '<div class="empty">还没有演过任何小剧场。</div>'}
+                <div class="th-arch-preview" id="th_prev_${idx}" ${open ? '' : 'hidden'}>${previewHtml(r, idx)}</div>
+              </div>`;
+            }).join('') : `<div class="empty">${hasDeleted ? '🧹 档案已清空。演完新的小剧场后，记录会重新出现在这里。' : '📭 还没有归档的小剧场。演完一场后，记录会自动存进这里。'}</div>`}
           </div>
-          <button class="btn ghost sm" data-close style="margin-top:10px;width:100%">关闭</button>
+          <button type="button" class="btn ghost sm" data-close style="margin-top:10px;width:100%">关闭</button>
         `;
 
-        // 绑定全选
-        const selAll = host.querySelector('#th_select_all');
-        if (selAll) {
-          selAll.onchange = () => {
-            if (selAll.checked) {
-              archive.forEach(x => selectedIds.add(x.id));
-            } else {
-              selectedIds.clear();
-            }
-            renderArchiveList();
-          };
-        }
+        const scroller = host.querySelector('#th_archive_scroll');
+        if (scroller) scroller.scrollTop = scrollTop;
 
-        // 单选切换
+        // 全选 / 清空：只同步 UI，不整表重绘
+        const selAll = host.querySelector('#th_select_all');
+        if (selAll) selAll.onchange = () => {
+          if (selAll.checked) archive.forEach(x => selectedIds.add(x.id));
+          else selectedIds.clear();
+          syncSelectionUI();
+        };
+
+        // 单选：只更新集合 + UI + 卡片高亮，保住复选框焦点
         host.querySelectorAll('[data-check-id]').forEach(chk => {
-          chk.onchange = () => {
+          chk.onchange = (e) => {
+            e.stopPropagation();
             const id = chk.dataset.checkId;
             if (chk.checked) selectedIds.add(id);
             else selectedIds.delete(id);
-            renderArchiveList();
+            chk.closest('.th-arch-item')?.classList.toggle('selected', chk.checked);
+            syncSelectionUI();
           };
         });
 
-        // 单条删除
+        // 速览折叠：DOM 不重建，焦点自然保留
+        host.querySelectorAll('[data-preview-toggle]').forEach(btn => {
+          btn.onclick = (e) => {
+            e.stopPropagation();
+            const key = String(btn.dataset.previewToggle);
+            const body = host.querySelector(`#th_prev_${btn.dataset.previewIdx}`);
+            const open = !self._previewOpenIds.has(key);
+            if (open) self._previewOpenIds.add(key);
+            else self._previewOpenIds.delete(key);
+            if (body) body.hidden = !open;
+            btn.setAttribute('aria-expanded', String(open));
+            const label = btn.dataset.previewTitle || '';
+            btn.setAttribute('aria-label', `${open ? '收起' : '展开'}《${label}》剧情速览`);
+            btn.title = open ? '📕 收起速览' : '📖 剧情速览';
+          };
+        });
+
+        // 单条删除：先校验写入结果，写失败不动内存
         host.querySelectorAll('[data-single-del]').forEach(btn => {
           btn.onclick = async (e) => {
             e.stopPropagation();
             const id = btn.dataset.singleDel;
-            if (!confirm('确定删除该剧场记录？')) return;
-            archive = archive.filter(x => x.id !== id);
-            selectedIds.delete(id);
-            await store.saveTheaterArchive(archive);
-            toast('已删除');
-            renderArchiveList();
-            self.render(v); // 刷新外层计数
+            const idx = archive.findIndex(x => x.id === id);
+            if (idx < 0) { toast('该记录已不存在'); return; }
+            const item = archive[idx];
+            const short = shortTitle(item.title);
+            if (!confirm(`确定删除《${short}》这场剧场记录吗？\n该场共 ${countOf(item)} 幕剧情与结局将一并永久清除，删除后无法恢复。`)) return;
+            if (self._busy) return;
+            self._busy = true;
+            btn.classList.add('is-busy');
+            try {
+              const next = archive.filter(x => x.id !== id);
+              const ok = await store.saveTheaterArchive(next);
+              let focusSel = `[data-single-del="${id}"]`;
+              if (ok) {
+                archive = next;
+                selectedIds.delete(id);
+                self._previewOpenIds.delete(String(id));
+                hasDeleted = true;
+                toast(`已删除《${short}》`);
+                const target = next[Math.min(idx, next.length - 1)];
+                focusSel = target ? `[data-single-del="${esc(target.id)}"]` : '[data-close]';
+              } else {
+                toast('⚠ 删除失败，记录未改动，请重试', 'err');
+              }
+              renderArchiveList(focusSel);
+              self.render(v); // 刷新外层计数（theaterDone 口径保持不变）
+            } finally {
+              btn.classList.remove('is-busy');
+              self._busy = false;
+            }
           };
         });
 
-        // 批量删除
+        // 批量 / 全选删除
         const batchBtn = host.querySelector('#th_batch_del');
-        if (batchBtn) {
-          batchBtn.onclick = async () => {
-            if (!selectedIds.size) return;
-            if (!confirm(`确定彻底删除选中的 ${selectedIds.size} 条剧场记录？`)) return;
-            archive = archive.filter(x => !selectedIds.has(x.id));
-            selectedIds.clear();
-            await store.saveTheaterArchive(archive);
-            toast('批量删除成功');
-            renderArchiveList();
+        if (batchBtn) batchBtn.onclick = async () => {
+          const n = selectedIds.size;
+          if (!n || self._busy) return;
+          const picked = archive.filter(x => selectedIds.has(x.id));
+          if (!picked.length) { syncSelectionUI(); return; }
+          const totalTurns = picked.reduce((sum, x) => sum + countOf(x), 0);
+          const all = n === archive.length;
+          const msg = all
+            ? `你已经选中了档案中的全部 ${n} 条剧场记录（共 ${totalTurns} 幕）。\n确定清空整个剧场档案吗？删除后无法恢复。`
+            : `确定删除选中的 ${n} 条剧场记录吗？\n共 ${totalTurns} 幕剧情与结局将永久清除，删除后无法恢复。`;
+          if (!confirm(msg)) return;
+          self._busy = true;
+          batchBtn.classList.add('is-busy');
+          try {
+            const next = archive.filter(x => !selectedIds.has(x.id));
+            const ok = await store.saveTheaterArchive(next);
+            if (ok) {
+              selectedIds.forEach(sid => self._previewOpenIds.delete(String(sid)));
+              archive = next;
+              selectedIds.clear();
+              hasDeleted = true;
+              toast(all ? '剧场档案已清空' : `已删除 ${n} 条剧场记录`);
+            } else {
+              toast('⚠ 删除失败，记录未改动，请重试', 'err');
+            }
+            renderArchiveList('[data-close]');
             self.render(v);
-          };
-        }
+          } finally {
+            batchBtn.classList.remove('is-busy');
+            self._busy = false;
+          }
+        };
 
-        // 打开详情
-        host.querySelectorAll('[data-open-th-detail]').forEach(card => {
-          card.onclick = () => {
-            const item = archive[+card.dataset.openThDetail];
+        // 打开全幕详情（详情按钮为原生 button，与复选框/速览/删除平级）
+        host.querySelectorAll('[data-open-th-detail]').forEach(btn => {
+          btn.onclick = () => {
+            const item = archive[+btn.dataset.openThDetail];
             if (item) self.openTheaterDetailModal(item);
           };
         });
 
         host.querySelectorAll('[data-close]').forEach(b => b.onclick = () => d.remove());
+        syncSelectionUI();
+        if (focusSel) host.querySelector(focusSel)?.focus();
       };
 
       renderArchiveList();
@@ -23817,11 +24152,21 @@ ${pacingInstruction}
   },
 
   openTheaterDetailModal(record) {
-    const turns = record.turns || [];
-    modal(`
+    const self = this;
+    const turns = Array.isArray(record.turns) ? record.turns : [];
+    // foldKey / aria-controls 均含 record.id，杜绝不同剧场记录串味；缺 id 时用标题+时间兜底并 sanitize
+    const rawKey = String(record.id || `${record.title || ''}_${record.time || ''}`);
+    const safeKey = rawKey.replace(/[^A-Za-z0-9_-]/g, '_');
+    const uid = safeKey + '_' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6);
+    const foldKey = idx => `${rawKey}#${idx}`;
+    const flat = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+    const ending = flat(record.ending);
+    const allOpenAtStart = turns.length > 0 && turns.every((_, idx) => self._foldOpenIds.has(foldKey(idx)));
+
+    const d = modal(`
       <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
         <h2 style="color:var(--gold);margin:0;font-size:16px">📜 全幕回顾 · ${esc(record.title)}</h2>
-        <button class="btn ghost sm" data-close style="width:auto;padding:3px 9px;font-size:11px">关闭</button>
+        <button type="button" class="btn ghost sm" data-close style="width:auto;padding:3px 9px;font-size:11px">关闭</button>
       </div>
 
       <div class="card" style="padding:10px 12px;margin-bottom:10px;background:var(--panel2);border-left:3px solid var(--gold)">
@@ -23829,34 +24174,90 @@ ${pacingInstruction}
         <div style="font-size:11.5px;color:var(--text);margin-top:3px">共完整推演 <b>${record.turnsCount || turns.length}</b> 回合</div>
       </div>
 
-      <div style="max-height:55vh;overflow-y:auto;padding-right:2px">
-        ${turns.map((t, idx) => `
-          <div class="card" style="padding:12px;margin-bottom:10px;background:var(--panel)">
-            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;border-bottom:1px dashed var(--line);padding-bottom:4px">
-              <b style="color:var(--cyan);font-size:12.5px">第 ${t.turn || (idx + 1)} 幕</b>
-              <span class="hint" style="font-size:10px">${(t.story || '').length} 字</span>
-            </div>
-            <div class="story" style="font-size:12.5px;line-height:1.8;margin:6px 0">${fmtStory(t.story)}</div>
-            ${t.choice ? `
-              <div style="margin-top:6px;padding:6px 10px;background:var(--panel2);border-left:3px solid var(--gold);border-radius:0 6px 6px 0;font-size:11px;color:var(--gold)">
-                ➤ <b>你的行动抉择：</b>${esc(t.choice)}
-              </div>` : ''}
-          </div>
-        `).join('')}
+      <div class="th-foldbar">
+        <div class="hint">共 ${turns.length} 幕 · 点击幕标题展开剧情</div>
+        <button type="button" class="btn ghost sm th-fold-all" id="th_fold_all" aria-pressed="${allOpenAtStart}"
+          aria-label="${allOpenAtStart ? '折叠' : '展开'}本场全部 ${turns.length} 幕剧情" ${turns.length ? '' : 'disabled'}>${allOpenAtStart ? '📕 全部折叠' : '📖 全部展开'}</button>
+      </div>
 
+      <div style="max-height:55vh;overflow-y:auto;padding-right:2px">
+        ${turns.length ? turns.map((t, idx) => {
+          const no = t.turn || (idx + 1);
+          const open = self._foldOpenIds.has(foldKey(idx));
+          return `
+          <div class="card th-fold ${open ? 'open' : ''}" data-fold-key="${esc(rawKey)}-${idx}">
+            <button type="button" class="th-fold-head" data-fold-idx="${idx}" data-fold-no="${no}" data-fold-len="${(t.story || '').length}" data-fold-choice="${t.choice ? '1' : '0'}"
+              aria-expanded="${open}" aria-controls="th_fold_${uid}_${idx}"
+              aria-label="第 ${no} 幕，${(t.story || '').length} 字${t.choice ? '，含行动抉择' : ''}，${open ? '收起' : '展开'}剧情">
+              <span class="th-fold-arrow" aria-hidden="true"></span>
+              <span class="th-fold-no">第 ${no} 幕</span>
+              <span class="th-fold-meta">${(t.story || '').length} 字 · <span class="pick">${t.choice ? `抉择「${esc(flat(t.choice).slice(0, 24))}…」` : '抉择：—'}</span></span>
+            </button>
+            <div class="th-fold-body" id="th_fold_${uid}_${idx}" ${open ? '' : 'hidden'}>
+              <div class="story">${fmtStory(t.story)}</div>
+              ${t.choice ? `<div class="th-choice"><b>➤ 你的行动抉择：</b>${esc(t.choice)}</div>` : ''}
+            </div>
+          </div>`;
+        }).join('') : '<div class="empty">本场没有记录到具体分幕，仅保留了结局。</div>'}
+
+        ${ending ? `
         <div class="card" style="padding:12px;margin-bottom:8px;background:var(--panel2);border:1px solid var(--gold)">
           <div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:5px">🎭 幕终结局：</div>
-          <div class="story" style="font-size:12.5px;line-height:1.8">${fmtStory(record.ending)}</div>
-        </div>
+          <div class="story">${fmtStory(record.ending)}</div>
+        </div>` : `
+        <div class="card" style="padding:12px;margin-bottom:8px;background:var(--panel2);border:1px solid var(--gold)">
+          <div style="font-size:12px;font-weight:700;color:var(--gold);margin-bottom:5px">🎭 幕终结局：暂无记录</div>
+          <div class="hint">这场演出没有留下结局文本。</div>
+        </div>`}
       </div>
 
       <div class="row" style="gap:6px;margin-top:8px">
-        <button class="btn sm gold" id="th_copy_full_btn">📋 复制全场剧本</button>
-        <button class="btn ghost sm" data-close style="flex:0 0 65px">关闭</button>
+        <button type="button" class="btn sm gold" id="th_copy_full_btn">📋 复制全场剧本</button>
+        <button type="button" class="btn ghost sm" data-close style="flex:0 0 65px">关闭</button>
       </div>
     `);
 
-    const copyBtn = document.querySelector('#th_copy_full_btn');
+    // 只改状态与 DOM 属性，不重建列表（焦点自然保留）
+    const applyFoldState = () => {
+      d.querySelectorAll('.th-fold-head').forEach(btn => {
+        const idx = Number(btn.dataset.foldIdx);
+        const open = self._foldOpenIds.has(foldKey(idx));
+        const body = d.querySelector(`#th_fold_${uid}_${idx}`);
+        btn.setAttribute('aria-expanded', String(open));
+        btn.setAttribute('aria-label', `第 ${btn.dataset.foldNo} 幕，${btn.dataset.foldLen} 字${btn.dataset.foldChoice === '1' ? '，含行动抉择' : ''}，${open ? '收起' : '展开'}剧情`);
+        if (body) body.hidden = !open;
+        btn.closest('.th-fold')?.classList.toggle('open', open);
+      });
+      const allOpen = turns.length > 0 && turns.every((_, idx) => self._foldOpenIds.has(foldKey(idx)));
+      const allBtn = d.querySelector('#th_fold_all');
+      if (allBtn) {
+        allBtn.textContent = allOpen ? '📕 全部折叠' : '📖 全部展开';
+        allBtn.setAttribute('aria-pressed', String(allOpen));
+        allBtn.setAttribute('aria-label', `${allOpen ? '折叠' : '展开'}本场全部 ${turns.length} 幕剧情`);
+      }
+    };
+
+    d.querySelectorAll('.th-fold-head').forEach(btn => {
+      btn.onclick = () => {
+        const key = foldKey(Number(btn.dataset.foldIdx));
+        if (self._foldOpenIds.has(key)) self._foldOpenIds.delete(key);
+        else self._foldOpenIds.add(key);
+        applyFoldState();
+      };
+    });
+
+    const allBtn = d.querySelector('#th_fold_all');
+    if (allBtn) allBtn.onclick = () => {
+      const allOpen = turns.length > 0 && turns.every((_, idx) => self._foldOpenIds.has(foldKey(idx)));
+      turns.forEach((_, idx) => {
+        if (allOpen) self._foldOpenIds.delete(foldKey(idx));
+        else self._foldOpenIds.add(foldKey(idx));
+      });
+      applyFoldState();
+    };
+    applyFoldState();
+
+    const copyBtn = d.querySelector('#th_copy_full_btn');
     if (copyBtn) {
       copyBtn.onclick = () => {
         let txt = `【小剧场：${record.title}】\n时间：${record.time}\n出场角色：${(record.peers || []).join('、')}\n\n`;
@@ -27372,45 +27773,51 @@ apps.calendar={title:'日历',ym:null,sel:null,render(v){
    独立场景时间点选择器（约饭 / 小剧场共用）
    draft: {mode:'follow'|'free',year,eraId,customYear,brief,locked,extraHtml}
    ============================================================ */
+function tmEraShort(e){return String((e&&e.name)||'').split('·')[1]?.trim()||(e&&e.name)||'';}
 function renderSceneTimePicker(draft){
   draft=draft||defaultSceneDraft();
-  const year=Number(draft.customYear)||Number(draft.year)||flags().year;
-  const caps=[
-    {id:'T1',year:2007},{id:'T2',year:2008},{id:'T3',year:2010},
-    {id:'T7',year:2015},{id:'T8',year:2016},{id:'T9',year:2018},{id:'T10',year:2023}
-  ];
-  const capHtml=caps.map(c=>{
-    const e=sceneEraById(c.id,c.year);
-    const label=String(e.name||'').split('·')[1]?.trim()||e.name;
-    const on=draft.eraId===c.id&&!draft.customYear;
-    return `<button type="button" role="radio" aria-checked="${on?'true':'false'}" class="chip tm-era-cap" data-tm-era="${c.id}" style="min-height:44px;min-width:44px"><span class="tm-cap-check">${on?'✓':''}</span>${esc(label)}<small>${c.year}</small></button>`;
+  const f=flags();
+  const year=Number(draft.customYear ?? draft.year)||f.year;
+  const mode=draft.mode==='free'?'free':'follow';
+  // 从 WORLD.eras 全量动态生成（T1→T10，含 2012 双时期与 2013 卸甲）
+  const eras=(WORLD.eras||[]).slice();
+  const groupOf=id=>id==='T1'?' data-group="早期 2007—2013"':(id==='T7'?' data-group="后期 2015—2023"':'');
+  const capHtml=eras.map(e=>{
+    const on=draft.eraId===e.id&&!draft.customYear;
+    return `<button type="button" role="radio" aria-checked="${on?'true':'false'}" class="chip tm-era-cap" data-tm-era="${e.id}"${groupOf(e.id)} style="min-height:44px;min-width:44px"><span class="tm-cap-check">${on?'✓':''}</span>${esc(tmEraShort(e))}<small>${e.year}</small></button>`;
   }).join('');
   const customOn=!!draft.customYear;
   return `
-  <div id="tm_card" class="tm-card">
+  <div id="tm_card" class="tm-card" data-mode="${mode}" data-synced="${mode==='follow'&&year===f.year&&draft.eraId===f.era.id?'true':'false'}" data-custom="${draft.customYear?'true':'false'}">
     <div class="tm-eyebrow">TIME POINT / 时间点</div>
-    <div id="tm_free_notice" class="tm-notice">🛡 独立场景模式：本场的时间、地点与背景完全按你的设定生效，不会被世界线当前剧情拉回主线；世界线主线本身不受影响。</div>
+    <div class="tm-guide">第一步：选本场与世界线的关系；第二步：选时期或年份。</div>
+    <div class="tm-mode" role="radiogroup" aria-label="时间点模式">
+      <button type="button" role="radio" id="tm_mode_follow" class="tm-mode-opt" data-tm-mode="follow" aria-checked="${mode==='follow'?'true':'false'}"><span class="tm-mode-t">🔗 跟随主线锚点</span><small class="tm-mode-d">年份与时期随主线更新</small></button>
+      <button type="button" role="radio" id="tm_mode_free" class="tm-mode-opt" data-tm-mode="free" aria-checked="${mode==='free'?'true':'false'}"><span class="tm-mode-t">🎭 独立剧情</span><small class="tm-mode-d">本场时间由你设定</small></button>
+    </div>
+    <div id="tm_follow_notice" class="tm-mode-desc" data-mode="follow" ${mode==='free'?'hidden':''}>跟随主线当前锚点；手动改年份或时期不会改变模式，只会提示与主线不同。</div>
+    <div id="tm_free_notice" class="tm-mode-desc" data-mode="free" ${mode==='free'?'':'hidden'}>本场时间独立，不影响主线；世界线主线本身不受影响。</div>
+    <div id="tm_sync_note" class="tm-sync-note" hidden>⚠ 时间点已手动调整，与主线（<span id="tm_sync_main">…</span>）不同<button type="button" id="tm_sync_fix" class="tm-sync-fix">⟳ 恢复主线同步</button></div>
     <div class="tm-label">时期</div>
-    <div id="tm_era_caps" class="tm-era-caps" role="radiogroup" aria-label="选择时期">
+    <div id="tm_era_caps" class="tm-eras" role="radiogroup" aria-label="选择时期">
       ${capHtml}
-      <button type="button" role="radio" aria-checked="${customOn?'true':'false'}" class="chip tm-era-cap" data-tm-era="custom" style="min-height:44px;min-width:44px"><span class="tm-cap-check">${customOn?'✓':''}</span>自定义<small> YEAR</small></button>
+      <button type="button" role="radio" aria-checked="${customOn?'true':'false'}" class="chip tm-era-cap tm-era-custom" data-tm-era="custom" style="min-height:44px;min-width:44px"><span class="tm-cap-check">${customOn?'✓':''}</span>自定义<small> YEAR</small></button>
     </div>
     <div class="tm-year-row">
       <input id="tm_year_range" type="range" min="2007" max="2023" step="1" value="${Math.max(2007,Math.min(2023,year))}" aria-label="年份" aria-valuetext="${year} 年">
-      <input id="tm_year_num" type="number" min="1900" max="2100" inputmode="numeric" value="${draft.customYear||''}" placeholder="自定义" aria-label="自定义年份">
+      <input id="tm_year_num" type="number" min="1900" max="2100" inputmode="numeric" value="${draft.customYear??''}" placeholder="自定义" aria-label="自定义年份">
       <span id="tm_year_diamond" hidden>◇</span>
     </div>
     <div class="tm-ticks"><span>2007</span><span>2015</span><span>2023</span></div>
     <div id="tm_year_hint" class="tm-year-hint" hidden>超出主时间轴（2007–2023），将按自定义年份生效</div>
     <div id="tm_custom_tip" class="tm-year-hint" hidden>输入 1900–2100 的年份；留空则采用滑杆年份。</div>
     <div id="tm_year_err" class="tm-year-err" role="alert" hidden>请输入 1900–2100 之间的年份</div>
-    <div id="tm_echo" class="tm-echo" role="status" aria-live="polite"></div>
+    <div id="tm_echo" class="tm-echo" role="status" aria-live="polite" data-mode="${mode}"></div>
     ${draft.extraHtml||''}
     <div class="tm-actions">
       <button type="button" id="tm_lock_btn" class="tm-lock btn">⚡ 锁定时间点并开场</button>
-      <button type="button" id="tm_follow_btn" class="btn ghost sm">↺ 跟随世界线当前锚点</button>
+      <button type="button" id="tm_follow_btn" class="btn ghost sm" data-synced="${mode==='follow'&&year===f.year&&draft.eraId===f.era.id?'true':'false'}">⟳ 重新同步主线锚点</button>
     </div>
-    <div class="tm-hint">仅同步年份与时期，不会把主线剧情带进本场；你写的背景始终生效。</div>
     <div id="tm_live" class="tm-sr" aria-live="polite"></div>
   </div>`;
 }
@@ -27422,9 +27829,28 @@ function bindSceneTimePicker(root,draft,onChange){
   const hint=card.querySelector('#tm_year_hint'),tip=card.querySelector('#tm_custom_tip'),err=card.querySelector('#tm_year_err');
   const echo=card.querySelector('#tm_echo'),live=card.querySelector('#tm_live'),diamond=card.querySelector('#tm_year_diamond');
   const lockBtn=card.querySelector('#tm_lock_btn'),followBtn=card.querySelector('#tm_follow_btn');
+  const followNotice=card.querySelector('#tm_follow_notice'),freeNotice=card.querySelector('#tm_free_notice');
+  const syncNote=card.querySelector('#tm_sync_note'),syncMain=card.querySelector('#tm_sync_main'),syncFix=card.querySelector('#tm_sync_fix');
+  const modeOpts=Array.prototype.slice.call(card.querySelectorAll('.tm-mode-opt'));
   const notify=()=>{if(typeof onChange==='function')onChange(draft);};
   const say=msg=>{if(live)live.textContent=msg;};
   const clamp=y=>Math.max(2007,Math.min(2023,y));
+  const rangeYear=()=>Number(draft.rangeYear ?? draft.year)||flags().year;
+  const mainCustomYear=()=>((store.state()||{}).customYear||null);
+  // 唯一年份取数源：绝不读 range.value（滑杆只是视图）
+  const effYear=()=>Number(draft.customYear ?? draft.year)||flags().year;
+  const outOfSync=()=>{
+    if(draft.mode!=='free'){
+      const f=flags();
+      return effYear()!==f.year||draft.eraId!==f.era.id;
+    }
+    return false;
+  };
+  // 打开弹窗时：follow 且未偏离 → 静默刷新最新主线；偏离 → 保留手动值，由 update() 显示警示
+  if(draft.mode!=='free'&&!outOfSync()){
+    const f=flags();
+    draft.year=f.year;draft.rangeYear=f.year;draft.eraId=f.era.id;draft.customYear=mainCustomYear();
+  }
   const readNum=()=>{
     const raw=(num.value||'').trim();
     if(!raw)return {state:'empty',value:null};
@@ -27432,19 +27858,40 @@ function bindSceneTimePicker(root,draft,onChange){
     const y=Number(raw);
     return (y>=1900&&y<=2100)?{state:'valid',value:y}:{state:'invalid'};
   };
+  // 锁定后任何时间点编辑都自动解锁
+  const unlockIfLocked=()=>{
+    if(draft.locked){draft.locked=false;draft.lockedAt=0;toast('时间点已解锁，可重新设定');}
+  };
   const update=()=>{
     const n=readNum();
     const invalid=n.state==='invalid';
-    const year=invalid?Number(draft.year):(n.state==='valid'?n.value:Number(range.value));
+    const year=effYear();
     const era=sceneEraById(draft.eraId,year);
-    const sf=sceneTimeFlags({eraId:era.id,year});
-    const short=String(era.name).split('·')[1]?.trim()||era.name;
+    const f=flags();
+    const short=tmEraShort(era);
+    const sync=outOfSync();
     if(err)err.hidden=!invalid;
     if(num)num.setAttribute('aria-invalid',invalid?'true':'false');
     if(lockBtn)lockBtn.disabled=invalid;
-    if(hint)hint.hidden=!(n.state==='valid'&&(n.value<2007||n.value>2023));
-    if(diamond)diamond.hidden=!(n.state==='valid'&&(n.value<2007||n.value>2023));
+    const outOfRange=n.state==='valid'&&(n.value<2007||n.value>2023);
+    if(hint)hint.hidden=!outOfRange;
+    if(diamond)diamond.hidden=!outOfRange;
     if(range){range.value=clamp(year);range.setAttribute('aria-valuetext',`${year} 年，${short}`);}
+    // 非法输入：保留用户原始输入串，不回写 draft；合法/空：与 draft 对齐
+    if(num&&n.state!=='invalid'){
+      const want=draft.customYear?String(draft.customYear):'';
+      if(num.value!==want)num.value=want;
+    }
+    const curMode=draft.mode==='free'?'free':'follow';
+    card.dataset.mode=curMode;
+    card.dataset.synced=sync?'false':'true';
+    card.dataset.custom=draft.customYear?'true':'false';
+    modeOpts.forEach(b=>b.setAttribute('aria-checked',(b.dataset.tmMode===curMode)?'true':'false'));
+    if(followNotice)followNotice.hidden=curMode!=='follow';
+    if(freeNotice)freeNotice.hidden=curMode!=='free';
+    if(syncNote)syncNote.hidden=!sync;
+    if(syncMain)syncMain.textContent=`${f.year} 年·${tmEraShort(f.era)}`;
+    if(syncFix)syncFix.onclick=()=>resync(true);
     card.querySelectorAll('[data-tm-era]').forEach(c=>{
       const on=c.dataset.tmEra==='custom'?!!draft.customYear:(c.dataset.tmEra===era.id&&!draft.customYear);
       c.setAttribute('aria-checked',on?'true':'false');
@@ -27452,19 +27899,74 @@ function bindSceneTimePicker(root,draft,onChange){
       if(chk)chk.textContent=on?'✓':'';
     });
     if(echo){
-      const tag=draft.mode==='free'?'<span class="tag gold">独立于世界线</span>':'<span class="tag">与主线同步</span>';
-      echo.innerHTML=`<div class="tm-echo-main"><span class="tm-echo-year">${year}</span><span class="tm-echo-unit">年 ·</span><span class="tm-echo-era">${esc(short)}</span>${tag}</div>
+      echo.dataset.mode=draft.mode==='free'?'free':'follow';
+      const modeBadge=draft.mode==='free'
+        ?'<span class="tm-echo-mode">🎭 独立剧情 · 不影响主线</span>'
+        :'<span class="tm-echo-mode">🔗 跟随主线锚点</span>';
+      const sf=sceneTimeFlags({eraId:era.id,year});
+      // outOfSync 只由 #tm_sync_note 承载，echo 内不再重复警示（避免双警告）
+      echo.innerHTML=`<div class="tm-echo-main"><span class="tm-echo-year">${year}</span><span class="tm-echo-unit">年 ·</span><span class="tm-echo-era">${esc(short)}</span></div>
+        <div class="tm-echo-badges">${modeBadge}<span class="tm-echo-era-id">${esc(era.id)}</span></div>
         <div class="tm-echo-sub">托尼 ${year-WORLD.tonyBirthYear} 岁 · 世界状态：复联${sf.avengers1?'已成立':'尚未成立'}；奥创${sf.ultronAfter?'已发生':'尚未发生'}；内战${sf.civilWar?'已发生':'未发生'}；烁灭${sf.snap?'已发生':'未发生'}</div>
-        ${year===2012?`<button id="tm_2012_alt" type="button">⇄ 改用${era.id==='T4'?'虫洞之后（T5）':'集结前夜（T4）'}</button>`:''}`;
-      const alt=echo.querySelector('#tm_2012_alt');
-      if(alt)alt.onclick=()=>{
-        draft.eraId=draft.eraId==='T4'?'T5':'T4';
-        draft.mode='free';
+        ${year===2012?`<div class="tm-2012-switch" id="tm_2012_alt"><span class="tm-2012-vs">2012 双时期</span><button type="button" class="tm-2012-opt ${era.id==='T4'?'on':''}" data-tm-2012="T4">集结前夜(T4)</button><button type="button" class="tm-2012-opt ${era.id==='T5'?'on':''}" data-tm-2012="T5">虫洞之后(T5)</button></div>`:''}`;
+      echo.querySelectorAll('[data-tm-2012]').forEach(b=>b.onclick=()=>{
+        unlockIfLocked();
+        draft.eraId=b.dataset.tm2012;
+        draft.locked=false;
         update();notify();
-        say(`时间点已改为 2012 年 · ${sceneEraById(draft.eraId,2012).name.split('·')[1].trim()}`);
-      };
+        say(`时间点已改为 2012 年 · ${tmEraShort(sceneEraById(draft.eraId,2012))}`);
+      });
+    }
+    if(followBtn){
+      const synced=draft.mode==='follow'&&!sync;
+      followBtn.dataset.synced=synced?'true':'false';
+      followBtn.setAttribute('aria-disabled',synced?'true':'false');
+      followBtn.title=synced?'当前已与主线同步':'';
+      followBtn.textContent=(draft.mode==='follow'&&!synced)?'⟳ 恢复主线同步':'⟳ 重新同步主线锚点';
     }
   };
+  // 恢复同步：follow + 主线当前锚点，不切换模式
+  const resync=(toastIt)=>{
+    unlockIfLocked();
+    const f=flags();
+    draft.mode='follow';draft.year=f.year;draft.rangeYear=f.year;draft.eraId=f.era.id;
+    draft.customYear=mainCustomYear();draft.locked=false;draft.lockedAt=0;
+    if(num)num.value='';
+    if(tip)tip.hidden=true;
+    update();notify();
+    if(toastIt)toast(`已同步主线：${f.year} 年 · ${tmEraShort(f.era)}`);
+    say(`已同步主线：${f.year} 年`);
+  };
+  // 步骤一：模式二选一（时间点快照不因模式切换而丢失）；底部按钮在 free 态复用同一函数
+  const setMode=to=>{
+    if(to===draft.mode)return;
+    if(to==='free'){
+      draft.mode='free';draft.locked=false;draft.lockedAt=0;
+      const y=effYear(),era=sceneEraById(draft.eraId,y);
+      update();notify();
+      toast(`已切换为独立剧情：时间点停在 ${y} 年 · ${tmEraShort(era)}，主线推进不再影响本场。`);
+      say('已切换为独立剧情');
+    }else{
+      const f=flags();
+      const curY=effYear(),curShort=tmEraShort(sceneEraById(draft.eraId,curY)),fShort=tmEraShort(f.era);
+      const conflicts=(curY!==f.year||draft.eraId!==f.era.id);
+      const doIt=()=>{
+        draft.mode='follow';draft.year=f.year;draft.rangeYear=f.year;draft.eraId=f.era.id;
+        draft.customYear=mainCustomYear();draft.locked=false;draft.lockedAt=0;
+        if(num)num.value='';
+        if(tip)tip.hidden=true;
+        update();notify();
+        toast(`已切换为跟随主线：${f.year} 年 · ${fShort}`);
+        say('已切换为跟随主线锚点');
+      };
+      if(conflicts&&typeof window.confirm==='function'){
+        if(window.confirm(`切换为跟随会用主线当前时间点（${f.year} 年·${fShort}）覆盖你手动设定的（${curY} 年·${curShort}）。确定继续吗？`))doIt();
+        else say('已取消切换');
+      }else doIt();
+    }
+  };
+  modeOpts.forEach(b=>b.onclick=()=>setMode(b.dataset.tmMode==='free'?'free':'follow'));
+  // 步骤二：时期胶囊 —— 只改时间点，不改 mode
   card.querySelectorAll('[data-tm-era]').forEach(c=>{
     c.onclick=()=>{
       if(c.dataset.tmEra==='custom'){
@@ -27473,42 +27975,45 @@ function bindSceneTimePicker(root,draft,onChange){
         say('自定义年份：输入 1900–2100 之间的年份');
         return;
       }
-      const e=sceneEraById(c.dataset.tmEra,c.dataset.tmEra==='T1'?2007:null);
-      draft.mode='free';draft.year=e.year;draft.eraId=e.id;draft.customYear=null;draft.locked=false;
+      unlockIfLocked();
+      const e=sceneEraById(c.dataset.tmEra,draft.year);
+      draft.year=e.year;draft.rangeYear=e.year;draft.eraId=e.id;draft.customYear=null;draft.locked=false;
       if(num)num.value='';
       if(tip)tip.hidden=true;
       update();notify();
-      say(`时间点已改为 ${e.year} 年 · ${String(e.name).split('·')[1].trim()}`);
+      say(`时间点已改为 ${e.year} 年 · ${tmEraShort(e)}`);
     };
   });
+  // 年份滑杆 —— 只改时间点，不改 mode
   if(range)range.oninput=e=>{
-    draft.mode='free';draft.year=+e.target.value;draft.customYear=null;draft.locked=false;
-    draft.eraId=sceneEraForYear(draft.year).id;
+    unlockIfLocked();
+    const v=+e.target.value;
+    draft.year=v;draft.rangeYear=v;draft.customYear=null;draft.locked=false;
+    draft.eraId=(v===2012&&(draft.eraId==='T4'||draft.eraId==='T5'))?draft.eraId:sceneEraForYear(v).id;
     if(num)num.value='';
     if(tip)tip.hidden=true;
     update();notify();
-    say(`时间点已改为 ${draft.year} 年 · ${String(sceneEraById(draft.eraId,draft.year).name).split('·')[1].trim()}`);
+    say(`时间点已改为 ${v} 年 · ${tmEraShort(sceneEraById(draft.eraId,v))}`);
   };
+  // 自定义年份 —— 只改时间点，不改 mode；非法输入保留原串并锁定开场按钮
   if(num)num.oninput=()=>{
     const n=readNum();
     if(n.state==='valid'){
-      draft.customYear=n.value;draft.year=n.value;draft.mode='free';draft.locked=false;
+      unlockIfLocked();
+      draft.customYear=n.value;draft.year=n.value;draft.locked=false;
       const eff=sceneEraForYear(n.value);
       draft.eraId=(n.value===2012&&(draft.eraId==='T4'||draft.eraId==='T5'))?draft.eraId:eff.id;
     }else if(n.state==='empty'){
-      draft.customYear=null;draft.year=+range.value;draft.eraId=sceneEraForYear(draft.year).id;
+      unlockIfLocked();
+      draft.customYear=null;draft.year=rangeYear();draft.eraId=sceneEraForYear(draft.year).id;draft.locked=false;
     }
     update();notify();
-    say(n.state==='invalid'?'请输入 1900–2100 之间的年份':`时间点已改为 ${draft.year} 年`);
+    say(n.state==='invalid'?'请输入 1900–2100 之间的年份':`时间点已改为 ${effYear()} 年`);
   };
   if(followBtn)followBtn.onclick=()=>{
-    const f=flags();
-    draft.mode='follow';draft.year=f.year;draft.eraId=f.era.id;draft.customYear=null;draft.locked=false;
-    if(num)num.value='';
-    if(tip)tip.hidden=true;
-    update();notify();
-    toast(`已恢复主线时间：${f.year} 年 · ${eraName()}`);
-    say(`已恢复主线时间：${f.year} 年`);
+    if(followBtn.getAttribute('aria-disabled')==='true')return;
+    if(draft.mode==='free')setMode('follow'); // free 态等价于切回跟随
+    else resync(true);
   };
   update();
 }
@@ -29637,31 +30142,87 @@ function initFsQuick(){
   pop.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{
     setGlobalBasePx(+b.dataset.fs);toast('全局字号 '+(+b.dataset.fs)+'px · 全站已缩放');});
 }
-/* 全屏自适应模式应用 */
-function applyFullscreen(){
-  const fs = store.get('fullscreen', false);
-  document.body.classList.toggle('fullscreen', fs);
-  
-  // 检测是否为 iOS 设备
-  const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-  const isStandalone = window.navigator.standalone === true || window.matchMedia('(display-mode: standalone)').matches;
-
-  if (fs) {
-    // 非 iOS 浏览器尝试使用原生全屏 API
-    if (!isIOS && document.documentElement.requestFullscreen && !document.fullscreenElement) {
-      document.documentElement.requestFullscreen().catch(() => {});
-    }
-    // 如果是 iOS 且处于普通 Safari 网页浏览状态（未添加到主屏幕）
-    if (isIOS && !isStandalone && !store.get('ios_fs_hint_seen', false)) {
-      toast('💡 iOS 专属提示：点击浏览器底部“分享”→“添加到主屏幕”，即可享受无地址栏的真正原生沉浸全屏');
-      store.set('ios_fs_hint_seen', true);
-    }
-  } else {
-    if (document.fullscreenElement && document.exitFullscreen) {
-      document.exitFullscreen().catch(() => {});
-    }
+/* 全屏自适应模式 · 幂等单一入口 fsReconcile（沿用原 applyFullscreen 检测口径） */
+function fsIsIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)&&!window.MSStream;}
+function fsIsStandalone(){return window.navigator.standalone===true||(window.matchMedia&&window.matchMedia('(display-mode: standalone)').matches);}
+function isImmersiveDisplay(){return !!(window.matchMedia&&(window.matchMedia('(display-mode: standalone)').matches||window.matchMedia('(display-mode: fullscreen)').matches));}
+function fsAppLike(){return fsIsStandalone()||isImmersiveDisplay();}
+function fsIosHintOnce(){
+  if(fsIsIOS()&&!fsIsStandalone()&&!store.get('ios_fs_hint_seen',false)){
+    store.set('ios_fs_hint_seen',true);
+    toast('💡 iOS 专属提示：点击浏览器底部“分享”→“添加到主屏幕”，即可享受无地址栏的真正原生沉浸全屏');
   }
 }
+function syncFullscreenUI(pref){
+  const cb=$('#ap_fullscreen');
+  if(cb){
+    if(cb.checked!==pref)cb.checked=pref;
+    cb.setAttribute('aria-label','全屏沉浸模式');
+  }
+  const st=$('#fsStatus'),txt=$('#fsStatusTxt');
+  if(st){
+    let state='off',label='已关闭 · 手机外壳';
+    if(!pref){state='off';label='已关闭 · 手机外壳';}
+    else if(document.fullscreenElement){state='full';label='已开启 · 已铺满';}
+    else if(fsAppLike()){state='full';label='App 沉浸模式 · 无需额外设置';}
+    else{state='addressbar';label='已开启 · 铺满（地址栏仍显示）';}
+    st.dataset.state=state;
+    if(txt)txt.textContent=label;
+  }
+}
+function fsNativeAllowed(){
+  return !!(document.documentElement&&document.documentElement.requestFullscreen)
+    &&!fsAppLike()&&!(fsIsIOS()&&!fsIsStandalone());
+}
+function updateNativeChip(show){
+  const b=$('#fsNativeBtn');
+  if(!b)return;
+  b.style.display=show?'':'none'; // 空值交回 .fs-status[data-state] 的 CSS 控制显隐
+  b.onclick=show?()=>fsReconcile({userGesture:true}):null;
+  b.setAttribute('aria-disabled',show?'false':'true');
+}
+function fsOnReject(err){
+  const name=err&&err.name;
+  if(name==='NotAllowedError'){
+    // 冷启动/非手势申请被拒：静默降级（仅日志），由状态行与原生入口说明，不弹错误 toast
+    if(window.console&&console.warn)console.warn('[fsReconcile] NotAllowedError：非用户手势申请被浏览器拒绝，已降级为 CSS 全屏');
+    updateNativeChip(store.get('fullscreen',false)===true&&!document.fullscreenElement&&fsNativeAllowed());
+    return;
+  }
+  if(name==='NotSupportedError'){
+    if(window.console&&console.warn)console.warn('[fsReconcile] NotSupportedError：当前浏览器不支持原生全屏');
+    if(!store.get('fs_native_hint_seen',false)){
+      store.set('fs_native_hint_seen',true);
+      toast('此浏览器不支持原生全屏：可尝试「添加到主屏幕」后从主屏幕打开');
+    }
+    updateNativeChip(store.get('fullscreen',false)===true&&!document.fullscreenElement&&fsNativeAllowed());
+    return;
+  }
+  if(window.console&&console.warn)console.warn('[fsReconcile] requestFullscreen rejected:',err);
+}
+function fsReconcile({userGesture=false}={}){
+  const pref=store.get('fullscreen',false)===true;
+  document.body.classList.toggle('fullscreen',pref); // 无条件、同步：首帧即铺满，不受授权门禁阻塞
+  syncFullscreenUI(pref);
+  const nativeOn=!!document.fullscreenElement;
+  const canNative=fsNativeAllowed();
+  if(pref&&!nativeOn&&userGesture&&canNative){
+    try{
+      const p=document.documentElement.requestFullscreen();
+      if(p&&typeof p.catch==='function')p.catch(err=>fsOnReject(err));
+    }catch(err){fsOnReject(err);}
+  }else if(!pref&&nativeOn&&document.exitFullscreen){
+    try{const p=document.exitFullscreen();if(p&&typeof p.catch==='function')p.catch(()=>{});}catch(_){}
+  }
+  if(pref&&!nativeOn&&fsIsIOS()&&!fsIsStandalone())fsIosHintOnce();
+  updateNativeChip(pref&&!nativeOn&&canNative);
+}
+function applyFullscreen(){return fsReconcile();} // 兼容旧调用点
+// Esc 退出原生全屏只是浏览器临时逃离，不撤销偏好；以下监听只做视觉重同步，绝不写 store
+document.addEventListener('fullscreenchange',()=>fsReconcile());
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)fsReconcile();});
+window.addEventListener('pageshow',e=>{if(e&&e.persisted)fsReconcile();});
+window.addEventListener('orientationchange',()=>fsReconcile());
 function resetAppearance(){
   store.set('appearance',{theme:'graphite',font:'elegant',size:14,enDecor:true,css:'',ui:{cardPad:12,cardGap:9,pad:11,lineH:1.78,bubPadY:6,bubPadX:11,radius:12,bubRadius:13,preset:'standard'}});
   store.set('hiddenApps',[]);applyAppearance();renderGrid();
@@ -29731,10 +30292,14 @@ apps.appearance={title:'外观',render(v){
         <div class="swatches">${t.sw.map(c=>`<i style="background:${c}"></i>`).join('')}</div></div>`).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn ghost" id="ap_desk">🖥 在桌面打开外观面板</button></div></div>
     <div class="card"><h3>◉ 快捷主题</h3><div class="row"><button class="btn ghost" id="ap_dark">🌙 石墨夜</button><button class="btn ghost" id="ap_light">☀️ 晨雾白</button></div></div>
-    <div class="card"><h3>◉ 全屏自适应（移动端）</h3>
-      <div class="srow"><div><div class="t">全屏自适应模式</div><div class="d">开启后移除手机外壳边框与圆角，覆盖顶部状态栏，铺满整个屏幕。适合移动端浏览器全屏使用。</div></div>
-        <label class="switch"><input type="checkbox" id="ap_fullscreen" ${store.get('fullscreen',false)?'checked':''}><span class="slider"></span></label></div>
-      <div class="hint" style="margin-top:8px">桌面端宽屏（≥500px）默认使用手机外壳样式；移动端窄屏默认铺满。此开关强制全屏，不受屏幕宽度影响。</div></div>
+    <div class="card"><h3>◉ 全屏沉浸模式</h3>
+      <div class="srow"><div><div class="t">全屏沉浸模式</div><div class="d">开启一次即永久记住。自动隐藏手机外壳、铺满屏幕；下次打开无需重新开启。</div></div>
+        <label class="switch"><input type="checkbox" id="ap_fullscreen" aria-label="全屏沉浸模式" ${store.get('fullscreen',false)?'checked':''}><span class="slider"></span></label></div>
+      <div class="hint" style="margin-top:8px">浏览器要求"隐藏地址栏"必须由你亲手点一次开关才允许；冷启动会自动恢复铺满外观。按 Esc 退出原生全屏不会清除设置，随时可点「进入原生全屏」恢复。</div>
+      <div class="fs-status" id="fsStatus" data-state="off" role="status" aria-live="polite">
+        <span class="fs-status-t" id="fsStatusTxt">已关闭 · 手机外壳</span>
+        <button type="button" class="fs-native-btn" id="fsNativeBtn">⛶ 进入原生全屏</button>
+      </div></div>
     <div class="card"><h3>◉ 字体（整体美化）</h3>
       <div class="hint" style="margin-bottom:9px">所有叙述、对话、报纸与英文原句都会使用所选字体；英文独立套用 <span class="en">Iowan / Palatino 优雅衬线斜体</span> 与金色微光。</div>
       <div class="seg" style="flex-wrap:wrap">${Object.entries(FONT_PRESETS).map(([k,p])=>`<button data-font="${k}" class="${a.font===k?'on':''}">${p.label}</button>`).join('')}</div>
@@ -29780,7 +30345,8 @@ apps.appearance={title:'外观',render(v){
   </div>`;
   v.querySelector('#ap_dark').onclick=()=>applyTheme('graphite');
   v.querySelector('#ap_light').onclick=()=>applyTheme('mist');
-  v.querySelector('#ap_fullscreen').onchange=e=>{store.set('fullscreen',e.target.checked);applyFullscreen();};
+  v.querySelector('#ap_fullscreen').onchange=e=>{store.set('fullscreen',e.target.checked);fsReconcile({userGesture:e.target.checked});};
+  fsReconcile(); // 外观页重渲染后同步状态行 / 原生入口按钮
   v.querySelector('#ap_desk').onclick=()=>{goHome();setTimeout(()=>{if($('#skinPanel').style.display==='none')toggleSkinPanel();},60);};
   v.querySelectorAll('[data-apth]').forEach(el=>el.onclick=()=>applyTheme(el.dataset.apth));
   v.querySelectorAll('[data-font]').forEach(b=>b.onclick=()=>{const x=store.get('appearance',{});x.font=b.dataset.font;store.set('appearance',x);applyAppearance();self.render(v);});
@@ -32410,6 +32976,8 @@ function showLoginModal(onSuccess, errorMsg = '', isDeviceLimit = false) {
 
 // 真正启动入口
 (function boot(){
+  // 首帧即从本地设置恢复铺满外观：不依赖授权门禁 / 网络，越早越好
+  try{ fsReconcile(); }catch(e){ console.warn('[boot] fsReconcile failed:',e); }
   checkAuthGate(async () => {
     // 核心修复：必须先等待 IndexedDB 中的全量历史（store_full_history & store_state）预热加载完毕，绝不用 localStorage 的残缺旧数据覆盖！
    await store.initStorage();
@@ -32463,7 +33031,7 @@ function showLoginModal(onSuccess, errorMsg = '', isDeviceLimit = false) {
     SFX.on = store.get('sfxOn', true);
     applyAppearance();
     initFsQuick();
-    applyFullscreen();
+    fsReconcile(); // 幂等兜底：授权成功后再同步一次，不申请原生
     FX.scan(store.get('fxOn', true));
     JarvisHUD.init();
     TonyStatus.refresh();
