@@ -2474,6 +2474,19 @@ body.theme-light{
 .th-arch-detail{min-height:32px;margin-top:6px;}
 .th-fold.open .th-fold-body,.th-arch-preview:not([hidden]){animation:thFadeIn .18s var(--th-ease);}
 @keyframes thFadeIn{from{opacity:0;transform:translateY(-2px);}to{opacity:1;transform:none;}}
+/* —— 剧场主界面：档案外显大厅 / 剧本库折叠 / 自定义剧本删除 —— */
+.th-hall{background:var(--panel2);border:1px solid var(--line);border-radius:var(--ui-radius);padding:8px 10px;margin-bottom:12px;}
+.th-hall-head{display:inline-flex;align-items:center;gap:6px;padding:2px 0;border:0;background:transparent;
+  color:var(--cyan);font-family:var(--font-ui);font-size:11.5px;font-weight:700;cursor:pointer;text-align:left;}
+.th-hall-head:hover{color:var(--gold);}
+.th-hall-tip{font-size:var(--fs-2xs);color:var(--muted);}
+.th-hall-body{margin-top:8px;}
+.th-hall-body[hidden]{display:none;}
+.th-hall-body .th-arch-item{padding:8px 10px;margin-bottom:6px;background:var(--panel);}
+.th-hall-body .empty{padding:10px 4px;}
+.th-quest-card{position:relative;}
+.th-quest-del{flex:0 0 auto;min-height:32px;padding:0 7px;font-size:var(--fs-xs);}
+.th-hall-head:focus-visible,.th-quest-del:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}
 /* —— 删除按钮：红色面积严格控制在弹窗 5% 以内 —— */
 .th-del,.th-batch-del{min-height:32px;border-radius:8px;cursor:pointer;font-family:var(--font-ui);font-size:var(--fs-xs);
   transition:background .22s var(--th-ease),border-color .22s var(--th-ease),color .22s var(--th-ease),transform .22s var(--th-ease);}
@@ -10911,9 +10924,10 @@ apps.settings = {
 
         <div class="card" style="padding:14px;margin-bottom:10px">
           <h3 style="margin:0 0 8px;font-size:13.5px">◉ 辅助操作与跨周目工具</h3>
-          <div class="row" style="gap:6px">
+          <div class="row" style="gap:6px;flex-wrap:wrap">
             <button class="btn ghost sm" id="s_re_guide">📖 重温开局操作说明</button>
             <button class="btn ghost sm" id="s_to_parallel">🪞 打开周目平行对比</button>
+            <button class="btn ghost sm" id="s_restore_quests">🎭 恢复已移除剧本 (${(store.get('theaterHiddenQuests', []) || []).length})</button>
           </div>
         </div>
 
@@ -11000,6 +11014,30 @@ apps.settings = {
 
       host.querySelector('#s_re_guide').onclick = () => showGuide(true);
       host.querySelector('#s_to_parallel').onclick = () => openApp('parallel');
+      const restoreBtn = host.querySelector('#s_restore_quests');
+      if (restoreBtn) restoreBtn.onclick = () => {
+        const hidden = store.get('theaterHiddenQuests', []) || [];
+        if (!hidden.length) { toast('当前没有已移除的剧本'); return; }
+        const d = modal(`<h2 style="color:var(--cyan);margin-top:0;font-size:16px">🎭 恢复已移除剧本 (${hidden.length})</h2>
+          <div class="hint" style="margin-bottom:10px">以下剧本此前在主界面被移除。恢复后重新进入小剧场即可看到；已归档的剧场记录始终独立保留。</div>
+          <div style="max-height:50vh;overflow-y:auto">
+            ${hidden.map((id, i) => `<label style="display:flex;align-items:center;gap:8px;padding:8px 6px;border-bottom:1px dashed var(--line);cursor:pointer">
+              <input type="checkbox" data-restore-q="${esc(id)}" checked style="accent-color:var(--cyan)">
+              <span style="font-size:12px;color:var(--text)">${esc(String(id).startsWith('custom_quest_') ? '自定义剧本 · ' + String(id).slice(13) : String(id))}</span></label>`).join('')}
+          </div>
+          <div class="row" style="margin-top:12px;gap:8px">
+            <button class="btn gold sm" id="s_restore_go" style="flex:1">恢复选中</button>
+            <button class="btn ghost sm" data-close>取消</button>
+          </div>`);
+        d.querySelector('#s_restore_go').onclick = () => {
+          const picked = Array.prototype.slice.call(d.querySelectorAll('[data-restore-q]:checked')).map(el => el.dataset.restoreQ);
+          if (!picked.length) { toast('请至少选择一个剧本'); return; }
+          store.set('theaterHiddenQuests', hidden.filter(id => !picked.includes(id)));
+          d.remove();
+          toast(`已恢复 ${picked.length} 个剧本`);
+          self.render(v);
+        };
+      };
 
       const logBox = host.querySelector('#s_diag_log_box');
       const errs = window.__SO_ERRLOG__ || [];
@@ -11037,8 +11075,13 @@ apps.settings = {
 /* ============================================================
    版本检测与更新说明（纯本地常量；可配置远端端点）
    ============================================================ */
-const APP_VERSION = { current:'v9.5', released:'2026-12-05' };
+const APP_VERSION = { current:'v9.6', released:'2026-12-06' };
 const UPDATE_NOTES = [
+  { version:'v9.6', date:'2026-12-06', items:[
+    {tag:'修复',text:'根治「剧场回顾外显为 0、点进去却有旧剧场」：主界面计数原用剧本库 id 表（theaterDone），与 IndexedDB 真实档案脱钩，且切换时间线时只清前者不清档案。现统一为真实档案数，外显与弹窗口径一致。'},
+    {tag:'新增',text:'小剧场主界面新增「我的剧场档案」外显区：直接在大厅列出已归档剧场，支持单条删除与剧情速览折叠，无需点进弹窗即可管理。'},
+    {tag:'新增',text:'小剧场主界面新增删除功能：每张剧本卡片可移除（内置剧本仅隐藏、自定义剧本清除源数据，均不影响已归档记录），剧本库列表支持一键折叠；设置→系统说明与诊断可恢复已移除剧本。'}
+  ]},
   { version:'v9.5', date:'2026-12-05', items:[
     {tag:'新增',text:'小剧场「剧场回顾」历史档案与全幕回顾新增剧情折叠：可逐幕展开/收起，支持一键全部展开/折叠；档案列表新增剧情速览预览，不展开也能定位与判断。'},
     {tag:'新增',text:'小剧场历史档案强化删除：单条删除与全选/多选批量删除均给出条数与幕数确认，删除后保留滚动位置与焦点，空状态区分「尚未归档」与「已清空」。'},
@@ -11264,7 +11307,7 @@ function wipeAllAppData(){
     'dateSession','dateHistory','date_slots',
     'diary','diaryDraft','notes','capsules','strategy',
     'memories','memWorldline',
-    'theaterSession','theaterDone','theaterLog','theaterUnlocked','dynamicMilestoneQuests',
+    'theaterSession','theaterDone','theaterLog','theaterUnlocked','dynamicMilestoneQuests','theaterHiddenQuests',
     'affMilestones','bootFxSeen',
     'armor','suitTune','labItems','useItem',
     'academy','academySession','academy_slots','academyLog',
@@ -19931,10 +19974,13 @@ function allTheaterQuests(){
   const dynMap = store.get('dynamicMilestoneQuests', {}) || {};
   const dynList = Object.values(dynMap);
   const unlocked = store.get('theaterUnlocked', []);
-  
+  const hidden = store.get('theaterHiddenQuests', []) || [];
+
   // 自定义剧本(custom_quest_)无条件放行，好感里程碑剧本(ms_dyn_)按已解锁放行
   const validDyn = dynList.filter(q => q.id && (q.id.startsWith('custom_quest_') || unlocked.includes(q.id)));
-  return [...base, ...extra.filter(q => unlocked.includes(q.id)), ...validDyn];
+  // 主界面「移除剧本」只做隐藏过滤，不删除内置数据；可在设置中恢复
+  return [...base, ...extra.filter(q => unlocked.includes(q.id)), ...validDyn]
+    .filter(q => !hidden.some(h => String(h) === String(q.id)));
 }
 /* ============================================================
    环境层：托尼实时状态 · 环境微日志 · 斯塔克工业股价
@@ -23202,6 +23248,8 @@ apps.theater = {
 
     const done = store.get('theaterDone', []);
     const list = allTheaterQuests().filter(q => !q.eras || q.eras.includes(f.era.id) || q.eras.includes(f.year));
+    self._hallSeq = (self._hallSeq || 0) + 1; // 异步档案刷新的竞态令牌：只认最后一次 render 的结果
+    const hallSeq = self._hallSeq;
 
     v.innerHTML = `<div class="pad">
       <div class="card" style="padding:12px"><div class="eyebrow">STARK OS · ONE-ACT PLAY</div>
@@ -23213,20 +23261,71 @@ apps.theater = {
         <div class="row" style="margin-top:8px"><button class="btn gold sm" id="th_resume">▶ 继续这场</button><button class="btn ghost sm" id="th_abandon">放弃本场</button></div></div>` : ''}
       <div class="row" style="margin-bottom:12px;gap:8px">
         <button class="btn gold sm" id="th_custom_create" style="flex:1;font-weight:700">✨ 自定义开一场 (自定剧名/人设/背景)</button>
-        <button class="btn ghost sm" id="th_mem" title="已演过场次" style="flex:0 0 85px">📜 剧场回顾（${done.length}）</button>
+        <button class="btn ghost sm" id="th_mem" title="已归档剧场记录" style="flex:0 0 85px">📜 剧场回顾（…）</button>
       </div>
-      <div style="font-size:11.5px;font-weight:700;color:var(--cyan);margin:6px 0 6px 2px">◉ 剧本库与专属里程碑：</div>
-      ${list.map(q => `<div class="card ${q.milestone ? 'ms-quest' : ''}" style="padding:12px;margin-bottom:8px;cursor:pointer" data-q="${q.id}">
-        <div style="font-family:var(--font-serif);font-size:14px;font-weight:700;color:var(--text)">${esc(q.title)} ${q.milestone ? '<span class="tag gold">里程碑</span>' : ''} ${done.includes(q.id) ? '<span class="tag green">已演过</span>' : ''}</div>
-        <div class="hint" style="margin-top:4px;font-size:11.5px;line-height:1.5">${esc(q.desc)}</div>
-        <div class="eyebrow" style="margin-top:6px;font-size:9.5px">MULTI-ACT THEATER</div></div>`).join('')}
-      ${!list.length ? '<div class="empty">当前时间点没有可演的剧场。</div>' : ''}
+      <div class="th-hall">
+        <div class="th-foldbar">
+          <button type="button" class="th-hall-head" id="th_hall_toggle" aria-expanded="${self._hallOpen ? 'true' : 'false'}" aria-controls="th_hall_body">📜 我的剧场档案 <span id="th_hall_count">（…）</span> <span class="th-arch-caret" aria-hidden="true" style="${self._hallOpen ? 'transform:rotate(180deg)' : ''}">▾</span></button>
+          <span class="th-hall-tip">点标题展开/收起 · 单条可删</span>
+        </div>
+        <div id="th_hall_body" class="th-hall-body" ${self._hallOpen ? '' : 'hidden'}></div>
+      </div>
+      <div class="th-foldbar" style="margin-top:4px">
+        <div style="font-size:11.5px;font-weight:700;color:var(--cyan)">◉ 剧本库与专属里程碑：</div>
+        <button type="button" class="btn ghost sm th-fold-all" id="th_lib_toggle" aria-expanded="${self._libOpen === false ? 'false' : 'true'}">${self._libOpen === false ? '展开' : '收起'}</button>
+      </div>
+      <div id="th_lib_list" ${self._libOpen === false ? 'hidden' : ''}>
+      ${list.map(q => {
+        const isCustom = String(q.id).startsWith('custom_quest_');
+        return `<div class="card ${q.milestone ? 'ms-quest' : ''} th-quest-card" style="padding:12px;margin-bottom:8px;cursor:pointer" data-q="${esc(q.id)}">
+        <div style="display:flex;align-items:flex-start;gap:8px">
+          <div style="flex:1;min-width:0">
+            <div style="font-family:var(--font-serif);font-size:14px;font-weight:700;color:var(--text)">${esc(q.title)} ${q.milestone ? '<span class="tag gold">里程碑</span>' : ''} ${done.includes(q.id) ? '<span class="tag green">已演过</span>' : ''} ${isCustom ? '<span class="tag">自定义</span>' : ''}</div>
+            <div class="hint" style="margin-top:4px;font-size:11.5px;line-height:1.5">${esc(q.desc)}</div>
+            <div class="eyebrow" style="margin-top:6px;font-size:9.5px">MULTI-ACT THEATER</div>
+          </div>
+          <button type="button" class="th-del th-quest-del" data-del-quest="${esc(q.id)}" aria-label="从剧本库移除《${esc(q.title)}》" title="从剧本库移除（不影响已归档记录）">🗑 删</button>
+        </div></div>`;
+      }).join('')}
+      ${!list.length ? '<div class="empty">当前时间点没有可演的剧场。若曾移除剧本，可在 设置 → 系统说明与诊断 恢复。</div>' : ''}
+      </div>
     </div>`;
 
     v.querySelectorAll('[data-q]').forEach(el => el.onclick = () => {
       self.cur = el.dataset.q;
       self.render(v);
     });
+
+    // 从剧本库移除（内置剧本=隐藏，自定义剧本=同时清理源数据）；不影响已归档记录
+    v.querySelectorAll('[data-del-quest]').forEach(btn => btn.onclick = (e) => {
+      e.stopPropagation();
+      self.removeQuestFromLibrary(v, btn.dataset.delQuest);
+    });
+
+    // 剧本库列表折叠
+    const libToggle = v.querySelector('#th_lib_toggle');
+    if (libToggle) libToggle.onclick = () => {
+      self._libOpen = self._libOpen === false;
+      const box = v.querySelector('#th_lib_list');
+      if (box) box.hidden = !self._libOpen;
+      libToggle.textContent = self._libOpen ? '收起' : '展开';
+      libToggle.setAttribute('aria-expanded', String(!!self._libOpen));
+    };
+
+    // 我的剧场档案：展开/收起 + 首次展开时拉取真实档案
+    const hallToggle = v.querySelector('#th_hall_toggle');
+    if (hallToggle) hallToggle.onclick = () => {
+      self._hallOpen = !self._hallOpen;
+      const box = v.querySelector('#th_hall_body');
+      if (box) box.hidden = !self._hallOpen;
+      hallToggle.setAttribute('aria-expanded', String(!!self._hallOpen));
+      const caret = hallToggle.querySelector('.th-arch-caret');
+      if (caret) caret.style.transform = self._hallOpen ? 'rotate(180deg)' : '';
+      if (self._hallOpen) self.refreshTheaterHall(v, (self._hallSeq = (self._hallSeq || 0) + 1));
+    };
+
+    // 首帧异步刷新计数（口径=IndexedDB 真实档案数，与档案弹窗一致）
+    self.refreshTheaterHall(v, hallSeq);
 
     v.querySelector('#th_custom_create').onclick = () => self.openCustomTheaterModal(v);
         v.querySelector('#th_mem').onclick = async () => {
@@ -23390,7 +23489,8 @@ apps.theater = {
                 toast('⚠ 删除失败，记录未改动，请重试', 'err');
               }
               renderArchiveList(focusSel);
-              self.render(v); // 刷新外层计数（theaterDone 口径保持不变）
+              // 刷新外层：计数口径统一为 archive，self.render 内会异步重算并同步大厅
+              self.render(v);
             } finally {
               btn.classList.remove('is-busy');
               self._busy = false;
@@ -23458,6 +23558,129 @@ apps.theater = {
       self.cur = null;
       self.render(v);
     };
+  },
+
+  // 档案计数唯一口径：IndexedDB archive（与档案弹窗一致），不再用 theaterDone 剧本库 id
+  async refreshTheaterHall(v, seq) {
+    const self = this;
+    let archive = [];
+    try { archive = await store.getTheaterArchive(); } catch (_) { archive = []; }
+    if (seq !== self._hallSeq) return; // 已被后续 render 取代，丢弃过期结果
+    const mem = v.querySelector('#th_mem');
+    if (mem) mem.textContent = `📜 剧场回顾（${archive.length}）`;
+    const cnt = v.querySelector('#th_hall_count');
+    if (cnt) cnt.textContent = `（${archive.length}）`;
+    const body = v.querySelector('#th_hall_body');
+    if (!body || body.hidden) return; // 收起时只刷新计数，展开时再渲染列表
+    self.renderHallArchive(v, body, archive);
+  },
+
+  // 大厅内档案外显：单条删除 + 剧情速览折叠（复用档案弹窗的视觉与键盘规范）
+  renderHallArchive(v, body, archive) {
+    const self = this;
+    const flat = s => String(s ?? '').replace(/\s+/g, ' ').trim();
+    const shortTitle = t => { const s = flat(t || '未命名剧场'); return s.length > 12 ? s.slice(0, 12) + '…' : s; };
+    const countOf = r => Number(r.turnsCount) || (Array.isArray(r.turns) ? r.turns.length : 0);
+    if (!archive.length) {
+      body.innerHTML = '<div class="empty">📭 还没有归档的小剧场。演完一场后，记录会自动出现在这里。</div>';
+      return;
+    }
+    const previewHtml = r => {
+      const turns = Array.isArray(r.turns) ? r.turns : [];
+      if (!turns.length) return '<div class="th-arch-empty">这场没有留下分幕记录。</div>';
+      const scenes = turns.slice(0, 3).map((t, i) => {
+        const tx = String((t && t.story) || '').replace(/\s+/g, ' ').slice(0, 60);
+        return `<div class="th-arch-scene"><span class="no">${i + 1}.</span><span class="tx">${esc(tx)}</span></div>`;
+      }).join('');
+      const more = turns.length > 3 ? `<div class="th-arch-more">另有 ${turns.length - 3} 幕未展示，点标题看全幕</div>` : '';
+      const ending = String(r.ending || '').replace(/\s+/g, ' ').slice(0, 50);
+      return `<div class="th-arch-scenes">${scenes}</div>${more}
+        <div class="th-arch-ending"><b>结局：</b>${esc(ending || '暂无记录')}</div>`;
+    };
+    body.innerHTML = archive.map((r, idx) => {
+      const key = String(r.id);
+      const open = self._previewOpenIds.has(key);
+      return `<div class="th-arch-item">
+        <div class="th-arch-row">
+          <button type="button" class="th-arch-main" data-hall-detail="${idx}" title="查看全幕详情" aria-label="查看《${esc(shortTitle(r.title))}》全幕回顾">
+            <span class="th-arch-sub"><span class="tag gold" style="margin:0">共 ${countOf(r)} 幕</span> ${esc(r.time || '—')}</span>
+            <span class="th-arch-title">${esc(r.title || '未命名剧场')}</span>
+            <span class="th-arch-sub">出场：<span class="who">${esc((r.peers || []).join('、'))}</span></span>
+          </button>
+          <div class="th-arch-actions">
+            <button type="button" class="th-arch-toggle" data-hall-toggle="${esc(key)}" data-hall-idx="${idx}"
+              aria-expanded="${open}" aria-controls="th_hall_prev_${idx}" aria-label="${open ? '收起' : '展开'}《${esc(shortTitle(r.title))}》剧情速览" title="${open ? '📕 收起速览' : '📖 剧情速览'}"><span class="th-arch-caret" aria-hidden="true">▾</span></button>
+            <button type="button" class="th-del" data-hall-del="${esc(key)}" aria-label="删除《${esc(shortTitle(r.title))}》剧场记录" title="删除《${esc(shortTitle(r.title))}》">🗑 删</button>
+          </div>
+        </div>
+        <div class="th-arch-preview" id="th_hall_prev_${idx}" ${open ? '' : 'hidden'}>${previewHtml(r)}</div>
+      </div>`;
+    }).join('');
+
+    body.querySelectorAll('[data-hall-toggle]').forEach(btn => btn.onclick = (e) => {
+      e.stopPropagation();
+      const key = btn.dataset.hallToggle;
+      const idx = btn.dataset.hallIdx;
+      const open = !self._previewOpenIds.has(key);
+      if (open) self._previewOpenIds.add(key); else self._previewOpenIds.delete(key);
+      const pv = body.querySelector(`#th_hall_prev_${idx}`);
+      if (pv) pv.hidden = !open;
+      btn.setAttribute('aria-expanded', String(open));
+      btn.setAttribute('aria-label', `${open ? '收起' : '展开'}《${esc(shortTitle(archive[Number(idx)].title))}》剧情速览`);
+      btn.title = open ? '📕 收起速览' : '📖 剧情速览';
+    });
+    body.querySelectorAll('[data-hall-del]').forEach(btn => btn.onclick = async (e) => {
+      e.stopPropagation();
+      const id = btn.dataset.hallDel;
+      const item = archive.find(x => String(x.id) === id);
+      if (!item) return;
+      const short = shortTitle(item.title);
+      if (!confirm(`确定删除《${short}》这场剧场记录吗？\n该场共 ${countOf(item)} 幕剧情与结局将一并永久清除，删除后无法恢复。`)) return;
+      if (self._busy) return;
+      self._busy = true; btn.classList.add('is-busy');
+      try {
+        const next = (await store.getTheaterArchive()).filter(x => String(x.id) !== id);
+        const ok = await store.saveTheaterArchive(next);
+        if (ok) {
+          toast(`已删除《${short}》`);
+          self._previewOpenIds.delete(id);
+        } else toast('⚠ 删除失败，记录未改动，请重试', 'err');
+      } finally {
+        btn.classList.remove('is-busy');
+        self._busy = false;
+        self.refreshTheaterHall(v, (self._hallSeq = (self._hallSeq || 0) + 1));
+      }
+    });
+    body.querySelectorAll('[data-hall-detail]').forEach(btn => btn.onclick = (e) => {
+      e.stopPropagation();
+      const mem = v.querySelector('#th_mem');
+      if (mem) mem.click(); // 复用档案弹窗的全幕回顾（点开后定位困难，保持入口简单）
+    });
+  },
+
+  // 从剧本库移除：内置剧本加隐藏黑名单，自定义剧本额外清理源数据；已归档记录一律不动
+  removeQuestFromLibrary(v, qid) {
+    const self = this;
+    const q = allTheaterQuests().find(x => String(x.id) === String(qid));
+    const title = q ? q.title : '该剧本';
+    const isCustom = String(qid).startsWith('custom_quest_');
+    const msg = isCustom
+      ? `确定移除自定义剧本《${title}》吗？\n该剧本会从剧本库与创作记录中清除；已归档的剧场记录不受影响，仍可在剧场档案中查看或删除。`
+      : `确定从剧本库隐藏《${title}》吗？\n内置剧本不会被真正删除，可随时在 设置 → 系统说明与诊断 恢复。`;
+    if (!confirm(msg)) return;
+    const hidden = store.get('theaterHiddenQuests', []);
+    if (!hidden.includes(qid)) { hidden.push(qid); store.set('theaterHiddenQuests', hidden); }
+    if (isCustom) {
+      const dyn = store.get('dynamicMilestoneQuests', {}) || {};
+      delete dyn[qid]; store.set('dynamicMilestoneQuests', dyn);
+      store.set('theaterUnlocked', (store.get('theaterUnlocked', []) || []).filter(x => x !== qid));
+      store.set('theaterDone', (store.get('theaterDone', []) || []).filter(x => x !== qid));
+      const sess = store.get('theaterSession', null);
+      if (sess && String(sess.qid) === String(qid)) store.set('theaterSession', null);
+    }
+    if (String(self.cur) === String(qid)) self.cur = null;
+    toast(isCustom ? `已移除自定义剧本《${title}》` : `已从剧本库隐藏《${title}》`);
+    self.render(v);
   },
 
   // 1. 自定义小剧场创作：增加剧本名称输入框 + 闭合完整
