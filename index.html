@@ -2485,6 +2485,29 @@ body.theme-light{
 .th-hall-body .th-arch-item{padding:8px 10px;margin-bottom:6px;background:var(--panel);}
 .th-hall-body .empty{padding:10px 4px;}
 .th-quest-card{position:relative;}
+/* —— 剧本库卡片描述：无空格长串自动断行 + 超出一行折叠 —— */
+.th-desc{margin-top:4px;color:var(--muted);font-size:11.5px;line-height:1.5;
+  white-space:pre-line;overflow-wrap:anywhere;word-break:break-word;min-width:0;}
+.th-desc.is-clamped{display:-webkit-box;-webkit-box-orient:vertical;
+  -webkit-line-clamp:1;line-clamp:1;overflow:hidden;}
+.th-desc-toggle{position:relative;display:inline-flex;align-items:center;gap:3px;
+  min-height:40px;padding:0 2px;margin-top:-2px;border:0;background:transparent;
+  color:var(--cyan);font-family:var(--font-body);font-size:var(--fs-xs);font-weight:600;
+  line-height:1;cursor:pointer;-webkit-tap-highlight-color:transparent;}
+.th-desc-toggle .th-arch-caret{display:inline-block;transition:transform .22s var(--th-ease);}
+.th-desc-toggle[aria-expanded="true"] .th-arch-caret{transform:rotate(180deg);}
+.th-desc-toggle:hover{background:var(--th-hover-bg);border-radius:8px;}
+.th-desc-toggle:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;border-radius:8px;}
+/* —— 档案卡背景说明：复用 th-desc 折叠视觉，独立作用域不污染剧本库 —— */
+.th-arch-brief{margin-top:6px;min-width:0;}
+.th-arch-brief .th-desc{margin-top:0;}
+.th-arch-brief .th-desc b{color:var(--cyan);font-weight:600;}   /* 「背景：」前缀 */
+/* 展开态封顶：显式 .is-open，带作用域，勿污染剧本库不封顶的展开态 */
+.th-arch-brief .th-desc.is-open{max-height:min(180px,30vh);overflow-y:auto;overscroll-behavior:contain;}
+/* 背景输入：固定高度不自动增高 */
+#ct_scene_desc{max-height:120px;overflow-y:auto;resize:none;}
+/* 通用校验态：提高特异性压过 .inp:focus，红框不被 cyan ring 覆盖 */
+input.inp[aria-invalid="true"]{border-color:var(--red);box-shadow:0 0 0 1px var(--red);}
 .th-quest-del{flex:0 0 auto;min-height:32px;padding:0 7px;font-size:var(--fs-xs);}
 .th-hall-head:focus-visible,.th-quest-del:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}
 /* —— 删除按钮：红色面积严格控制在弹窗 5% 以内 —— */
@@ -2506,10 +2529,10 @@ body.theme-light .toast.err{border-color:var(--red);box-shadow:0 8px 24px rgba(1
 /* —— 键盘可达性 / 减弱动效 —— */
 .th-fold-head:focus-visible,.th-arch-toggle:focus-visible,.th-arch-main:focus-visible,
 .th-del:focus-visible,.th-batch-del:focus-visible,.th-fold-all:focus-visible,
-.th-arch-item input:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}
+.th-arch-item input:focus-visible,.th-desc-toggle:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}
 @media(prefers-reduced-motion:reduce){
   .th-fold,.th-fold-arrow,.th-fold-body,.th-arch-item,.th-arch-toggle,.th-arch-caret,
-  .th-arch-preview,.th-del,.th-batch-del{transition:none !important;animation:none !important;}
+  .th-arch-preview,.th-del,.th-batch-del,.th-desc-toggle,.th-desc{transition:none !important;animation:none !important;}
 }
 /* ===== 全屏 · 桌面图标区留白修复 ===== */
 body.fullscreen #home .grid{flex:0 0 auto !important;min-height:0;padding:6px 0 0;}
@@ -11080,7 +11103,9 @@ const UPDATE_NOTES = [
   { version:'v9.6', date:'2026-12-06', items:[
     {tag:'修复',text:'根治「剧场回顾外显为 0、点进去却有旧剧场」：主界面计数原用剧本库 id 表（theaterDone），与 IndexedDB 真实档案脱钩，且切换时间线时只清前者不清档案。现统一为真实档案数，外显与弹窗口径一致。'},
     {tag:'新增',text:'小剧场主界面新增「我的剧场档案」外显区：直接在大厅列出已归档剧场，支持单条删除与剧情速览折叠，无需点进弹窗即可管理。'},
-    {tag:'新增',text:'小剧场主界面新增删除功能：每张剧本卡片可移除（内置剧本仅隐藏、自定义剧本清除源数据，均不影响已归档记录），剧本库列表支持一键折叠；设置→系统说明与诊断可恢复已移除剧本。'}
+    {tag:'新增',text:'小剧场主界面新增删除功能：每张剧本卡片可移除（内置剧本仅隐藏、自定义剧本清除源数据，均不影响已归档记录），剧本库列表支持一键折叠；设置→系统说明与诊断可恢复已移除剧本。'},
+    {tag:'修复',text:'修复自定义剧场「场景背景与冲突说明」超长文本（含无空格长串）横向溢出卡片：描述改为自动断行、超出一行即折叠，可点「展开全文/收起」查看完整内容，长短文本自适应。'},
+    {tag:'修复',text:'自定义剧场：场景背景去掉 600 字限制、回合数改为可自由填写任意正整数，填多少回合就在多少回合自动收束；历史剧场档案新增背景说明外显，超一行折叠可展开全文。'}
   ]},
   { version:'v9.5', date:'2026-12-05', items:[
     {tag:'新增',text:'小剧场「剧场回顾」历史档案与全幕回顾新增剧情折叠：可逐幕展开/收起，支持一键全部展开/折叠；档案列表新增剧情速览预览，不展开也能定位与判断。'},
@@ -23235,6 +23260,8 @@ apps.theater = {
   _busy: false,
   _foldOpenIds: new Set(),      // 全幕回顾展开状态（内存态，key = record.id#幕序号）
   _previewOpenIds: new Set(),   // 档案速览展开状态（内存态，key = String(record.id)）
+  _descOpenIds: new Set(),      // 卡片描述展开状态（内存态，key = String(quest.id)）
+  _briefOpenIds: new Set(),     // 档案背景说明展开状态（内存态，key = String(record.id)）
 
   render(v) {
     const self = this, f = flags();
@@ -23277,11 +23304,14 @@ apps.theater = {
       <div id="th_lib_list" ${self._libOpen === false ? 'hidden' : ''}>
       ${list.map(q => {
         const isCustom = String(q.id).startsWith('custom_quest_');
+        const descOpen = self._descOpenIds.has(String(q.id));
+        const descId = 'th_desc_' + q.id;
         return `<div class="card ${q.milestone ? 'ms-quest' : ''} th-quest-card" style="padding:12px;margin-bottom:8px;cursor:pointer" data-q="${esc(q.id)}">
         <div style="display:flex;align-items:flex-start;gap:8px">
           <div style="flex:1;min-width:0">
             <div style="font-family:var(--font-serif);font-size:14px;font-weight:700;color:var(--text)">${esc(q.title)} ${q.milestone ? '<span class="tag gold">里程碑</span>' : ''} ${done.includes(q.id) ? '<span class="tag green">已演过</span>' : ''} ${isCustom ? '<span class="tag">自定义</span>' : ''}</div>
-            <div class="hint" style="margin-top:4px;font-size:11.5px;line-height:1.5">${esc(q.desc)}</div>
+            <div class="th-desc${descOpen ? '' : ' is-clamped'}" id="${descId}" data-desc-id="${esc(q.id)}">${esc(q.desc)}</div>
+            <button type="button" class="th-desc-toggle" data-desc-toggle="${esc(q.id)}" data-desc-title="${esc(q.title)}" aria-expanded="${descOpen ? 'true' : 'false'}" aria-controls="${descId}" aria-label="${descOpen ? '收起' : '展开'}《${esc(q.title)}》的剧情简介" ${descOpen ? '' : 'hidden'}><span class="th-desc-label">${descOpen ? '收起' : '展开全文'}</span> <span class="th-arch-caret" aria-hidden="true">▾</span></button>
             <div class="eyebrow" style="margin-top:6px;font-size:9.5px">MULTI-ACT THEATER</div>
           </div>
           <button type="button" class="th-del th-quest-del" data-del-quest="${esc(q.id)}" aria-label="从剧本库移除《${esc(q.title)}》" title="从剧本库移除（不影响已归档记录）">🗑 删</button>
@@ -23291,9 +23321,40 @@ apps.theater = {
       </div>
     </div>`;
 
+    // —— 剧本库卡片描述：测量溢出以决定是否显示「展开全文」——
+    const descById = id => Array.from(v.querySelectorAll('.th-desc')).find(d => d.dataset.descId === String(id));
+    const btnById = id => Array.from(v.querySelectorAll('[data-desc-toggle]')).find(b => b.dataset.descToggle === String(id));
+    const measureDescs = () => {
+      const listBox = v.querySelector('#th_lib_list');
+      if (!listBox) return;
+      // display:none 下 scrollHeight/clientHeight 恒为 0，会误判「未溢出」→ 临时显示测量后恢复
+      const wasHidden = listBox.hidden;
+      if (wasHidden) listBox.hidden = false;
+      v.querySelectorAll('.th-desc.is-clamped').forEach(el => {
+        const btn = btnById(el.dataset.descId);
+        if (btn) btn.hidden = !(el.scrollHeight > el.clientHeight + 1); // 容差 1px
+      });
+      if (wasHidden) listBox.hidden = true;
+    };
+
     v.querySelectorAll('[data-q]').forEach(el => el.onclick = () => {
       self.cur = el.dataset.q;
       self.render(v);
+    });
+
+    // 卡片描述：展开/收起（就地操作 DOM，不重渲染 → 保焦点与滚动位置）
+    v.querySelectorAll('[data-desc-toggle]').forEach(btn => btn.onclick = (e) => {
+      e.stopPropagation(); // 阻断卡片整块 data-q 的 onclick，避免误进剧场
+      const id = String(btn.dataset.descToggle);
+      const desc = descById(id);
+      const open = !self._descOpenIds.has(id);
+      if (open) self._descOpenIds.add(id); else self._descOpenIds.delete(id);
+      if (desc) desc.classList.toggle('is-clamped', !open);
+      btn.setAttribute('aria-expanded', String(open));
+      btn.setAttribute('aria-label', (open ? '收起' : '展开') + '《' + (btn.dataset.descTitle || '') + '》的剧情简介');
+      const label = btn.querySelector('.th-desc-label');
+      if (label) label.textContent = open ? '收起' : '展开全文';
+      // caret 方向由 CSS [aria-expanded="true"] .th-arch-caret 旋转 180°，保留过渡动画
     });
 
     // 从剧本库移除（内置剧本=隐藏，自定义剧本=同时清理源数据）；不影响已归档记录
@@ -23310,7 +23371,12 @@ apps.theater = {
       if (box) box.hidden = !self._libOpen;
       libToggle.textContent = self._libOpen ? '收起' : '展开';
       libToggle.setAttribute('aria-expanded', String(!!self._libOpen));
+      if (self._libOpen) measureDescs(); // 容器由 hidden 变可见后重测，避免首帧误判
     };
+
+    // 初次测量 + 字体异步加载完成后复测（字体变化可能改变行数）
+    measureDescs();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (v.isConnected) measureDescs(); });
 
     // 我的剧场档案：展开/收起 + 首次展开时拉取真实档案
     const hallToggle = v.querySelector('#th_hall_toggle');
@@ -23481,6 +23547,7 @@ apps.theater = {
                 archive = next;
                 selectedIds.delete(id);
                 self._previewOpenIds.delete(String(id));
+                self._briefOpenIds.delete(String(id));
                 hasDeleted = true;
                 toast(`已删除《${short}》`);
                 const target = next[Math.min(idx, next.length - 1)];
@@ -23517,7 +23584,7 @@ apps.theater = {
             const next = archive.filter(x => !selectedIds.has(x.id));
             const ok = await store.saveTheaterArchive(next);
             if (ok) {
-              selectedIds.forEach(sid => self._previewOpenIds.delete(String(sid)));
+              selectedIds.forEach(sid => { self._previewOpenIds.delete(String(sid)); self._briefOpenIds.delete(String(sid)); });
               archive = next;
               selectedIds.clear();
               hasDeleted = true;
@@ -23600,6 +23667,13 @@ apps.theater = {
     body.innerHTML = archive.map((r, idx) => {
       const key = String(r.id);
       const open = self._previewOpenIds.has(key);
+      const brief = String(r.sceneBrief || '').trim();
+      const briefOpen = self._briefOpenIds.has(key);
+      // 背景为空则整块不输出：不渲染 desc、不渲染 toggle、不留空占位
+      const briefBlock = brief ? `<div class="th-arch-brief">
+        <div class="th-desc${briefOpen ? '' : ' is-clamped'}${briefOpen ? ' is-open' : ''}" id="th_hall_brief_${idx}" data-brief-id="${esc(key)}"><b>背景：</b>${esc(brief)}</div>
+        <button type="button" class="th-desc-toggle" data-brief-toggle="${esc(key)}" data-brief-idx="${idx}" aria-expanded="${briefOpen}" aria-controls="th_hall_brief_${idx}" aria-label="${briefOpen?'收起':'展开'}《${esc(shortTitle(r.title))}》场景背景" ${briefOpen?'':'hidden'}><span class="th-desc-label">${briefOpen?'收起':'展开全文'}</span> <span class="th-arch-caret" aria-hidden="true">▾</span></button>
+      </div>` : '';
       return `<div class="th-arch-item">
         <div class="th-arch-row">
           <button type="button" class="th-arch-main" data-hall-detail="${idx}" title="查看全幕详情" aria-label="查看《${esc(shortTitle(r.title))}》全幕回顾">
@@ -23613,9 +23687,45 @@ apps.theater = {
             <button type="button" class="th-del" data-hall-del="${esc(key)}" aria-label="删除《${esc(shortTitle(r.title))}》剧场记录" title="删除《${esc(shortTitle(r.title))}》">🗑 删</button>
           </div>
         </div>
+        ${briefBlock}
         <div class="th-arch-preview" id="th_hall_prev_${idx}" ${open ? '' : 'hidden'}>${previewHtml(r)}</div>
       </div>`;
     }).join('');
+
+    // 档案背景说明：测量溢出以决定是否显示「展开全文」（data-brief-* 作用域，不卷入剧本库 measureDescs）
+    const briefBtnById = id => Array.from(body.querySelectorAll('[data-brief-toggle]')).find(b => b.dataset.briefToggle === String(id));
+    const measureBriefs = () => {
+      // display:none 下 scrollHeight/clientHeight 恒为 0 → 临时显示测量后恢复
+      const wasHidden = body.hidden;
+      if (wasHidden) body.hidden = false;
+      body.querySelectorAll('.th-desc.is-clamped[data-brief-id]').forEach(el => {
+        const btn = briefBtnById(el.dataset.briefId);
+        if (btn) btn.hidden = !(el.scrollHeight > el.clientHeight + 1); // 容差 1px
+      });
+      if (wasHidden) body.hidden = true;
+    };
+    measureBriefs();
+    if (document.fonts && document.fonts.ready) document.fonts.ready.then(() => { if (v.isConnected) measureBriefs(); });
+
+    // 背景说明：就地展开/收起，不重建 DOM、不重渲染 → 保焦点与滚动位置
+    body.querySelectorAll('[data-brief-toggle]').forEach(btn => btn.onclick = (e) => {
+      e.stopPropagation();
+      const key = String(btn.dataset.briefToggle);
+      const desc = body.querySelector('#th_hall_brief_' + btn.dataset.briefIdx);
+      const open = !self._briefOpenIds.has(key);
+      if (open) self._briefOpenIds.add(key); else self._briefOpenIds.delete(key);
+      if (desc) {
+        desc.classList.toggle('is-clamped', !open);
+        desc.classList.toggle('is-open', open);
+      }
+      btn.setAttribute('aria-expanded', String(open));
+      const idx = Number(btn.dataset.briefIdx);
+      const title = archive[idx] ? shortTitle(archive[idx].title) : '';
+      btn.setAttribute('aria-label', `${open ? '收起' : '展开'}《${esc(title)}》场景背景`);
+      const label = btn.querySelector('.th-desc-label');
+      if (label) label.textContent = open ? '收起' : '展开全文';
+      // caret 方向由 CSS [aria-expanded="true"] .th-arch-caret 旋转 180°
+    });
 
     body.querySelectorAll('[data-hall-toggle]').forEach(btn => btn.onclick = (e) => {
       e.stopPropagation();
@@ -23644,6 +23754,7 @@ apps.theater = {
         if (ok) {
           toast(`已删除《${short}》`);
           self._previewOpenIds.delete(id);
+          self._briefOpenIds.delete(id);
         } else toast('⚠ 删除失败，记录未改动，请重试', 'err');
       } finally {
         btn.classList.remove('is-busy');
@@ -23679,6 +23790,7 @@ apps.theater = {
       if (sess && String(sess.qid) === String(qid)) store.set('theaterSession', null);
     }
     if (String(self.cur) === String(qid)) self.cur = null;
+    self._descOpenIds.delete(String(qid));
     toast(isCustom ? `已移除自定义剧本《${title}》` : `已从剧本库隐藏《${title}》`);
     self.render(v);
   },
@@ -23762,16 +23874,18 @@ apps.theater = {
             <button type="button" class="btn ghost sm" data-ct-pre="某人未经允许擅自优化了你的战甲代码，结果在测试时搞出了大乌龙" style="font-size:10px;padding:3px 7px">🤖 代码越权测试</button>
             <button type="button" class="btn ghost sm" data-ct-pre="假装在一场极其无聊的慈善晚宴上彼此不认识，用只有两个人懂的暗号打配合" style="font-size:10px;padding:3px 7px">🥂 晚宴假装陌生</button>
           </div>
-          <textarea id="ct_scene_desc" class="inp" rows="3" maxlength="600" style="font-size:12px;line-height:1.6" placeholder="输入你想推演的任意具体情境、地点、冲突或心照不宣的秘密……">${esc(draft.brief || '')}</textarea>
+          <textarea id="ct_scene_desc" class="inp" rows="3" style="font-size:12px;line-height:1.6" placeholder="输入你想推演的任意具体情境、地点、冲突或心照不宣的秘密……">${esc(draft.brief || '')}</textarea>
         </div>
 
-        <!-- 回合滑块 -->
+        <!-- 计划总回合数：任意正整数 -->
         <div class="field" style="margin-bottom:14px;background:var(--panel2);padding:10px 12px;border-radius:10px;border:1px solid var(--line)">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px">
-            <label style="font-size:11.5px;font-weight:700;color:var(--text);margin:0">⏳ 计划总回合数（达到时自动收束大结局）：</label>
-            <b id="ct_turns_val" style="color:var(--gold);font-family:var(--font-mono);font-size:14px">5 回合</b>
+          <label for="ct_turns" style="font-size:11.5px;font-weight:700;color:var(--text);margin:0">⏳ 计划总回合数</label>
+          <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
+            <input type="number" id="ct_turns" class="inp" min="1" step="1" inputmode="numeric" value="5" aria-describedby="ct_turns_hint" placeholder="1"
+              style="flex:0 0 84px;width:84px;padding:8px 6px;text-align:center;font-family:var(--font-mono);font-size:var(--fs-lg);font-weight:700;color:var(--gold)">
+            <span style="font-size:var(--fs-xs);color:var(--muted)">回合</span>
           </div>
-          <input type="range" id="ct_turns_slider" min="3" max="20" value="5" style="width:100%;accent-color:var(--gold)">
+          <div id="ct_turns_hint" class="hint" style="margin-top:4px">填多少就在多少回合自动收束大结局（1 回合 = 开场 + 大结局，共 2 幕）</div>
         </div>
       </div>
 
@@ -23824,15 +23938,32 @@ apps.theater = {
       };
     });
 
-    const slider = d.querySelector('#ct_turns_slider');
-    if (slider) {
-      slider.oninput = e => { d.querySelector('#ct_turns_val').textContent = e.target.value + ' 回合'; };
-    }
+    // 回合数输入：改动即清除校验错误态，恢复提示原文案与颜色
+    const turnsInput = d.querySelector('#ct_turns');
+    const turnsHint = d.querySelector('#ct_turns_hint');
+    const turnsHintDefault = turnsHint ? turnsHint.textContent : '';
+    if (turnsInput) turnsInput.oninput = () => {
+      turnsInput.removeAttribute('aria-invalid');
+      if (turnsHint) { turnsHint.textContent = turnsHintDefault; turnsHint.style.color = ''; }
+    };
 
     // 启动生成（时间点锁定按钮与开始按钮共用同一流程，并互斥 busy 状态）
     const startBtn = d.querySelector('#ct_start_btn');
     const tmLockBtn = d.querySelector('#tm_lock_btn');
     const doStart = async () => {
+      // 回合数：任意正整数，非法输入不静默回退，就地给出校验态
+      const raw = String(d.querySelector('#ct_turns').value || '').trim();
+      const n = Number(raw);
+      const valid = raw !== '' && Number.isFinite(n) && Number.isInteger(n) && n >= 1;
+      if (!valid) {
+        const inp = d.querySelector('#ct_turns');
+        inp.setAttribute('aria-invalid', 'true');
+        const hint = d.querySelector('#ct_turns_hint');
+        hint.textContent = '请输入 1 或更大的整数'; hint.style.color = 'var(--red)';
+        inp.focus(); return;
+      }
+      if (n > 100 && !confirm(`本剧场将演 ${n} 幕，时长较长，确认继续？`)) return;
+      const plannedTurns = n;
       const customTitle = d.querySelector('#ct_custom_title').value.trim();
       const sceneBrief = d.querySelector('#ct_scene_desc').value.trim() || '实验室深夜偶然相遇，就一件悬而未决的事情展开长谈。';
       const questTitle = customTitle ? `《${customTitle.replace(/[《》]/g, '')}》` : `《${sceneBrief.slice(0, 14)}》`;
@@ -23905,8 +24036,6 @@ D. [必须是玩家第一人称行动/对话]
           uQuests.push(questId);
           store.set('theaterUnlocked', uQuests);
         }
-
-        const plannedTurns = parseInt(d.querySelector('#ct_turns_slider').value) || 5;
 
         store.set('theaterSession', {
           qid: questId,
@@ -24000,7 +24129,7 @@ D. [必须是玩家第一人称行动/对话]
       <div class="statbar" style="margin-bottom:8px;padding:9px 12px">
         <div style="flex:1;min-width:0">
           <div style="font-size:10.5px;color:var(--muted)">
-            ACT ${session.turn} / ${session.maxTurns || 5} · <b style="color:var(--cyan)">${esc(eraName())}</b>
+            ACT ${session.turn} / ${Number(session.maxTurns || 5).toLocaleString()} · <b style="color:var(--cyan)">${esc(eraName())}</b>
           </div>
           <div style="font-family:var(--font-serif);font-size:14px;font-weight:700;margin-top:2px;color:var(--text)">
             ${esc(session.title)}
@@ -24045,7 +24174,7 @@ D. [必须是玩家第一人称行动/对话]
         <input id="tq_act" class="inp" value="（）" placeholder="（剧情指引）具体行动台词…" style="font-size:12.5px;margin-bottom:8px">
         <div class="row" style="gap:7px">
           <button class="btn sm gold" id="tq_send" style="flex:1;font-weight:700">▶ 推进下一幕</button>
-          <button class="btn ghost sm" id="tq_end" ${session.turn < (session.minTurns || 3) ? 'disabled style="opacity:.4"' : ''} style="flex:0 0 85px">🎬 收束结局</button>
+          <button class="btn ghost sm" id="tq_end" ${session.turn < 2 ? 'disabled style="opacity:.4"' : ''} style="flex:0 0 85px">🎬 收束结局</button>
         </div>
       </div>
       <div id="tq_result"></div>
@@ -24200,7 +24329,7 @@ D. [必须是玩家第一人称行动/对话]
     actInp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSend(); } });
 
     v.querySelector('#tq_end').onclick = () => {
-      if (session.turn < (session.minTurns || 3)) return toast(`需至少推演 ${session.minTurns || 3} 回合才能收束（当前第 ${session.turn} 幕）`);
+      if (session.turn < 2) return toast(`需至少推演 2 回合（做过一次选择）才能收束（当前第 ${session.turn} 幕）`);
       self.finish(v, session, q);
     };
   },
@@ -24331,7 +24460,8 @@ ${pacingInstruction}
       turnsCount: session.turn,
       turns: fullTurns,
       ending: finalEnding,
-      time: nowTime()
+      time: nowTime(),
+      sceneBrief: session.sceneBrief || ''
     };
 
     const currentArchive = await store.getTheaterArchive();
