@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "com.stark.os",
+    "sha256_cert_fingerprints": ["39:58:77:D9:C1:42:48:5C:AC:01:84:E1:98:09:57:2F:71:3F:05:0C:4D:9C:FF:D3:B2:37:53:00:37:AE:DA:B8"]
+  }
+}]
