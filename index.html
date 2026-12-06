@@ -5382,7 +5382,11 @@ const TH = {
       });
       const wipe = host.querySelector('#th_wipe_all');
       if (wipe) wipe.onclick = () => this.openWipeConfirm(self, v, d);
-      // [data-close] 由 fullModal 的 shut() 处理；guardModal 的 cleanup 统一兜底
+      
+      // 修复：显式为内部两个带有 data-close 的关闭按钮绑定关闭弹窗事件
+      host.querySelectorAll('[data-close]').forEach(b => {
+        b.onclick = () => d.remove();
+      });
     };
 
     render();
