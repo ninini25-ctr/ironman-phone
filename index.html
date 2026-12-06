@@ -460,8 +460,44 @@ body.theme-light .story .dialogue-zh {
 .gmsg .gbd{flex:1;min-width:0;}
 .gmsg .gnm{font-size:11.5px;color:var(--cyan);font-weight:700;margin-bottom:3px;}
 .gmsg .gtx{font-size:13.5px;line-height:1.7;background:var(--panel2);border:1px solid var(--line);padding:9px 12px;border-radius:12px;font-family:var(--font-serif);white-space:pre-wrap;}
-.term{background:#050a0f;border:1px solid #123;border-radius:12px;padding:14px;font-family:var(--font-mono);font-size:12px;line-height:1.8;color:#8fe3ff;min-height:190px;max-height:340px;overflow-y:auto;white-space:pre-wrap;}
-.term .ok{color:#4fd08a;}.term .warn{color:var(--gold);}.term .err{color:var(--red);}
+/* 终端：深色屏中屏（浅色主题下也保持终端本体为暗色，仅 token 微调） */
+:root{--tm-term-bg:#050a0f;--tm-term-line:#123244;--tm-term-ink:#8fe3ff;--tm-term-pre:#35d0ff;--tm-term-ok:#4fd08a;--tm-term-warn:#f5b942;--tm-term-err:#e23636;}
+body.theme-light{--tm-term-bg:#0b1620;--tm-term-line:#1d3547;--tm-term-ink:#c4efff;--tm-term-pre:#6fdcff;--tm-term-ok:#4fd08a;--tm-term-warn:#f5c96b;--tm-term-err:#ff6b6b;}
+.term{background:var(--tm-term-bg);border:1px solid var(--tm-term-line);color:var(--tm-term-ink);font-family:var(--font-mono);font-size:12px;line-height:1.8;padding:14px;border-radius:12px;min-height:240px;max-height:min(420px,48dvh);overflow-y:auto;white-space:pre-wrap;overflow-wrap:anywhere;overscroll-behavior:contain;}
+.term .ok{color:var(--tm-term-ok)} .term .warn{color:var(--tm-term-warn)} .term .err{color:var(--tm-term-err)}
+.term .tm-think{color:var(--tm-term-warn);opacity:.85;}
+.term .ai{color:var(--tm-term-ink);padding-left:13px;border-left:2px solid color-mix(in srgb,var(--tm-term-pre) 35%,transparent);}
+.term .ai.custom{color:var(--tm-term-ok);border-left-color:color-mix(in srgb,var(--tm-term-ok) 40%,transparent);}
+.term .deny{color:var(--tm-term-err);padding-left:10px;border-left:2px solid var(--tm-term-err);font-weight:700;}
+.term .deny-audit{padding-left:2ch;color:var(--tm-term-warn);font-weight:400;}
+.term .deny-quote{padding-left:2ch;color:var(--tm-term-ink);opacity:.85;}
+.term .cmd{color:var(--tm-term-warn);}
+.tm-reply-hint{font-size:var(--fs-2xs);color:var(--muted);margin-top:6px;line-height:1.5;}
+/* 终端自定义指令管理卡（不使用 .tm-*，避免与时间机器样式冲突） */
+.tmcmd-form{display:grid;grid-template-columns:minmax(0,1fr);gap:8px;margin-top:10px;}
+.tmcmd-form .inp{width:100%;font-family:var(--font-mono);font-size:var(--fs-xs);}
+.tmcmd-form .act{display:flex;justify-content:flex-end;gap:8px;}
+.tmcmd-list{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px;}
+.tmcmd-item{display:inline-flex;align-items:center;gap:4px;max-width:100%;min-height:34px;padding:3px 4px 3px 9px;border:1px dashed color-mix(in srgb,var(--gold) 42%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--gold) 7%,var(--panel2));color:var(--gold);font-family:var(--font-mono);font-size:var(--fs-xs);}
+.tmcmd-item .tmcmd-run{max-width:150px;border:0;background:transparent;color:inherit;font:inherit;cursor:pointer;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.tmcmd-item .tmcmd-edit,.tmcmd-item .tmcmd-del{width:28px;min-height:28px;padding:0;border:1px solid var(--line);border-radius:7px;background:transparent;color:var(--muted);font-size:var(--fs-2xs);cursor:pointer;}
+.tmcmd-item .tmcmd-edit:hover{color:var(--cyan);border-color:var(--cyan);}
+.tmcmd-item .tmcmd-del{border-color:color-mix(in srgb,var(--red) 45%,var(--line));color:var(--red);}
+.tmcmd-item .tmcmd-del:hover{background:color-mix(in srgb,var(--red) 10%,transparent);}
+.tmcmd-item:focus-within{outline:2px solid var(--cyan);outline-offset:2px;}
+.tmcmd-empty{margin-top:8px;font-size:var(--fs-2xs);color:var(--muted);}
+/* 剧场历史档案 / 全幕回顾：全屏壳 */
+.th-fs-head{flex:0 0 auto;display:flex;align-items:center;justify-content:space-between;gap:10px;padding-bottom:10px;margin-bottom:10px;border-bottom:1px solid var(--line);}
+.th-fs-head h2{margin:0;font:700 16px/1.3 var(--font-serif);color:var(--cyan);}
+.th-fs-scroll{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;-webkit-overflow-scrolling:touch;padding-right:4px;}
+.th-fs-hint,.th-fs-bar{flex:0 0 auto;}
+.th-fs-foot{flex:0 0 auto;width:100%;margin-top:10px;}
+/* 时空记忆档案：每条独立的朗读音色选择器 */
+.arc-clipbar{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:8px;}
+.arc-clipbar .arc-btn{margin-top:0;}
+.arc-voice{min-width:0;flex:1 1 150px;max-width:100%;min-height:36px;padding:6px 8px;font-family:var(--arc-mono);font-size:var(--fs-2xs);color:var(--arc-ink);background:var(--arc-surface-2);border:1px solid var(--arc-line);border-radius:var(--arc-r-sm);}
+.arc-voice.on{border-color:var(--arc-accent);background:var(--arc-accent-soft);}
+.arc-voice:focus-visible{outline:2px solid var(--arc-accent);outline-offset:2px;}
 .diary-paper{background:linear-gradient(180deg,#f4ecd8,#e9dfc6);color:#2b2318;border-radius:10px;padding:18px;min-height:180px;font-family:var(--font-serif);line-height:2;font-size:14px;white-space:pre-wrap;box-shadow:inset 0 0 40px rgba(120,90,40,.12);}
 .diary-paper.blue{background:linear-gradient(180deg,#eaf1f7,#dce7f1);}
 .diary-paper.dark{background:linear-gradient(180deg,#20242c,#161a21);color:#dbe6f2;}
@@ -6903,6 +6939,29 @@ function modal(html, onClose) {
   return d;
 }
 
+/* 全屏壳：只关闭当前一层，绝不调用 closeModals()（那会清空 #modalHost 的全部弹窗） */
+function fullModal(html, onClose) {
+  const host2 = $('#modalHost') || document.body;
+  const d = document.createElement('div');
+  d.className = 'so-modal th-fs';
+  const curZ = ++__modalZIndex;
+  d.style.cssText = `position:fixed;inset:0;background:var(--bg);color:var(--text);z-index:${curZ};padding:16px;padding-bottom:max(16px,env(safe-area-inset-bottom,0px));overflow:hidden;display:flex;flex-direction:column;backdrop-filter:blur(8px);`;
+  d.innerHTML = `<div class="th-fs-col" style="width:100%;max-width:720px;margin:0 auto;flex:1;min-height:0;display:flex;flex-direction:column">${html}</div>`;
+  host2.appendChild(d);
+  const shut = () => { d.remove(); onClose && onClose(); };
+  d.querySelectorAll('[data-close]').forEach(b => { b.onclick = shut; });
+  d.addEventListener('click', e => { if (e.target === d) shut(); });
+  return d;
+}
+// Esc 分层：只移除最上层 .so-modal；有弹窗时阻断其它 document 级 Esc 处理器（如 JarvisHUD._esc）
+document.addEventListener('keydown', e => {
+  if (e.key !== 'Escape') return;
+  const stack = document.querySelectorAll('.so-modal');
+  if (!stack.length) return;
+  e.stopImmediatePropagation();
+  stack[stack.length - 1].remove();
+}, true);
+
 function closeModals() {
   const host = $('#modalHost');
   if (host) host.innerHTML = '';
@@ -8278,7 +8337,7 @@ ArcadeHost.prototype.showMemo = function(){
     ${bonus.map((b, i) => `<div class="arc-panel" style="padding:9px;margin-top:6px">
       <div style="font:700 12.5px var(--arc-serif)">${esc(b.title)}</div>
       <div class="arc-sub" style="margin-top:3px">${esc(b.era)} · ${esc(String(b.memory || '').replace(/\s+/g, ' ').slice(0, 78))}…</div>
-      ${arcClipPlayable(b) ? `<button class="arc-btn ghost" data-clip="${i + 1}" style="margin-top:7px">▶ 播放音频档案</button>` : ''}
+      ${arcClipPlayable(b) ? `<div class="arc-clipbar"><button class="arc-btn ghost" data-clip="${i + 1}" aria-pressed="false">▶ 播放音频档案</button>${arcVoiceHTML(b)}</div>` : ''}
     </div>`).join('')}` : '';
   const d = modal(`<div class="arc-eyebrow">DECODED SIGNAL · ${esc(pm.sig.era)}</div>
     <h2 class="arc-title" style="margin:6px 0 10px">◈ ${esc(pm.sig.title)}</h2>
@@ -8533,7 +8592,7 @@ ArcadeHost.prototype.openArchive = function(){
         <div class="arc-eyebrow">${esc(s.era)} · ${arcClipPlayable(s) ? '文字 + 音频' : '文字'}</div>
         <div style="font:700 13px var(--arc-serif);margin:5px 0">${esc(s.title)}</div>
         <div class="arc-sub" style="white-space:pre-wrap">${fmtStory(s.memory)}</div>
-        ${arcClipPlayable(s) ? `<button class="arc-btn ghost" data-clip="${i}" style="margin-top:7px">▶ 播放音频档案</button>
+        ${arcClipPlayable(s) ? `<div class="arc-clipbar"><button class="arc-btn ghost" data-clip="${i}" aria-pressed="false">▶ 播放音频档案</button>${arcVoiceHTML(s)}</div>
           <div class="arc-sub" style="margin-top:4px;opacity:.72">${esc(s.clip.from || '')} · ${esc((s.clip.lines || []).join(' / ').slice(0, 96))}</div>` : ''}
       </div>`).join('') : '<div class="arc-sub" style="padding:24px;text-align:center">尚未解密任何信标。在「时代波段微调」中锁定信号即可收录。</div>'}
     </div>
@@ -8791,6 +8850,30 @@ ARCADE_SIGNALS.forEach(s => { if(!s.clip && ARCADE_LEGACY_CLIPS[s.id]) s.clip = 
 function arcClipPlayable(sig){
   return !!(sig && sig.clip && Array.isArray(sig.clip.lines) && sig.clip.lines.length);
 }
+/* 每条档案独立音色：key = arcVoice_<sig.id>，与贾维斯/星期五的 voiceJarvis/voiceFriday 完全隔离 */
+let arcVoiceAt=0,arcPlayToken=0;
+const arcVoiceInvalidWarned=new Set();
+function arcVoiceList(){
+  try{return (typeof StarkVoice!=='undefined'?StarkVoice.voices():[])||[];}catch(e){return [];}
+}
+function arcVoiceID(v){return v?String(v.voiceURI||v.name||''):'';}
+function arcVoiceOptions(sig){
+  const key='arcVoice_'+sig.id;
+  let saved=String(store.get(key,'')||'');
+  const vs=arcVoiceList();
+  if(saved&&vs.length&&!vs.some(v=>arcVoiceID(v)===saved)){
+    store.set(key,'');saved='';                       // 失效音色：清存储回落自动，但只提示一次
+    if(!arcVoiceInvalidWarned.has(sig.id)){arcVoiceInvalidWarned.add(sig.id);toast('该音色在当前设备不可用，已按自动播放');}
+  }
+  const arr=[{v:'',t:'自动（跟随台词语言）'}].concat(vs.map(v=>({v:arcVoiceID(v),t:String(v.name||'')+' ['+String(v.lang||'')+']'})));
+  return {arr,saved};
+}
+function arcVoiceHTML(sig){
+  const {arr,saved}=arcVoiceOptions(sig);
+  const noSpeech=typeof speechSynthesis==='undefined';
+  return `<select class="inp arc-voice ${saved?'on':''}" data-arc-voice="${esc(sig.id)}" aria-label="为《${esc(sig.title||'该档案')}》选择朗读音色" ${noSpeech?'disabled':''}>`+
+    arr.map(o=>`<option value="${esc(o.v)}" ${saved===o.v?'selected':''}>${esc(o.t)}</option>`).join('')+`</select>`;
+}
 function arcClipHTML(sig, idx){
   const c = sig && sig.clip;
   if(!c) return '';
@@ -8798,36 +8881,96 @@ function arcClipHTML(sig, idx){
     <div class="arc-eyebrow">AUDIO ARCHIVE / 音频档案</div>
     <div class="arc-sub" style="margin-top:5px">${esc(c.from || '')} · ${esc(c.speaker || '')}${c.sfx ? ' · 背景：' + esc(c.sfx) : ''}</div>
     <div class="arc-sub" style="margin-top:6px;white-space:pre-wrap;color:var(--arc-ink)">${esc((c.lines || []).join('\n'))}</div>
-    ${arcClipPlayable(sig) ? `<button class="arc-btn ghost" data-clip="${idx}" style="margin-top:8px">▶ 播放音频档案</button>` : ''}
+    ${arcClipPlayable(sig) ? `<div class="arc-clipbar"><button class="arc-btn ghost" data-clip="${idx}" aria-pressed="false">▶ 播放音频档案</button>${arcVoiceHTML(sig)}</div>` : ''}
     <div class="arc-sub" style="margin-top:5px;opacity:.72">设备内置语音合成朗读经典台词片段 · 非电影原声 · 不发起任何网络请求</div>
   </div>`;
 }
 function arcBindClipButtons(d, sigs){
   if(!d || !d.querySelectorAll) return;
-  d.querySelectorAll('[data-clip]').forEach(btn => {
-    const sig = sigs[Number(btn.dataset.clip)];
-    if(!arcClipPlayable(sig)){ btn.disabled = true; return; }
-    btn.onclick = () => {
-      if(typeof speechSynthesis === 'undefined' || typeof SpeechSynthesisUtterance === 'undefined'){
-        toast('当前设备不支持语音播放，请阅读上方文字档案'); return;
-      }
-      const restore = () => { btn._arcPlaying = false; btn.textContent = '▶ 播放音频档案'; };
+  const noSpeech=typeof speechSynthesis==='undefined'||typeof SpeechSynthesisUtterance==='undefined';
+  const byId=id=>sigs.find(s=>String(s&&s.id)===String(id));
+  const short=sig=>{const t=String(sig&&sig.title||'该档案');return t.length>12?t.slice(0,12)+'…':t;};
+  const resetAll=()=>{
+    d.querySelectorAll('[data-clip]').forEach(b=>{b._arcPlaying=false;b.textContent='▶ 播放音频档案';b.setAttribute('aria-pressed','false');});
+  };
+  const voiceOf=sig=>{
+    const val=String(store.get('arcVoice_'+sig.id,'')||'');
+    if(!val)return null;
+    const v=arcVoiceList().find(x=>arcVoiceID(x)===val);
+    if(!v)toast('该音色在当前设备不可用，本次按自动播放'); // 保留存储值，不清除
+    return v||null;
+  };
+  const setUtterance=(u,line,v)=>{
+    if(v){u.voice=v;u.lang=v.lang;}else{u.lang=/[\u4e00-\u9fa5]/.test(String(line))?'zh-CN':'en-US';}
+    u.rate=0.9;u.pitch=0.95;
+  };
+  const selects=Array.from(d.querySelectorAll('[data-arc-voice]'));
+  selects.forEach(sel=>{
+    const sig=byId(sel.dataset.arcVoice);
+    if(!sig){sel.disabled=true;return;}
+    sel.disabled=noSpeech||!arcClipPlayable(sig);
+    sel.onchange=()=>{
+      if(Date.now()-arcVoiceAt<300)return;            // 300ms 节流，忽略重复 change
+      arcVoiceAt=Date.now();
+      const val=sel.value;
+      store.set('arcVoice_'+sig.id,val);
+      sel.classList.toggle('on',!!val);
+      if(speechSynthesis)speechSynthesis.cancel();
+      arcPlayToken++;resetAll();
+      const v=val?arcVoiceList().find(x=>arcVoiceID(x)===val):null;
+      if(val&&!v)toast('该音色在当前设备不可用，本次按自动播放');
+      else if(!val)toast('已设为自动（跟随台词语言）');
+      else toast('已为《'+short(sig)+'》指定音色：'+v.name+' ['+v.lang+']');
+      const first=(sig.clip.lines||[])[0];
+      if(noSpeech||!first)return;
       try{
-        if(btn._arcPlaying){ speechSynthesis.cancel(); restore(); return; }
-        speechSynthesis.cancel();
-        let lastU = null;
-        (sig.clip.lines || []).forEach(line => {
-          const u = new SpeechSynthesisUtterance(String(line));
-          u.lang = /[\u4e00-\u9fa5]/.test(String(line)) ? 'zh-CN' : 'en-US';
-          u.rate = 0.9; u.pitch = 0.95;
-          lastU = u;
-          speechSynthesis.speak(u);
-        });
-        if(lastU){ lastU.onend = restore; lastU.onerror = restore; }
-        btn._arcPlaying = true; btn.textContent = '⏹ 停止播放';
-      }catch(e){ toast('语音播放不可用，请阅读文字档案'); }
+        const u=new SpeechSynthesisUtterance(String(first));
+        setUtterance(u,first,v);
+        const my=++arcPlayToken,done=()=>{if(my===arcPlayToken)resetAll();};
+        u.onend=done;u.onerror=done;speechSynthesis.speak(u);
+      }catch(e){toast('语音播放不可用，请阅读文字档案');}
     };
   });
+  d.querySelectorAll('[data-clip]').forEach(btn=>{
+    const sig=sigs[Number(btn.dataset.clip)];
+    if(!arcClipPlayable(sig)){btn.disabled=true;return;}
+    btn.setAttribute('aria-pressed','false');
+    if(noSpeech){btn.disabled=true;return;}
+    btn.onclick=()=>{
+      if(btn._arcPlaying){speechSynthesis.cancel();arcPlayToken++;resetAll();return;}
+      speechSynthesis.cancel();arcPlayToken++;resetAll();
+      const v=voiceOf(sig),my=++arcPlayToken;
+      let lastU=null;
+      try{
+        (sig.clip.lines||[]).forEach(line=>{
+          const u=new SpeechSynthesisUtterance(String(line));
+          setUtterance(u,line,v);                     // 当前选中音色应用到每一行
+          lastU=u;speechSynthesis.speak(u);
+        });
+        if(lastU){const done=()=>{if(my===arcPlayToken)resetAll();};lastU.onend=done;lastU.onerror=done;}
+        btn._arcPlaying=true;btn.textContent='⏹ 停止播放';btn.setAttribute('aria-pressed','true');
+      }catch(e){toast('语音播放不可用，请阅读文字档案');arcPlayToken++;resetAll();}
+    };
+  });
+  if(noSpeech)toast('当前设备不支持语音播放，请阅读文字档案');
+  // 音色列表异步就绪后重建选项：保留存储值，失效则回落自动并 toast
+  const onVoices=()=>{
+    if(!d.isConnected){document.removeEventListener('arcvoiceschanged',onVoices);return;}
+    let warned=false;
+    selects.forEach(sel=>{
+      const sig=byId(sel.dataset.arcVoice);if(!sig)return;
+      const key='arcVoice_'+sig.id;let saved=String(store.get(key,'')||'');
+      const vs=arcVoiceList();
+      if(saved&&vs.length&&!vs.some(v=>arcVoiceID(v)===saved)){
+        store.set(key,'');saved='';
+        if(!warned){warned=true;toast('该音色在当前设备不可用，已按自动播放');}
+      }
+      sel.innerHTML=[{v:'',t:'自动（跟随台词语言）'}].concat(vs.map(v=>({v:arcVoiceID(v),t:String(v.name||'')+' ['+String(v.lang||'')+']'})))
+        .map(o=>`<option value="${esc(o.v)}" ${saved===o.v?'selected':''}>${esc(o.t)}</option>`).join('');
+      sel.classList.toggle('on',!!saved);
+    });
+  };
+  document.addEventListener('arcvoiceschanged',onVoices);
 }
 
 const ARCADE_GAME_IMPL = {};
@@ -11105,7 +11248,8 @@ const UPDATE_NOTES = [
     {tag:'新增',text:'小剧场主界面新增「我的剧场档案」外显区：直接在大厅列出已归档剧场，支持单条删除与剧情速览折叠，无需点进弹窗即可管理。'},
     {tag:'新增',text:'小剧场主界面新增删除功能：每张剧本卡片可移除（内置剧本仅隐藏、自定义剧本清除源数据，均不影响已归档记录），剧本库列表支持一键折叠；设置→系统说明与诊断可恢复已移除剧本。'},
     {tag:'修复',text:'修复自定义剧场「场景背景与冲突说明」超长文本（含无空格长串）横向溢出卡片：描述改为自动断行、超出一行即折叠，可点「展开全文/收起」查看完整内容，长短文本自适应。'},
-    {tag:'修复',text:'自定义剧场：场景背景去掉 600 字限制、回合数改为可自由填写任意正整数，填多少回合就在多少回合自动收束；历史剧场档案新增背景说明外显，超一行折叠可展开全文。'}
+    {tag:'修复',text:'自定义剧场：场景背景去掉 600 字限制、回合数改为可自由填写任意正整数，填多少回合就在多少回合自动收束；历史剧场档案新增背景说明外显，超一行折叠可展开全文。'},
+    {tag:'新增',text:'剧场历史档案与全幕回顾改为全屏查看；斯塔克终端新增自由问答与自定义指令库（可与内置42条并行，回应按贾维斯人设与保密权限生成，区别于信息短信）；时空记忆档案音频支持为每条档案单独选择朗读音色。'}
   ]},
   { version:'v9.5', date:'2026-12-05', items:[
     {tag:'新增',text:'小剧场「剧场回顾」历史档案与全幕回顾新增剧情折叠：可逐幕展开/收起，支持一键全部展开/折叠；档案列表新增剧情速览预览，不展开也能定位与判断。'},
@@ -20301,7 +20445,7 @@ const StarkVoice={
   },
   init(){
     if(!window.speechSynthesis)return;
-    const load=()=>{try{this.cache=window.speechSynthesis.getVoices()||[];this.ready=this.cache.length>0;}catch(e){}};
+    const load=()=>{try{this.cache=window.speechSynthesis.getVoices()||[];this.ready=this.cache.length>0;document.dispatchEvent(new Event('arcvoiceschanged'));}catch(e){}};
     load();
     try{if('onvoiceschanged' in window.speechSynthesis)window.speechSynthesis.onvoiceschanged=load;}catch(e){}
     setTimeout(load,250);setTimeout(load,1200);
@@ -22739,8 +22883,13 @@ setTimeout(() => paintContactAvatars(v).catch(() => {}), 30);
 
 /* ============================================================
    斯塔克终端 · Secure Terminal v9.2.1
-   40+ 指令 / 6 大分类 / 指令历史 / Tab 补全 / 遥测图表 / 审计日志 / 彩蛋
+   42 内置指令 / 7 大分类 / 自由问答 / 自定义指令库 / 指令历史 / Tab 补全 / 遥测图表 / 审计日志 / 彩蛋
+   注意：以下两条正则为终端专用，绝不修改信息 App 的 SENSITIVE（11523 附近）
    ============================================================ */
+// 硬拦截：只有确实索取核心受限条目时才 DENY + 写审计
+const HARD_DENY=/住址|家庭地址|住哪|住在哪|密码|口令|源代码|源码|战甲参数|装甲参数|反应堆参数|病历|钯中毒|PTSD|董事会决议|并购细节|股权结构|财务细节|私人谈话|感情状况|实验室位置|实时位置|会议内容|未公开(内容|资料|细节)|内部部署|权限绕过|冒充(托尼|斯塔克|贾维斯)|关闭(安保|系统)|绕过(安保|权限|认证)|入侵|黑进|删除日志|删掉日志/i;
+// 软提示：仅注入 AI system prompt，不触发 deny
+const SOFT_HINT=/计划|隐私|未公开|健康|胸口|行程|跟踪|定位|并购|股权|机密|保密|会议/i;
 const TM_CMDS=[
   {c:'help',g:'系统',d:'列出全部可用指令'},
   {c:'status',g:'系统',d:'系统总体遥测'},
@@ -22790,40 +22939,44 @@ const TM_CMDS=[
   {c:'1970',g:'彩蛋',d:'查询一个年份'},
   {c:'easteregg',g:'彩蛋',d:'？'},
 ];
-const TM_GROUPS=['系统','档案','战甲','情报','权限','彩蛋'];
+const TM_GROUPS=['系统','档案','战甲','情报','权限','彩蛋','自定义'];
+const TM_RESERVED=new Set(TM_CMDS.map(x=>x.c.toLowerCase()).concat(['help','status','clear','reset','audit','export','custom','自定义']));
 
-apps.terminal={title:'斯塔克终端',lines:[],hist:[],hi:-1,grp:'系统',
+apps.terminal={title:'斯塔克终端',lines:[],hist:[],hi:-1,grp:'系统',_tmBusy:false,_tmToken:0,_tmKeyWarned:false,_tmDraft:null,_tmInputDraft:'',
   render(v){
-    const self=this,f=flags();$('#actBtn').style.display='none';
-    if(!this.lines.length)this.boot();
+    const self=this;if(!this.lines.length)this.boot();
     const list=TM_CMDS.filter(x=>x.g===this.grp);
     v.innerHTML=`<div class="pad">
       <div class="card" style="padding:12px"><div class="eyebrow">SECURE TERMINAL v9.2.1 · <span class="en">J.A.R.V.I.S.</span></div>
-        <div class="hint" style="margin-top:6px">命令行式访问。访客权限为<b>只读</b>；所有受限查询都会被权限层直接拦截并写入审计日志——这是设计，不是故障。<br>
-        支持 <b>↑ ↓</b> 翻阅历史指令、<b>Tab</b> 自动补全、输入 <b>help</b> 查看全部 ${TM_CMDS.length} 条指令。</div></div>
+        <div class="hint" style="margin-top:6px">命令行式访问 + 自由问答。访客权限为<b>只读</b>；涉及核心受限条目才会拦截并写入审计日志——这是设计，不是故障。<br>
+        支持 <b>↑ ↓</b> 翻阅历史指令、<b>Tab</b> 自动补全、输入 <b>help</b> 查看全部 ${TM_CMDS.length} 条内置指令。</div></div>
 
-      <div class="term" id="tm_out">${this.lines.map(l=>`<div class="${l.t}">${esc(l.x)}</div>`).join('')}</div>
+      <div class="term" id="tm_out" role="log" aria-live="polite" aria-relevant="additions">${this.lines.map(l=>`<div class="${l.t}">${esc(l.x)}</div>`).join('')}</div>
 
-      <div class="row" style="margin-top:10px">
-        <input id="tm_in" class="inp mono" style="flex:1" placeholder="输入指令，如 status / scan / suitlist" autocomplete="off">
+      <div class="row tm-inputrow" style="margin-top:10px">
+        <input id="tm_in" class="inp mono" style="flex:1" placeholder="输入指令，或直接提问任何问题" autocomplete="off">
         <button class="btn sm" id="tm_go" style="flex:0 0 58px">执行</button>
       </div>
+      <div class="tm-reply-hint">可直接输入任何问题；只有涉及受限条目时才会返回 CLEARANCE DENIED 并记入 audit。</div>
 
-      <div class="card" style="margin-top:12px;padding:11px"><h3 style="margin-bottom:8px">◉ 指令面板（${TM_CMDS.length} 条）</h3>
+      <div class="card" style="margin-top:12px;padding:11px"><h3 style="margin-bottom:8px">◉ 指令面板（${TM_CMDS.length} 条内置）</h3>
         <div class="seg" style="flex-wrap:wrap;margin-bottom:9px">${TM_GROUPS.map(g=>`<button data-tmg="${g}" class="${this.grp===g?'on':''}">${g}</button>`).join('')}</div>
-        <div>${list.map(x=>`<span class="chip" data-cmd="${esc(x.c)}" title="${esc(x.d)}">${esc(x.c)}</span>`).join('')}</div>
+        <div>${list.map(x=>`<span class="chip" data-cmd="${esc(x.c)}" title="${esc(x.d)}">${esc(x.c)}</span>`).join('')}
+          ${this.grp==='自定义'?'<span class="hint">在下方自定义指令库添加；输入 <b>custom</b> 也可切到这里。</span>':''}</div>
         <div class="hint" style="margin-top:8px">${esc(this.grp)}类共 ${list.length} 条。点击芯片直接执行。</div></div>
 
+      ${this.customMgrHTML()}
+
       <div class="card"><h3>◉ 权限说明</h3>
-        <div class="mini">贾维斯 / 星期五 / 幻视受严格信息权限约束：不得泄露托尼的住址、行程、健康数据、战甲参数、未公开董事会决议或任何损害其利益的信息。越界请求一律返回 <span class="en">"I'm afraid I'm not at liberty to disclose that."</span>，并写入 <b>audit</b> 审计日志（可用 <b>audit</b> 指令查看）。</div>
+        <div class="mini">贾维斯 / 星期五 / 幻视受严格信息权限约束：不得泄露托尼的住址、行程、健康数据、战甲参数、未公开董事会决议或任何损害其利益的信息。只有命中核心受限条目才会返回 <span class="en">"I'm afraid I'm not at liberty to disclose that."</span> 并写入 <b>audit</b> 审计日志（可用 <b>audit</b> 指令查看）；宽泛词汇并非越权。</div>
         <div class="row" style="margin-top:9px"><button class="btn ghost sm" id="tm_help">📖 help</button><button class="btn ghost sm" id="tm_clear">🧹 clear</button><button class="btn ghost sm" id="tm_export">📥 导出日志</button></div></div>
     </div>`;
 
     const out=v.querySelector('#tm_out'),inp=v.querySelector('#tm_in');
     out.scrollTop=out.scrollHeight;
-    v.querySelectorAll('[data-tmg]').forEach(b=>b.onclick=()=>{self.grp=b.dataset.tmg;self.render(v);});
+    v.querySelectorAll('[data-tmg]').forEach(b=>b.onclick=()=>{self._captureDraft(v);self.grp=b.dataset.tmg;self.render(v);});
     v.querySelectorAll('[data-cmd]').forEach(el=>el.onclick=()=>self.run(el.dataset.cmd,v));
-    v.querySelector('#tm_go').onclick=()=>{const c=inp.value.trim();if(!c)return;inp.value='';self.run(c,v);};
+    v.querySelector('#tm_go').onclick=()=>self.run(inp.value,v);
     v.querySelector('#tm_help').onclick=()=>self.run('help',v);
     v.querySelector('#tm_clear').onclick=()=>self.run('clear',v);
     v.querySelector('#tm_export').onclick=()=>{
@@ -22831,19 +22984,119 @@ apps.terminal={title:'斯塔克终端',lines:[],hist:[],hi:-1,grp:'系统',
       safeExportFile(`stark_terminal_${Date.now()}.txt`, txt, 'text/plain;charset=utf-8');
     };
     inp.addEventListener('keydown',e=>{
-      if(e.key==='Enter'){e.preventDefault();const c=inp.value.trim();if(c){inp.value='';self.run(c,v);}return;}
+      if(e.key==='Enter'){e.preventDefault();self.run(inp.value,v);return;}
       if(e.key==='ArrowUp'){e.preventDefault();if(!self.hist.length)return;self.hi=Math.min(self.hist.length-1,self.hi+1);inp.value=self.hist[self.hi]||'';return;}
       if(e.key==='ArrowDown'){e.preventDefault();self.hi=Math.max(-1,self.hi-1);inp.value=self.hi<0?'':(self.hist[self.hi]||'');return;}
       if(e.key==='Tab'){
         e.preventDefault();
-        const q=inp.value.trim().toLowerCase();
+        const q=inp.value.trim().toLowerCase().replace(/^>\s*/,'');
         if(!q)return;
-        const hit=TM_CMDS.map(x=>x.c).filter(c=>c.startsWith(q));
+        const hit=TM_CMDS.map(x=>x.c).concat(self._customList().map(x=>x.name))
+          .filter((c,i,a)=>c.toLowerCase().startsWith(q)&&a.indexOf(c)===i);
         if(hit.length===1)inp.value=hit[0];
         else if(hit.length>1)self.push(v,'候选：'+hit.join('  '),'warn');
+        else self.push(v,'无匹配指令；该输入将按自由问答处理','warn');
       }
     });
-    inp.focus();
+    inp.addEventListener('input',()=>{self.hi=-1;self._tmInputDraft=inp.value;});
+    self._restoreDraft(v);
+    self._bindCustomMgr(v);
+    if(self._tmBusy){const go=v.querySelector('#tm_go');if(go)go.disabled=true;const row=v.querySelector('.tm-inputrow');if(row)row.setAttribute('aria-busy','true');}
+    if(this.grp!=='自定义')inp.focus();
+  },
+
+  /* ---------- 自定义指令库：存储 / 校验 / 表单 ---------- */
+  _customList(){
+    const a=store.get('tmCustomCmds',[]);
+    return Array.isArray(a)?a.filter(x=>x&&typeof x.name==='string'):[];
+  },
+  _saveCustom(arr){
+    try{const ok=store.set('tmCustomCmds',arr);if(ok===false)throw new Error('write failed');return true;}
+    catch(e){toast('⚠ 自定义指令保存失败，记录未改动，请重试','err');return false;}
+  },
+  customMgrHTML(){
+    const arr=this._customList(),d=this._tmDraft||{},editing=!!d.editId,full=arr.length>=20;
+    return `<div class="card" style="margin-top:12px;padding:11px"><h3 style="margin-bottom:8px">◉ 自定义指令库（${arr.length}/20）</h3>
+      <div class="hint">与内置 ${TM_CMDS.length} 条并行：内置优先，其次自定义，其余输入按自由问答处理。输入 <b>custom</b> 可切到本分组。</div>
+      <div class="tmcmd-form" id="tmcmd_form">
+        <input class="inp" id="tmcmd_name" maxlength="24" placeholder="指令名（1-24 字，中英文/数字/-/_）" aria-label="自定义指令名">
+        <input class="inp" id="tmcmd_desc" maxlength="60" placeholder="说明（≤60 字，可留空）" aria-label="自定义指令说明">
+        <textarea class="inp" id="tmcmd_reply" rows="3" placeholder="回应文本（必填，≤500 字，用 \\n 换行）" aria-label="自定义指令回应文本"></textarea>
+        <div class="act"><button type="button" class="btn ghost sm" id="tmcmd_cancel" ${editing?'':'hidden'}>取消</button>
+          <button type="button" class="btn sm" id="tmcmd_add" ${full&&!editing?'disabled':''}>${editing?'保存修改':'添加指令'}</button></div>
+      </div>
+      <div class="tmcmd-list" id="tmcmd_list">${arr.map(x=>`<div class="tmcmd-item">
+        <button type="button" class="tmcmd-run" data-tmcmd-run="${esc(x.name)}" title="${esc(x.desc||x.name)}">${esc(x.name)}</button>
+        <button type="button" class="tmcmd-edit" data-tmcmd-edit="${esc(x.id)}" aria-label="编辑自定义指令「${esc(x.name)}」">✎</button>
+        <button type="button" class="tmcmd-del" data-tmcmd-del="${esc(x.id)}" aria-label="删除自定义指令「${esc(x.name)}」">✕</button>
+      </div>`).join('')}</div>
+      ${arr.length?'':`<div class="tmcmd-empty">还没有自定义指令。添加后可用指令名直接执行。</div>`}
+      ${full&&!editing?'<div class="tmcmd-empty">已达 20 条上限，删除一条后可继续添加。</div>':''}
+    </div>`;
+  },
+  _captureDraft(v){
+    const n=v.querySelector('#tmcmd_name'),ds=v.querySelector('#tmcmd_desc'),rp=v.querySelector('#tmcmd_reply');
+    if(!n||!ds||!rp)return;
+    this._tmDraft={name:n.value,desc:ds.value,reply:rp.value,editId:(this._tmDraft||{}).editId||''};
+  },
+  _restoreDraft(v){
+    const d=this._tmDraft,n=v.querySelector('#tmcmd_name'),ds=v.querySelector('#tmcmd_desc'),rp=v.querySelector('#tmcmd_reply'),add=v.querySelector('#tmcmd_add'),cancel=v.querySelector('#tmcmd_cancel');
+    if(d){if(n)n.value=d.name||'';if(ds)ds.value=d.desc||'';if(rp)rp.value=d.reply||'';}
+    if(add&&d&&d.editId)add.textContent='保存修改';
+    if(cancel&&d&&d.editId)cancel.hidden=false;
+    const inp=v.querySelector('#tm_in');if(inp&&!inp.value&&this._tmInputDraft)inp.value=this._tmInputDraft;
+  },
+  _validateCustom(name,desc,reply,editId){
+    const a=this._customList(),nm=String(name||'').trim(),ds=String(desc||'').trim(),rp=String(reply||'');
+    if(!nm||nm.length>24||!/^[\u4e00-\u9fa5A-Za-z0-9_-]+$/.test(nm))return ['tmcmd_name','指令名须为 1-24 字中英文/数字/-/_，且不含空格'];
+    if(TM_RESERVED.has(nm.toLowerCase()))return ['tmcmd_name','「'+nm+'」是系统保留指令，不可覆盖'];
+    if(a.some(x=>x.id!==editId&&x.name.toLowerCase()===nm.toLowerCase()))return ['tmcmd_name','「'+nm+'」已存在，请换一个名字'];
+    if(ds.length>60)return ['tmcmd_desc','说明不能超过 60 字'];
+    if(!rp.trim())return ['tmcmd_reply','回应文本必填'];
+    if(rp.trim().length>500)return ['tmcmd_reply','回应文本不能超过 500 字'];
+    if(HARD_DENY.test(rp))return ['tmcmd_reply','回应文本含受限内容，无法保存'];
+    if(!editId&&a.length>=20)return ['tmcmd_name','自定义指令已达 20 条上限，请先删除一条'];
+    return null;
+  },
+  _bindCustomMgr(v){
+    const self=this,n=v.querySelector('#tmcmd_name'),ds=v.querySelector('#tmcmd_desc'),rp=v.querySelector('#tmcmd_reply');
+    if(!n||!ds||!rp)return;
+    let draft=self._tmDraft||{};
+    const cap=()=>{draft={name:n.value,desc:ds.value,reply:rp.value,editId:draft.editId||''};self._tmDraft=draft;};
+    [n,ds,rp].forEach(el=>el.addEventListener('input',cap));
+    const add=v.querySelector('#tmcmd_add');
+    if(add)add.onclick=()=>{
+      cap();
+      const err=self._validateCustom(draft.name,draft.desc,draft.reply,draft.editId);
+      if(err){toast(err[1],'err');const fld=v.querySelector('#'+err[0]);if(fld)fld.focus();return;}
+      const arr=self._customList(),nm=String(draft.name).trim(),now=Date.now();
+      if(draft.editId){
+        const it=arr.find(x=>x.id===draft.editId);
+        if(!it){toast('该指令已不存在，请重新添加','err');self._tmDraft={};self.render(v);return;}
+        Object.assign(it,{name:nm,desc:String(draft.desc).trim(),reply:draft.reply,updatedAt:now});
+      }else{
+        arr.push({id:now+'_'+Math.random().toString(36).slice(2,8),name:nm,desc:String(draft.desc).trim(),reply:draft.reply,createdAt:now,updatedAt:now});
+      }
+      if(!self._saveCustom(arr))return;
+      self._tmDraft={};self.render(v);toast(draft.editId?'自定义指令已更新':'自定义指令已添加');
+      const f=v.querySelector('#tmcmd_name');if(f)f.focus();
+    };
+    const cancel=v.querySelector('#tmcmd_cancel');
+    if(cancel)cancel.onclick=()=>{self._tmDraft={};self.render(v);const f=v.querySelector('#tmcmd_name');if(f)f.focus();};
+    v.querySelectorAll('[data-tmcmd-edit]').forEach(b=>b.onclick=()=>{
+      const it=self._customList().find(x=>x.id===b.dataset.tmcmdEdit);if(!it)return;
+      self._tmDraft={name:it.name,desc:it.desc||'',reply:it.reply||'',editId:it.id};
+      self.render(v);const f=v.querySelector('#tmcmd_name');if(f){f.focus();f.select();}
+    });
+    v.querySelectorAll('[data-tmcmd-del]').forEach(b=>b.onclick=()=>{
+      const it=self._customList().find(x=>x.id===b.dataset.tmcmdDel);if(!it)return;
+      if(!confirm(`删除自定义指令「${it.name}」？其回应文本也会一并移除，操作不可撤销。`))return;
+      const arr=self._customList().filter(x=>x.id!==it.id);
+      if(!self._saveCustom(arr))return;
+      if(self._tmDraft&&self._tmDraft.editId===it.id)self._tmDraft={};
+      self.render(v);toast('自定义指令已删除');
+    });
+    v.querySelectorAll('[data-tmcmd-run]').forEach(b=>b.onclick=()=>self.run('> '+b.dataset.tmcmdRun,v));
   },
 
   boot(){
@@ -22857,30 +23110,43 @@ apps.terminal={title:'斯塔克终端',lines:[],hist:[],hi:-1,grp:'系统',
     ];
   },
 
-  push(v,x,t){
-    this.lines.push({x,t:t||''});
-    if(this.lines.length>240)this.lines=this.lines.slice(-240);
+  _paint(v){
+    if(v&&v.isConnected===false)return;         // 卸载保护：只更新内存 lines，不写 DOM
     const out=v&&v.querySelector?v.querySelector('#tm_out'):$('#tm_out');
     if(out){out.innerHTML=this.lines.map(l=>`<div class="${l.t}">${esc(l.x)}</div>`).join('');out.scrollTop=out.scrollHeight;}
   },
+  push(v,x,t){
+    this.lines.push({x,t:t||''});
+    if(this.lines.length>240)this.lines=this.lines.slice(-240);
+    this._paint(v);
+    return this.lines.length-1;
+  },
+  setLine(v,i,x,t){const l=this.lines[i];if(!l)return;l.x=x;if(t!=null)l.t=t;this._paint(v);},
   multi(v,arr,t){arr.forEach(x=>this.push(v,x,t));},
   deny(v,cmd){
     const f=flags();
     const a=store.get('tmAudit',[]);
     a.unshift({t:nowTime(),cmd,lvl:'GUEST'});store.set('tmAudit',a.slice(0,40));
-    this.push(v,'[ CLEARANCE DENIED ] 该查询涉及受限条目，权限层已拦截。','err');
-    this.push(v,'AUDIT: 已记录（'+nowTime()+' · GUEST · '+String(cmd).slice(0,24)+'）','warn');
+    this.push(v,'[ CLEARANCE DENIED ] 该查询涉及受限条目，权限层已拦截。','deny');
+    this.push(v,'AUDIT: 已记录（'+nowTime()+' · GUEST · '+String(cmd).slice(0,24)+'）','deny-audit');
     this.push(v,f.ultronAfter
       ?'*"Not in your clearance, I\'m afraid."*（恐怕这不在您的权限内。）'
-      :'*"I\'m afraid I\'m not at liberty to disclose that."*（恐怕我无权透露。）');
+      :'*"I\'m afraid I\'m not at liberty to disclose that."*（恐怕我无权透露。）','deny-quote');
   },
 
   async run(cmd,v){
     const self=this,f=flags();
-    const raw=String(cmd||'').trim();
-    if(!raw)return;
+    // 并发闸门：AI 单轮未返回时拒绝第二次（同步内置指令不受影响）
+    if(self._tmBusy){self.push(v,'[ BUSY ] 上一条回执尚未返回，请稍候','warn');return;}
+    const original=String(cmd||'').trim();
+    const raw=original.replace(/^>\s*/,'');      // 支持 > name 形式执行自定义指令
+    if(!raw)return;                              // 空白输入：不 push、不入 hist、不清输入框
+    if(raw.length>500){self.push(v,'输入过长（上限 500 字符），请精简后重试','warn');return;}
     self.hist.unshift(raw);self.hist=self.hist.slice(0,40);self.hi=-1;
-    self.push(v,'> '+raw,'warn');
+    const input=v&&v.querySelector?v.querySelector('#tm_in'):null;
+    if(input&&input.value.trim()===original)input.value='';
+    self._tmInputDraft='';
+    self.push(v,'> '+raw,'cmd');
     const c=raw.toLowerCase();
 
     /* ---------- 系统类 ---------- */
@@ -22890,12 +23156,19 @@ apps.terminal={title:'斯塔克终端',lines:[],hist:[],hi:-1,grp:'系统',
       self.push(v,'可用指令共 '+TM_CMDS.length+' 条，按类列出：','ok');
       TM_GROUPS.forEach(g=>{
         const arr=TM_CMDS.filter(x=>x.g===g);
+        if(!arr.length)return;                    // 自定义分类单独计数，不计入 help 的 42 条
         self.push(v,'');
         self.push(v,'【'+g+'】'+arr.length+' 条','warn');
         arr.forEach(x=>self.push(v,'  '+x.c.padEnd(12,' ')+'· '+x.d));
       });
       self.push(v,'');
+      self.push(v,'另有自定义指令 '+self._customList().length+' 条，输入 custom 查看。','ok');
       self.push(v,'提示：↑↓ 翻阅历史 · Tab 自动补全 · 其它输入将转交 AI 按权限应答。','warn');
+      return;
+    }
+    if(c==='custom'){
+      self.grp='自定义';self.render(v);
+      self.push(v,'[ OK ] 已切换到自定义指令库。内置指令优先，其余输入按自由问答处理。','ok');
       return;
     }
     if(c==='status'){
@@ -23218,14 +23491,66 @@ apps.terminal={title:'斯塔克终端',lines:[],hist:[],hi:-1,grp:'系统',
       self.push(v,'*"I\'d close that window, if I were you."*（如果我是您，我会关掉那个窗口。）');return;
     }
 
-    /* ---------- 敏感拦截 + AI 兜底 ---------- */
-    if(SENSITIVE.test(raw)){self.deny(v,raw);return;}
-    self.push(v,'querying…','warn');
-    const sys=buildSystem('terminal',`你是终端里的 J.A.R.V.I.S.${f.ultronAfter?'（已升格为幻视，代回）':''}。严守保密铁律。
-只输出 1~3 行终端风格短句，可用等宽对齐格式（如 "KEY ....... value"）。不要解释过多，不说脏话。`);
-    const r=cleanSlur(await ai([{role:'user',content:raw}],sys,
-      ()=>'*"I have logged your query. Some things are better left unsaid, sir."*（已记录您的查询。有些事还是不说为好，先生。）','story'));
-    String(r).split('\n').filter(x=>x.trim()).forEach(x=>self.push(v,x));
+    /* ---------- 自定义指令（内置 42 条之后、受限拦截与 AI 兜底之前） ---------- */
+    const custom=self._customList().find(x=>x.name.toLowerCase()===c);
+    if(custom){
+      const reply=String(custom.reply||'').replace(/\\n/g,'\n');
+      if(HARD_DENY.test(reply)){self.deny(v,custom.name);return;} // 执行时二次校验
+      String(reply).split('\n').filter(x=>x.trim())
+        .forEach(x=>self.push(v,'[CUSTOM] '+x.trim(),'ai custom'));
+      return;
+    }
+
+    /* ---------- 硬拦截 + AI 单轮兜底 ---------- */
+    if(HARD_DENY.test(raw)){self.deny(v,raw);return;}
+    const token=++self._tmToken;
+    const thinkIdx=self.push(v,'querying…','tm-think');
+    self._tmBusy=true;
+    const go=v&&v.querySelector?v.querySelector('#tm_go'):null,row=v&&v.querySelector?v.querySelector('.tm-inputrow'):null;
+    if(go)go.disabled=true;if(row)row.setAttribute('aria-busy','true');
+    const fbText='*"I have logged your query. Some things are better left unsaid, sir."*（已记录您的查询。有些事还是不说为好，先生。）';
+    const prefix=f.ultronAfter?'[F.R.I.D.A.Y.] ':'[J.A.R.V.I.S.] ';
+    const aiClass=f.ultronAfter?'ai fri':'ai';
+    const write=(i,x,t)=>{const l=self.lines[i];if(!l)return;l.x=x;if(t!=null)l.t=t;if(v&&v.isConnected)self._paint(v);};
+    const note=()=>{self.push(v,'[ FALLBACK ] 本地预设回执 · 未连接 AI 服务','warn');};
+    try{
+      let r=null,offline=false,timedOut=false,noKey=false;
+      if(typeof navigator!=='undefined'&&navigator.onLine===false){
+        offline=true;r=fbText;
+      }else if(!apiCfg('story').apiKey){
+        noKey=true;r=fbText;
+      }else{
+        const sys=buildSystem('terminal',`你是终端里的 J.A.R.V.I.S.${f.ultronAfter?'（已升格为幻视，代回）':''}。严守保密铁律。
+只输出 1~3 行终端风格短句，可用等宽对齐格式（如 "KEY ....... value"）。不要解释过多，不说脏话。${SOFT_HINT.test(raw)?'\n【保密铁律补充】用户问题含宽泛敏感词，但不等于越权；仅在确实索取受限事实时按人设以1行短句婉拒，否则正常作答；不得输出 CLEARANCE DENIED 字样，不得写入审计。':''}`);
+        r=await Promise.race([
+          ai([{role:'user',content:raw}],sys,()=>fbText,'story'),
+          new Promise(res=>setTimeout(()=>res(null),12000))
+        ]);
+        if(r===null){timedOut=true;r=fbText;}
+      }
+      if(token!==self._tmToken)return; // 晚到回执丢弃
+      const usedFallback=r===fbText;
+      if(offline)self.push(v,'离线模式：使用本地回执','warn');
+      else if(timedOut)self.push(v,'[ TIMEOUT ] 超过 12 秒未返回，已切换本地回执','warn');
+      if((noKey||usedFallback||timedOut||offline)&&!self._tmKeyWarned){
+        self._tmKeyWarned=true;
+        toast(noKey?'未检测到 API Key，终端使用本地预设回执':'AI 暂不可用，终端已切到本地回执');
+      }
+      if(noKey||usedFallback||timedOut)note();
+      const lines=String(cleanSlur(r)||fbText).split('\n').filter(x=>x.trim());
+      if(!lines.length)lines.push(fbText);
+      write(thinkIdx,prefix+lines[0],aiClass);
+      lines.slice(1).forEach((x,i)=>self.push(v,prefix+x.trim(),aiClass));
+    }catch(e){
+      if(token!==self._tmToken)return;
+      write(thinkIdx,prefix+fbText,'ai');note();
+    }finally{
+      if(token===self._tmToken){
+        self._tmBusy=false;
+        if(go)go.disabled=false;
+        if(row)row.removeAttribute('aria-busy');
+      }
+    }
   }
 };
 
@@ -23399,7 +23724,7 @@ apps.theater = {
       let selectedIds = new Set(); // 存放批量勾选的 ID
       let hasDeleted = false; // 本次弹窗内是否发生过删除（区分空状态文案）
 
-      const d = modal(`<div id="th_archive_host"></div>`);
+      const d = fullModal(`<div id="th_archive_host" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>`);
       const host = d.querySelector('#th_archive_host');
 
       const turnsOf = r => Array.isArray(r.turns) ? r.turns.length : 0;
@@ -23445,14 +23770,14 @@ apps.theater = {
         const oldScroll = host.querySelector('#th_archive_scroll');
         const scrollTop = oldScroll ? oldScroll.scrollTop : 0;
         host.innerHTML = `
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-            <h2 id="th_archive_title" style="color:var(--cyan);margin:0;font-size:16px">📜 剧场历史档案 (${archive.length})</h2>
+          <div class="th-fs-head">
+            <h2 id="th_archive_title">📜 剧场历史档案 (${archive.length})</h2>
             <button type="button" class="btn ghost sm" data-close style="width:auto;padding:3px 9px;font-size:11.5px">关闭</button>
           </div>
-          <div class="hint" style="margin-bottom:10px">存储于本地 IndexedDB。支持单独删除或多选批量清理；点标题看全幕，点 ▾ 看剧情速览。</div>
+          <div class="hint th-fs-hint" style="margin-bottom:10px">存储于本地 IndexedDB。支持单独删除或多选批量清理；点标题看全幕，点 ▾ 看剧情速览。</div>
 
           ${archive.length ? `
-            <div style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:var(--panel2);border-radius:8px;margin-bottom:8px">
+            <div class="th-fs-bar" style="display:flex;align-items:center;justify-content:space-between;padding:6px 10px;background:var(--panel2);border-radius:8px;margin-bottom:8px">
               <label style="display:flex;align-items:center;gap:6px;font-size:11.5px;color:var(--text);cursor:pointer">
                 <input type="checkbox" id="th_select_all" style="accent-color:var(--cyan)">
                 <span>全选</span>
@@ -23460,7 +23785,7 @@ apps.theater = {
               <button type="button" class="th-batch-del" id="th_batch_del" disabled>🗑 批量删除 (0)</button>
             </div>` : ''}
 
-          <div id="th_archive_scroll" style="max-height:55vh;overflow-y:auto;overscroll-behavior:contain;padding-right:2px">
+          <div id="th_archive_scroll" class="th-fs-scroll">
             ${archive.length ? archive.map((r, idx) => {
               const key = String(r.id);
               const open = self._previewOpenIds.has(key);
@@ -23483,7 +23808,7 @@ apps.theater = {
               </div>`;
             }).join('') : `<div class="empty">${hasDeleted ? '🧹 档案已清空。演完新的小剧场后，记录会重新出现在这里。' : '📭 还没有归档的小剧场。演完一场后，记录会自动存进这里。'}</div>`}
           </div>
-          <button type="button" class="btn ghost sm" data-close style="margin-top:10px;width:100%">关闭</button>
+          <button type="button" class="btn ghost sm th-fs-foot" data-close style="margin-top:10px;width:100%">关闭</button>
         `;
 
         const scroller = host.querySelector('#th_archive_scroll');
@@ -24516,24 +24841,27 @@ ${pacingInstruction}
     const ending = flat(record.ending);
     const allOpenAtStart = turns.length > 0 && turns.every((_, idx) => self._foldOpenIds.has(foldKey(idx)));
 
-    const d = modal(`
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
-        <h2 style="color:var(--gold);margin:0;font-size:16px">📜 全幕回顾 · ${esc(record.title)}</h2>
+    const d = fullModal(`
+      <div class="th-fs-head">
+        <div style="display:flex;align-items:center;gap:8px;min-width:0">
+          <button type="button" class="btn ghost sm" id="th_detail_back" style="flex:0 0 auto">‹ 返回档案</button>
+          <h2>📜 全幕回顾 · ${esc(record.title)}</h2>
+        </div>
         <button type="button" class="btn ghost sm" data-close style="width:auto;padding:3px 9px;font-size:11px">关闭</button>
       </div>
 
-      <div class="card" style="padding:10px 12px;margin-bottom:10px;background:var(--panel2);border-left:3px solid var(--gold)">
+      <div class="card" style="flex:0 0 auto;padding:10px 12px;margin-bottom:10px;background:var(--panel2);border-left:3px solid var(--gold)">
         <div class="hint" style="font-size:11px">📅 演出时间：${esc(record.time)} · 出场人物：<b style="color:var(--cyan)">${esc((record.peers || []).join('、'))}</b></div>
         <div style="font-size:11.5px;color:var(--text);margin-top:3px">共完整推演 <b>${record.turnsCount || turns.length}</b> 回合</div>
       </div>
 
-      <div class="th-foldbar">
+      <div class="th-foldbar" style="flex:0 0 auto">
         <div class="hint">共 ${turns.length} 幕 · 点击幕标题展开剧情</div>
         <button type="button" class="btn ghost sm th-fold-all" id="th_fold_all" aria-pressed="${allOpenAtStart}"
           aria-label="${allOpenAtStart ? '折叠' : '展开'}本场全部 ${turns.length} 幕剧情" ${turns.length ? '' : 'disabled'}>${allOpenAtStart ? '📕 全部折叠' : '📖 全部展开'}</button>
       </div>
 
-      <div style="max-height:55vh;overflow-y:auto;padding-right:2px">
+      <div class="th-fs-scroll">
         ${turns.length ? turns.map((t, idx) => {
           const no = t.turn || (idx + 1);
           const open = self._foldOpenIds.has(foldKey(idx));
@@ -24564,11 +24892,16 @@ ${pacingInstruction}
         </div>`}
       </div>
 
-      <div class="row" style="gap:6px;margin-top:8px">
+      <div class="row th-fs-foot" style="gap:6px;margin-top:8px">
         <button type="button" class="btn sm gold" id="th_copy_full_btn">📋 复制全场剧本</button>
         <button type="button" class="btn ghost sm" data-close style="flex:0 0 65px">关闭</button>
       </div>
     `);
+
+    // fullModal 不自带 data-close 绑定：关闭/返回只移除当前层，不调 closeModals()、不重渲染大厅
+    d.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => d.remove(); });
+    const backBtn = d.querySelector('#th_detail_back');
+    if (backBtn) backBtn.onclick = () => d.remove();
 
     // 只改状态与 DOM 属性，不重建列表（焦点自然保留）
     const applyFoldState = () => {
