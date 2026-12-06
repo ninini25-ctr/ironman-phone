@@ -2566,9 +2566,110 @@ body.theme-light .toast.err{border-color:var(--red);box-shadow:0 8px 24px rgba(1
 .th-fold-head:focus-visible,.th-arch-toggle:focus-visible,.th-arch-main:focus-visible,
 .th-del:focus-visible,.th-batch-del:focus-visible,.th-fold-all:focus-visible,
 .th-arch-item input:focus-visible,.th-desc-toggle:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}
+/* ===== v9.7 · 小剧场进行中状态卡 / 四态徽标 / 存读档 / 防覆盖确认 =====
+   仅做布局与状态修饰；颜色一律沿用主题变量或 color-mix 语义变量，
+   不写死 HEX、不新增 body.theme-light 硬编码色块、不写死 px 字号。 */
+:root{
+  --th-live-bg:color-mix(in srgb,var(--gold) 6%,var(--panel));
+  --th-slot-auto-bg:color-mix(in srgb,var(--cyan) 6%,var(--panel));
+  --th-slot-manual-bg:color-mix(in srgb,var(--gold) 4%,var(--panel));
+  --th-badge-ok-bg:color-mix(in srgb,var(--green) 10%,transparent);
+  --th-badge-err-bg:var(--th-danger-soft);
+  --th-badge-auto-bg:color-mix(in srgb,var(--cyan) 10%,transparent);
+}
+/* —— 状态卡：金左条 + 金描边 + 极淡暖底，与白卡形成层级差；无光晕/渐变/额外大留白 —— */
+.th-live{position:relative;min-width:0;border:1.5px solid var(--gold);border-left:3px solid var(--gold);
+  background:var(--th-live-bg);border-radius:var(--ui-radius);padding:12px;margin-bottom:12px;}
+.th-live-badges{display:flex;align-items:center;justify-content:space-between;gap:8px;flex-wrap:wrap;min-width:0;}
+.th-badge-slot{display:inline-flex;align-items:center;min-width:0;}
+.th-live-title{min-width:0;margin-top:8px;font:700 var(--fs-lg)/1.35 var(--font-serif);color:var(--text);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.th-live-act{margin-top:4px;font-family:var(--font-mono);font-size:var(--fs-sm);color:var(--gold);}
+.th-live-dots{display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:8px 0 2px;}
+.th-dot{flex:0 0 auto;width:7px;height:7px;border-radius:50%;border:1px solid var(--gold);
+  transition:background .2s var(--th-ease),border-color .2s var(--th-ease);}
+.th-dot.is-done,.th-dot.is-now{background:var(--gold);}
+.th-dot.is-now{border-width:2px;}
+.th-dot.is-todo{background:transparent;}
+.th-live-bar{height:4px;margin:10px 0 2px;border-radius:2px;background:var(--panel2);overflow:hidden;}
+.th-live-bar>span{display:block;height:100%;background:var(--gold);transition:width .2s var(--th-ease);}
+.th-live-peers,.th-live-time{min-width:0;margin-top:4px;font-size:var(--fs-xs);color:var(--muted);
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.th-live-time{font-family:var(--font-mono);text-align:right;}
+.th-live .th-desc.th-live-desc{margin-top:6px;-webkit-line-clamp:2;line-clamp:2;font-size:var(--fs-xs);color:var(--text);}
+.th-live-actions{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;}
+.th-live-actions .btn.gold{min-height:40px;flex:1 1 auto;}
+.th-live-actions .btn.ghost.sm{min-height:40px;flex:0 0 auto;}
+.th-live-actions .th-del{min-height:32px;flex:0 0 auto;}
+.th-live-ended{display:flex;align-items:center;gap:8px;flex-wrap:wrap;min-width:0;margin-bottom:12px;
+  padding:8px 10px;border:1px solid var(--line);border-radius:var(--ui-radius);background:var(--panel2);
+  font-size:var(--fs-xs);color:var(--muted);}
+.th-entry-row .btn{min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+/* —— 自动保存四态徽标（严格互斥：err > warn > pending > ok；图标 + 文字双通道）—— */
+.th-badge{display:inline-flex;align-items:center;gap:4px;min-height:32px;padding:0 8px;
+  border-radius:8px;border:1px solid var(--line);font-family:var(--font-mono);font-size:var(--fs-2xs);
+  white-space:nowrap;line-height:1;transition:background .2s var(--th-ease),border-color .2s var(--th-ease),color .2s var(--th-ease);}
+.th-badge--save.is-ok{background:var(--th-badge-ok-bg);border-color:color-mix(in srgb,var(--green) 32%,transparent);color:var(--green);}
+.th-badge--save.is-err{background:var(--th-badge-err-bg);border-color:var(--th-danger-line);color:var(--th-danger-text);cursor:pointer;}
+.th-badge--save.is-pending{background:var(--panel2);border-color:var(--line);color:var(--muted);} /* 静态、不旋转 */
+.th-badge--warn{background:var(--th-badge-auto-bg);border-color:color-mix(in srgb,var(--cyan) 36%,transparent);color:var(--cyan);}
+.th-badge--warn.th-badge--once{animation:thFadeIn .18s var(--th-ease);} /* 仅首次出现播一次、不循环 */
+.toast.cyan{border-color:var(--cyan);}
+/* —— 存读档全屏弹窗：自动档 cyan / 手动槽 gold —— */
+.th-fs-head-l{display:flex;align-items:center;gap:8px;min-width:0;flex-wrap:wrap;}
+.th-slot-group{margin-bottom:14px;}
+.th-slot-group-head{display:flex;align-items:center;gap:8px;margin-bottom:8px;
+  font-size:var(--fs-sm);font-weight:700;color:var(--cyan);}
+.th-slot-group--manual .th-slot-group-head{color:var(--gold);}
+.th-slot-card{min-width:0;margin-bottom:8px;padding:10px 12px;border:1px solid var(--line);
+  border-radius:var(--ui-radius);background:var(--panel);}
+.th-slot-card--auto{border-color:color-mix(in srgb,var(--cyan) 34%,var(--line));background:var(--th-slot-auto-bg);}
+.th-slot-card--manual{border-color:color-mix(in srgb,var(--gold) 30%,var(--line));background:var(--th-slot-manual-bg);}
+.th-slot-card.is-empty{border-style:dashed;background:var(--panel2);}
+.th-slot-top{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:var(--fs-xs);color:var(--text);}
+.th-slot-time{margin-left:auto;font-family:var(--font-mono);font-size:var(--fs-2xs);color:var(--muted);}
+.th-slot-title,.th-slot-meta,.th-slot-desc{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+.th-slot-title{margin-top:6px;font:700 var(--fs-sm)/1.4 var(--font-serif);color:var(--text);}
+.th-slot-meta{margin-top:3px;font-size:var(--fs-2xs);color:var(--muted);}
+.th-slot-desc{margin-top:4px;white-space:normal;display:-webkit-box;-webkit-box-orient:vertical;
+  -webkit-line-clamp:2;line-clamp:2;font-size:var(--fs-xs);color:var(--text);}
+.th-slot-empty{margin-top:6px;font-size:var(--fs-xs);color:var(--muted);}
+.th-slot-ops{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:10px;}
+.th-slot-ops .btn{min-height:40px;}
+.th-slot-ops .th-del{min-height:32px;}
+.th-slot-ops .btn:disabled,.th-slot-ops .th-del:disabled{opacity:.4;cursor:not-allowed;}
+.th-slot-mirror{margin-top:8px;padding:6px 8px;border:1px dashed var(--line);border-radius:8px;
+  font-family:var(--font-mono);font-size:var(--fs-2xs);color:var(--muted);}
+.th-slot-wipe{margin-top:14px;padding-top:12px;border-top:1px solid var(--line);}
+.th-slot-wipe .hint{margin-top:6px;font-size:var(--fs-2xs);color:var(--muted);line-height:1.7;}
+/* —— 防覆盖确认：三级文案 + 危险按钮竖排下方（不整屏红、不用原生 confirm）—— */
+.th-confirm-body{border-color:color-mix(in srgb,var(--gold) 30%,var(--line));line-height:1.8;}
+.th-confirm-l1{font-size:var(--fs-sm);color:var(--text);}
+.th-confirm-l2{margin-top:6px;font-family:var(--font-mono);font-size:var(--fs-xs);color:var(--gold);}
+.th-confirm-l3{margin-top:6px;font-size:var(--fs-xs);color:var(--muted);}
+.th-confirm-danger{display:flex;flex-direction:column;gap:8px;margin-top:10px;}
+.th-confirm-danger .btn{min-height:40px;width:100%;}
+/* —— 键盘可达性：所有新增可点元素 focus-visible，禁止 outline:none —— */
+.th-live button:focus-visible,.th-live-ended button:focus-visible,#th_slots_entry:focus-visible,
+.th-badge:focus-visible,.th-slot-card button:focus-visible,.th-slot-wipe .th-del:focus-visible,
+.th-confirm-danger button:focus-visible,.th-fs-head [data-close]:focus-visible,
+.th-fs-foot [data-close]:focus-visible{outline:2px solid var(--cyan);outline-offset:2px;}
+/* —— 窄屏 360/430px：无横向滚动、按钮文字不折行、时间移到第二行右对齐 —— */
+@media(max-width:380px){
+  .th-live{padding:10px;}
+  .th-live-actions{gap:6px;}
+  .th-live-actions .btn.gold{flex:1 1 100%;}
+  .th-live-time{text-align:right;width:100%;}
+  .th-slot-time{margin-left:0;width:100%;text-align:right;}
+  .th-entry-row{flex-wrap:wrap;}
+  .th-entry-row .btn{flex:1 1 100%;}
+}
 @media(prefers-reduced-motion:reduce){
   .th-fold,.th-fold-arrow,.th-fold-body,.th-arch-item,.th-arch-toggle,.th-arch-caret,
-  .th-arch-preview,.th-del,.th-batch-del,.th-desc-toggle,.th-desc{transition:none !important;animation:none !important;}
+  .th-arch-preview,.th-del,.th-batch-del,.th-desc-toggle,.th-desc,
+  .th-live,.th-live-dots,.th-dot,.th-live-bar,.th-badge,.th-badge--warn,.th-badge--once,
+  .th-slot-group,.th-slot-card,.th-slot-card--auto,.th-slot-card--manual,
+  .th-slot-desc,.th-confirm-body{transition:none !important;animation:none !important;}
 }
 /* ===== 全屏 · 桌面图标区留白修复 ===== */
 body.fullscreen #home .grid{flex:0 0 auto !important;min-height:0;padding:6px 0 0;}
@@ -3941,10 +4042,225 @@ const store = {
   _idbReady: false,
   _initPromise: null,
   _deletedFp: new Set(), // 记录用户主动删除的废案指纹，禁止再次被意外打捞
+
+  /* ===== v9.8 存储根治 · 全量键迁入 IndexedDB ===============================
+     裁决：所有「会持续增长 / 剧情 / 历史 / 进行中会话」类存档键，一律以
+     IndexedDB 为唯一主存（容量大、不受 localStorage 5MB 限制），localStorage
+     仅作同步读取镜像与崩溃兜底，绝不允许「只写 localStorage」。
+     旧版只把 18 个键列入 _bigKeys，导致 dateSession（约饭进行中）、groupMsgs、
+     mails、news、wl_anchors、ftHistory、capsules 等大量存档只落在 localStorage：
+     一旦容量溢出即被静默瘦身或写入失败，刷新后又从旧 IDB 值恢复，出现「记录消失」。
+     ==================================================================== */
   _bigKeys: new Set([
-    'chats', 'posts', 'state', 'wl_slots', 'date_slots', 'dateHistory', 
-    'profileSlots', 'memories', 'memWorldline', 'diary', 'notes', 'wtree', 'parallelSnaps', 'theater_slots'
+    // —— 原有大容量键 ——
+    'chats', 'posts', 'state', 'wl_slots', 'date_slots', 'dateHistory',
+    'profileSlots', 'memories', 'memWorldline', 'diary', 'notes', 'wtree', 'parallelSnaps', 'theater_slots',
+    'theaterSession', 'theater_auto', 'theater_meta',
+    // —— v9.8 补迁：约饭（进行中会话此前完全只写 localStorage，是「记录消失」主因之一）——
+    'dateSession',
+    // —— v9.8 补迁：社交 / 通讯历史 ——
+    'groupMsgs', 'mails', 'news', 'newsClips', 'newsLetters', 'ftHistory', 'heartVoices',
+    'socialCommentCount', 'chatAutoLastCount',
+    // —— v9.8 补迁：世界线剧情与锚点 ——
+    'wl_anchors', 'worldEvents', 'envlog', 'tmAudit', 'eventCooldown', 'calFired',
+    'dynamicMilestoneQuests', 'affMilestones', 'userRelations',
+    // —— v9.8 补迁：剧场剧本与解锁 ——
+    'theaterDone', 'theaterLog', 'theaterUnlocked', 'theaterHiddenQuests',
+    // —— v9.8 补迁：日记 / 便签 / 时间胶囊 / 策略 ——
+    'diaryDraft', 'ntSticky', 'ntTodo', 'capsules', 'strategy',
+    // —— v9.8 补迁：世界书 / 斯塔克工业议程 ——
+    'wbExtra', 'wbOverrides', 'academy', 'academySession', 'academy_slots', 'academyLog',
+    // —— v9.8 补迁：战甲 / 商城 / 资产 / 日历 ——
+    'armor', 'suitTune', 'labItems', 'stock', 'wealth', 'userWallet',
+    'emInventory', 'emCustomCats', 'emExtraGoods',
+    'calendar', 'anniversaries', 'customHolidays',
+    // —— v9.8 补迁：其它剧情向配置 ——
+    'userRules', 'memSettings', 'avScenes', 'mzPlaylists', 'tuner_memos', 'arcadeProgressV3',
+    // —— v9.8 补迁：用户创作 / 可增长列表（自定义地点、指令库、黑名单等）——
+    'dt_custom_places', 'dt_custom_trends', 'tmCustomCmds', 'kit_unlocked_recipes',
+    'musicLiked', 'blacklist', 'wlWords', 'newsTips', 'proactive_guard', 'wl_anchor_pinned_id',
+    // —— v9.8 补迁：经封装方法写入的核心存档（字面量扫描易漏）——
+    'profile', 'contacts', 'cfg'
   ]),
+  // v9.7：剧场键集合——initStorage 预热时逐键按版本戳取最新，禁止无条件用旧 IDB 盖掉更新的 localStorage
+  _thKeys: new Set(['theaterSession', 'theater_auto', 'theater_meta', 'theater_slots']),
+
+  // v9.8：镜像时间戳表（存于 so__store_mtimes）。冷启动据此判断「IDB 主存」与
+  // 「localStorage 镜像」谁更新，彻底根治「旧 IDB 值盖掉新镜像」导致的记录回退。
+  MT_KEY: 'so__store_mtimes',
+  _mtimes: {},
+  // v9.8：串行写入队列 + 失败登记（绝不静默、绝不清 _mem）
+  _wq: Promise.resolve(),
+  _lastWrite: null,
+  _writeFail: new Set(),
+  _mirrorFail: new Set(),
+  _lastWarnAt: 0,
+  _onWriteFail: null,
+
+  // 版本戳：saveTime > turn > schemaVer。槽位数组取「最晚保存 / 最大幕」聚合值
+  thStamp(v) {
+    if (!v || typeof v !== 'object') return [0, 0, 0];
+    if (Array.isArray(v)) {
+      let st = 0, tn = 0, sv = 0;
+      v.forEach(s => {
+        if (!s) return;
+        const x = s.session || s;
+        st = Math.max(st, Number(s.saveTime) || 0, Number(x.saveTime) || 0);
+        tn = Math.max(tn, Number(x.turn) || 0);
+        sv = Math.max(sv, Number(x.schemaVer) || 0);
+      });
+      return [st, tn, sv];
+    }
+    return [Number(v.saveTime) || 0, Number(v.turn) || 0, Number(v.schemaVer) || 0];
+  },
+  // 取版本戳更新者；完全相等时优先 a（IDB 主存）。undefined 视作「无候选」
+  thPickNewer(a, b) {
+    if (a === undefined || a === null) return b;
+    if (b === undefined || b === null) return a;
+    const A = this.thStamp(a), B = this.thStamp(b);
+    for (let i = 0; i < 3; i++) { if (A[i] !== B[i]) return A[i] > B[i] ? a : b; }
+    return a;
+  },
+
+  /* ===== v9.8 通用持久化协调器 ==========================================
+     · 同步：_mem 全量保留 + localStorage 镜像写入 + 镜像时间戳登记
+     · 异步：串行队列写 IDB 主存，db.get 回读比对内容指纹才认定成功
+     · 任一层失败都【不清 _mem】，登记失败并节流弹出可见告警（不再静默）
+     · persist() 供「归档 / 删除」等关键操作 await 后据实返回 boolean
+     · forget() 四层同步清除，杜绝「清空后又从 IDB 复活」的幽灵数据
+     ==================================================================== */
+  cloneVal(v) { try { return JSON.parse(JSON.stringify(v)); } catch (_) { return v; } },
+  fpVal(v) { try { return JSON.stringify(v === undefined ? null : v); } catch (_) { return String(v); } },
+
+  loadMtimes() {
+    try {
+      const o = JSON.parse(localStorage.getItem(this.MT_KEY) || '{}');
+      this._mtimes = (o && typeof o === 'object' && !Array.isArray(o)) ? o : {};
+    } catch (_) { this._mtimes = {}; }
+    return this._mtimes;
+  },
+  saveMtimes() { try { localStorage.setItem(this.MT_KEY, JSON.stringify(this._mtimes)); } catch (_) {} },
+
+  // 内容量启发式：旧数据没有时间戳时，取「更全」的候选（数组取更长、对象取键更多）
+  pickFuller(a, b) {
+    if (Array.isArray(a) && Array.isArray(b)) return a.length >= b.length ? a : b;
+    if (a && b && typeof a === 'object' && typeof b === 'object') {
+      const ka = Object.keys(a).length, kb = Object.keys(b).length;
+      return ka >= kb ? a : b;
+    }
+    return a; // 平手取 IDB 主存
+  },
+  // 冷启动取最新：优先写入时间戳；旧版数据无镜像戳时按内容量兜底
+  pickFresh(k, idbVal, idbT, lsVal, lsT) {
+    if (idbVal === undefined && lsVal === undefined) return undefined;
+    if (idbVal === undefined) return lsVal;
+    if (lsVal === undefined) return idbVal;
+    const A = Number(idbT) || 0, B = Number(lsT) || 0;
+    // 从 v9.7 及更早版本升级来的数据：localStorage 镜像没有时间戳，而旧 IDB 行
+    // 自带 t。此时【不能】按时间戳比较（会误判旧主存更新、盖掉新镜像），
+    // 改按内容量取更全者，确保升级后第一次冷启动也不会丢记录。
+    if (B === 0 && A > 0) return this.pickFuller(idbVal, lsVal);
+    if (A !== B) return A > B ? idbVal : lsVal;  // 新镜像胜过旧 IDB
+    return this.pickFuller(idbVal, lsVal);
+  },
+
+  // 串行队列：后发入队不丢弃；写后回读校验，据实登记成败
+  enqueueWrite(k, row) {
+    const want = this.fpVal(row.val);
+    this._wq = this._wq.then(async () => {
+      let ok = false;
+      try {
+        await db.put('assets', row);
+        const back = await db.get('assets', 'store_' + k);
+        ok = !!(back && back.val !== undefined && this.fpVal(back.val) === want);
+      } catch (_) { ok = false; }
+      if (ok) this._writeFail.delete(k);
+      else this.reportWriteFail(k);
+      return ok;
+    }).catch(() => { this.reportWriteFail(k); return false; });
+    return this._wq;
+  },
+  reportWriteFail(k) {
+    this._writeFail.add(k);
+    const now = Date.now();
+    if (now - this._lastWarnAt > 20000) {
+      this._lastWarnAt = now;
+      try { toast('⚠ 存档主存写入失败：数据仍完整保留在页面中，请到「设置 → 系统说明与诊断」查看存储状态，暂时不要刷新', 'err'); } catch (_) {}
+    }
+    if (typeof this._onWriteFail === 'function') { try { this._onWriteFail(k); } catch (_) {} }
+  },
+  async flush(timeoutMs) {
+    const done = this._wq.then(() => true);
+    if (!timeoutMs) { await done; return true; }
+    return await Promise.race([done, new Promise(r => setTimeout(() => r(false), timeoutMs))]);
+  },
+  // 关键操作：同步写入并等待本次落盘，据实返回 boolean（失败时调用方保留原数据可重试）
+  async persist(k, v) {
+    this.s(k, v);
+    const p = this._lastWrite;
+    let idbOk = false;
+    if (p) idbOk = !!(await Promise.race([p, new Promise(r => setTimeout(() => r(false), 3000))]));
+    const mirrorOk = !this._mirrorFail.has(k);
+    // 至少一层成功即视为已落盘（冷启动按时间戳取最新，不会丢）；主存单独降级时仍给出可见提示
+    if (mirrorOk && !idbOk) this.reportWriteFail(k);
+    return (idbOk || mirrorOk) && !this._writeFail.has(k);
+  },
+  // 彻底删除一个键：内存 / 镜像 / 时间戳 / IDB 主存四层同步清除
+  forget(k) {
+    delete this._mem[k];
+    delete this._mtimes[k];
+    try { localStorage.removeItem('so_' + k); } catch (_) {}
+    this.saveMtimes();
+    this._writeFail.delete(k);
+    this._mirrorFail.delete(k);
+    if (this._bigKeys.has(k)) {
+      this._wq = this._wq.then(async () => { try { await db.del('assets', 'store_' + k); } catch (_) {} return true; }).catch(() => true);
+    }
+  },
+  // 供设置面板：结构化存储占用报告（localStorage 逐键 / IDB 逐记录 / 浏览器配额）
+  async storageReport() {
+    const enc = (typeof TextEncoder !== 'undefined') ? new TextEncoder() : null;
+    const bytes = s => { try { return enc ? enc.encode(String(s)).length : String(s).length * 2; } catch (_) { return 0; } };
+    const lsItems = [];
+    let lsTotal = 0;
+    try {
+      for (let i = 0; i < localStorage.length; i++) {
+        const k = localStorage.key(i);
+        if (!k || !k.startsWith('so_')) continue;
+        const val = localStorage.getItem(k) || '';
+        const b = bytes(k) + bytes(val);
+        lsTotal += b;
+        const key = k.slice(3);
+        lsItems.push({ k, key, bytes: b, idb: this._bigKeys.has(key), mt: Number(this._mtimes[key]) || 0 });
+      }
+    } catch (_) {}
+    lsItems.sort((a, b) => b.bytes - a.bytes);
+    const idbItems = [];
+    let idbTotal = 0;
+    try {
+      const rows = await db.all('assets');
+      (Array.isArray(rows) ? rows : []).forEach(r => {
+        if (!r) return;
+        let b = 0; try { b = bytes(JSON.stringify(r)); } catch (_) {}
+        idbTotal += b;
+        idbItems.push({ id: String(r.id || ''), bytes: b, t: Number(r.t) || 0, isStore: String(r.id || '').startsWith('store_') });
+      });
+    } catch (_) {}
+    idbItems.sort((a, b) => b.bytes - a.bytes);
+    let quota = 0, usage = 0, persisted = false, estimateOk = false;
+    try {
+      if (navigator.storage && navigator.storage.estimate) {
+        const est = await navigator.storage.estimate();
+        quota = Number(est.quota) || 0; usage = Number(est.usage) || 0; estimateOk = true;
+      }
+      if (navigator.storage && navigator.storage.persisted) persisted = !!(await navigator.storage.persisted());
+    } catch (_) {}
+    return {
+      lsTotal, lsItems, idbTotal, idbItems, quota, usage, persisted, estimateOk,
+      bigKeyCount: this._bigKeys.size, mtimeCount: Object.keys(this._mtimes).length,
+      failed: Array.from(this._writeFail), mirrorFail: Array.from(this._mirrorFail)
+    };
+  },
 
   initStorage() {
     if (this._initPromise) return this._initPromise;
@@ -3953,13 +4269,33 @@ const store = {
         await db.init();
         this._idbReady = true;
 
-        // 1. 先从 IndexedDB 恢复大容量数据到内存缓存
+        // 1. v9.8：从 IndexedDB 主存 + localStorage 镜像恢复【全量键】到内存缓存。
+        //    旧版对非剧场键「无条件用 IDB 盖掉 _mem」，而 db.put 又是 fire-and-forget，
+        //    一旦主存写入滞后 / 失败，冷启动就会用旧 IDB 值覆盖更新的镜像 → 记录回退消失。
+        //    现改为并行读取全部主存行，逐键按「写入时间戳优先、内容量兜底」取最新。
+        this.loadMtimes();
+        // 串行读取而非一次性并发 70 个事务：低端设备上并行事务排队可能触发
+        // db.tx 的 2.5s 超时降级，反而把主存读成 null 造成误判。
+        const idbMap = new Map();
+        for (const k of this._bigKeys) {
+          try { idbMap.set(k, await db.get('assets', 'store_' + k)); } catch (_) { idbMap.set(k, null); }
+        }
         for (const k of this._bigKeys) {
           try {
-            const row = await db.get('assets', 'store_' + k);
-            if (row && row.val !== undefined) {
-              this._mem[k] = row.val;
+            const row = idbMap.get(k);
+            const idbVal = (row && row.val !== undefined) ? row.val : undefined;
+            const idbT = row ? (Number(row.t) || 0) : 0;
+            let lsVal;
+            try { const raw = localStorage.getItem('so_' + k); if (raw !== null) lsVal = JSON.parse(raw); } catch (_) {}
+            const lsT = Number(this._mtimes[k]) || 0;
+            let best;
+            if (this._thKeys.has(k)) {
+              // 剧场仍按版本戳裁决（TH 层自管 qid / turn / saveTime）
+              best = this.thPickNewer(idbVal, lsVal);
+            } else {
+              best = this.pickFresh(k, idbVal, idbT, lsVal, lsT);
             }
+            if (best !== undefined) this._mem[k] = this.cloneVal(best);
           } catch (_) {}
         }
 
@@ -3996,9 +4332,9 @@ const store = {
           }
         } catch (_) {}
 
-        // 4. 恢复卡槽数据
-        const slotsRow = await db.get('assets', 'store_wl_slots');
-        if (slotsRow && Array.isArray(slotsRow.val)) {
+        // 4. 恢复卡槽数据（v9.8：仅当上面裁决未得出候选时兜底，不再无条件用 IDB 覆盖）
+        const slotsRow = idbMap.get('wl_slots');
+        if (!('wl_slots' in this._mem) && slotsRow && Array.isArray(slotsRow.val)) {
           this._mem['wl_slots'] = slotsRow.val;
         }
 
@@ -4059,8 +4395,8 @@ const store = {
       }
     }
 
-    // 内存始终完整保留全量数据
-    try { this._mem[k] = JSON.parse(JSON.stringify(v)); } catch (_) { this._mem[k] = v; }
+    // 内存始终完整保留全量数据（v9.8：任何写入失败都绝不清空这里）
+    try { this._mem[k] = this.cloneVal(v); } catch (_) { this._mem[k] = v; }
 
     // 1. 如果是 state，处理完整历史
     if (k === 'state' && v && Array.isArray(v.history)) {
@@ -4074,14 +4410,22 @@ const store = {
       this._saveFullHistory(v.history, v.runId, allow);
     }
 
-    // 2. 所有关键大容量数据异步写入 IndexedDB
-    if (this._bigKeys.has(k)) {
-      db.put('assets', { id: 'store_' + k, val: v, t: Date.now() }).catch(() => {});
+    const now = Date.now();
+    const big = this._bigKeys.has(k);
+
+    // 2. v9.8：大容量键以 IndexedDB 为【唯一主存】—— 串行队列 + 回读校验 + 失败可见。
+    //    旧版 fire-and-forget（.catch(()=>{})）会静默丢写，是「记录消失」的根因之一。
+    if (big) {
+      this._lastWrite = this.enqueueWrite(k, { id: 'store_' + k, val: this.cloneVal(v), t: now });
     }
 
-    // 3. 写入 localStorage：优先完整保存，仅在真正触发容量溢出时才降级瘦身
+    // 3. 写入 localStorage（同步镜像 / 崩溃兜底；优先完整保存，容量溢出才降级瘦身）
     try {
       localStorage.setItem('so_' + k, JSON.stringify(v));
+      this._mirrorFail.delete(k);
+      // 仅在【完整镜像】写成功时登记时间戳：若镜像被瘦身或丢弃，时间戳保持旧值，
+      // 冷启动会判定 IDB 主存更新，从而取回完整数据，绝不会误把残缺镜像当最新。
+      if (big) { this._mtimes[k] = now; this.saveMtimes(); }
       return true;
     } catch (e) {
       this._emergencySlim();
@@ -4089,18 +4433,23 @@ const store = {
         if (k === 'state' && v) {
           const slimState = { ...v, history: [] };
           localStorage.setItem('so_state', JSON.stringify(slimState));
+          this._mirrorFail.add(k);
           return true;
         }
         if (k === 'wl_slots' && Array.isArray(v)) {
           const slimSlots = v.map(sl => sl ? { ...sl, state: { ...sl.state, story: '', options: '', history: [] } } : null);
           localStorage.setItem('so_wl_slots', JSON.stringify(slimSlots));
+          this._mirrorFail.add(k);
           return true;
         }
-      } catch (e2) {
-        return true;
-      }
+      } catch (e2) { /* 落到下方失败登记 */ }
+      // v9.8：镜像彻底写不下 —— 直接丢弃该键镜像，由 IDB 主存独立承担，
+      // 绝不写入「瘦身版」造成冷启动误把残缺镜像当成最新数据。
+      try { localStorage.removeItem('so_' + k); } catch (_) {}
+      this._mirrorFail.add(k);
+      if (!big) this.reportWriteFail(k);   // 小键没有主存，必须显式告警，不再静默
+      return true;
     }
-    return true;
   },
 
   // 记录并持久化被用户删除的回忆指纹
@@ -4245,13 +4594,31 @@ const store = {
   async getTheaterArchive() {
     try {
       const row = await db.get('assets', 'store_theater_full_archive');
-      return (row && Array.isArray(row.val)) ? row.val : [];
+      if (row && Array.isArray(row.val)) return row.val;
+    } catch (_) {}
+    // v9.7 兜底：主存缺失时读 localStorage 镜像，避免「镜像写成功却读不到」的假成功
+    try {
+      const raw = localStorage.getItem('so_theater_full_archive');
+      const v = raw ? JSON.parse(raw) : null;
+      return Array.isArray(v) ? v : [];
     } catch (_) { return []; }
   },
   async saveTheaterArchive(list) {
+    // v9.7：db.put 恒 resolve undefined（onerror/timeout 也 fin(undefined)），
+    // 必须 db.get 回读比对内容才能据实返回 boolean；localStorage 镜像独立 try。
+    // 至少一层成功=ok，两层皆失败=false（归档失败时 finish 绝不清 LIVE）。
     try {
-      await db.put('assets', { id: 'store_theater_full_archive', val: list, t: Date.now() });
-      return true;
+      const arr = Array.isArray(list) ? list : [];
+      await db.put('assets', { id: 'store_theater_full_archive', val: arr, t: Date.now() });
+      const want = JSON.stringify(arr);
+      let idbOk = false;
+      try {
+        const back = await db.get('assets', 'store_theater_full_archive');
+        idbOk = !!(back && Array.isArray(back.val) && JSON.stringify(back.val) === want);
+      } catch (_) {}
+      let mirrorOk = false;
+      try { localStorage.setItem('so_theater_full_archive', want); mirrorOk = true; } catch (_) {}
+      return idbOk || mirrorOk;
     } catch (_) { return false; }
   },
 
@@ -4284,6 +4651,836 @@ const store = {
 };
 // 立即启动大容量存储池
 store.initStorage();
+
+/* ============================================================
+   v9.7 · 小剧场专用持久化层 TH
+   与全站 store.s() / store.g() / db.put() 的语义彻底解耦（裁决 1）：
+   · db.put 恒 resolve undefined，故写入后必须 db.get 回读比对内容指纹才能
+     据实返回 boolean；localStorage 镜像独立 try。
+   · 至少一层成功 = ok；仅镜像失败 = ok + warn（归入 ok，静默，不新增徽标态）；
+     两层皆失败 = err。任何失败都不清 store._mem（页面内进度不丢）。
+   · 所有写经单一串行 Promise 队列（后发入队不丢弃），可 flush()。
+   · AUTO(系统自动档) 与 MANUAL[5](玩家手动槽) 铁律隔离，互不相碰。
+   · 恢复协调器：候选带版本戳，在「可解析 + 同 qid」集合里取最新胜出回填 _mem。
+   ============================================================ */
+const TH = {
+  SCHEMA: 2,
+  K_LIVE: 'theaterSession',
+  K_AUTO: 'theater_auto',
+  K_META: 'theater_meta',
+  K_MANUAL: 'theater_slots',
+  ID_ARCHIVE: 'store_theater_full_archive',
+  BADGE_MIN_MS: 420,           // E1/E4：pending 最短显示阈值，阈值内完成静默直连 ok
+  _q: Promise.resolve(),
+  _pendingCount: 0,
+  _mirrorWarn: false,          // E5：主存成功/镜像失败，仅存读档弹窗内提示
+  _failStreak: 0,
+  _errToasted: false,
+  _viewState: null,
+  _recovered: false,
+  _warnConsumed: false,        // E3：离开主页再回来不重播
+  _badge: { state: 'ok', time: 0, label: '✓ 已自动保存', recoverKind: '' },
+  _onBadge: null,
+  _lastWrite: null,
+
+  clone(v) { try { return JSON.parse(JSON.stringify(v)); } catch (_) { return v; } },
+  fp(v) { try { return JSON.stringify(v === undefined ? null : v); } catch (_) { return String(v); } },
+  stamp(v) {
+    if (!v || typeof v !== 'object') return [0, 0, 0];
+    if (Array.isArray(v)) {
+      let st = 0, tn = 0, sv = 0;
+      v.forEach(s => { if (!s) return; const x = s.session || s;
+        st = Math.max(st, Number(s.saveTime) || 0, Number(x.saveTime) || 0);
+        tn = Math.max(tn, Number(x.turn) || 0); sv = Math.max(sv, Number(x.schemaVer) || 0); });
+      return [st, tn, sv];
+    }
+    return [Number(v.saveTime) || 0, Number(v.turn) || 0, Number(v.schemaVer) || 0];
+  },
+  newer(a, b) {
+    if (a === undefined || a === null) return b;
+    if (b === undefined || b === null) return a;
+    const A = this.stamp(a), B = this.stamp(b);
+    for (let i = 0; i < 3; i++) { if (A[i] !== B[i]) return A[i] > B[i] ? a : b; }
+    return a;
+  },
+  // 可解析 = 能反序列化、是对象、含 qid 与有效正 turn、非 ended
+  validSession(s) {
+    return !!(s && typeof s === 'object' && !Array.isArray(s) && !s.ended
+      && s.qid && Number(s.turn) > 0);
+  },
+  mem(k) { return (k in store._mem) ? store._mem[k] : undefined; },
+  ls(k) { try { const raw = localStorage.getItem('so_' + k); return raw === null ? undefined : JSON.parse(raw); } catch (_) { return undefined; } },
+  readLive() { const m = this.mem(this.K_LIVE); return m !== undefined ? m : this.ls(this.K_LIVE); },
+  readAuto() { const m = this.mem(this.K_AUTO); return m !== undefined ? m : this.ls(this.K_AUTO); },
+  readMeta() { const m = this.mem(this.K_META); return m !== undefined ? m : this.ls(this.K_META); },
+  readManual() { const m = this.mem(this.K_MANUAL) !== undefined ? this.mem(this.K_MANUAL) : this.ls(this.K_MANUAL);
+    if (!Array.isArray(m)) return Array(5).fill(null);
+    const a = m.slice(0, 5); while (a.length < 5) a.push(null); return a; },
+  metaSync() { const m = this.readMeta(); return (m && typeof m === 'object' && !Array.isArray(m)) ? m : {}; },
+  hasPending() { return (this._pendingCount || 0) > 0; },
+
+  /* —— 核心：据实校验写入。返回 {ok, idb, mirror} —— */
+  async write(key, val) {
+    store._mem[key] = this.clone(val);          // 内存始终完整保留，失败绝不清
+    this.invalidate();                          // v9.7：任何写入后主页状态卡必须重算，杜绝旧幕数（缺陷 2a）
+    const row = { id: 'store_' + key, val: this.clone(val), t: Date.now() };
+    const want = this.fp(row.val);
+    let idb = false, mirror = false;
+    try {
+      await db.put('assets', row);
+      const back = await db.get('assets', 'store_' + key);
+      idb = !!(back && back.val !== undefined && this.fp(back.val) === want);
+    } catch (_) { idb = false; }
+    try { localStorage.setItem('so_' + key, JSON.stringify(val)); mirror = true; } catch (_) { mirror = false; }
+    return { ok: idb || mirror, idb, mirror };
+  },
+
+  /* —— 单一串行写入队列：后发入队不丢弃，返回 boolean 结果供 await —— */
+  enqueue(fn) {
+    this._pendingCount = (this._pendingCount || 0) + 1;
+    const timer = setTimeout(() => {
+      if (this._pendingCount > 0 && this._badge.state === 'ok') {
+        this._badge = { state: 'pending', time: Date.now(), label: '⟳ 保存中…', recoverKind: '' };
+        this.emitBadge();
+      }
+    }, this.BADGE_MIN_MS);
+    const p = this._q.then(async () => {
+      try { return await fn(); }
+      catch (e) { console.warn('[TH] queued write failed', e); return false; }
+      finally { clearTimeout(timer); this._pendingCount = Math.max(0, (this._pendingCount || 1) - 1); }
+    });
+    this._q = p.catch(() => false);            // 链不断裂，保留上一条的 boolean 返回值
+    return p;
+  },
+  async flush(timeoutMs) {
+    const done = this._q.then(() => true);
+    if (!timeoutMs) { await done; return true; }
+    return await Promise.race([done, new Promise(r => setTimeout(() => r(false), timeoutMs))]);
+  },
+
+  /* —— 结果汇总 + 四态互斥徽标（E1：err > warn > pending > ok）—— */
+  settle(r1, r2, rMeta, now) {
+    const ok = !!(r1 && r1.ok) && !!(r2 && r2.ok);
+    this._mirrorWarn = ok && !!(((r1 && r1.idb && !r1.mirror)) || ((r2 && r2.idb && !r2.mirror)));
+    if (ok) {
+      this._failStreak = 0; this._errToasted = false;
+      // warn 的消失条件①：下一次成功自动保存（E3）
+      this._badge = { state: 'ok', time: now, label: '✓ 已自动保存', recoverKind: '' };
+    } else {
+      this._failStreak++;
+      this._badge = { state: 'err', time: now, label: '⚠ 保存失败 · 点此重试', recoverKind: '' };
+      if (!this._errToasted) {
+        this._errToasted = true;
+        try { toast(this._failStreak > 1 ? '⚠ 剧场存档失败，进度仍在页面中，请点徽标重试；请暂时不要刷新页面' : '⚠ 剧场存档失败，进度仍在页面中，请点徽标重试', 'err'); } catch (_) {}
+      }
+    }
+    this.emitBadge();
+    return ok;
+  },
+  emitBadge() { if (typeof this._onBadge === 'function') { try { this._onBadge(this._badge); } catch (_) {} } },
+  // E2：恢复成功 → warn（互斥，不设自动消失；E3）
+  setRecovered(kind, turn, slotNo) {
+    let label = '↩ 已从自动存档恢复';
+    if (kind === 'manual') label = '↩ 已从槽位 ' + slotNo + ' 恢复';
+    if (kind === 'repair') label = '↩ 已修复并恢复第 ' + turn + ' 幕';
+    this._badge = { state: 'warn', time: Date.now(), label, recoverKind: kind };
+    this._warnConsumed = false;
+    this.emitBadge();
+  },
+  clearRecovered() {
+    if (this._badge.state === 'warn') {
+      this._badge = { state: 'ok', time: Date.now(), label: '✓ 已自动保存', recoverKind: '' };
+      this.emitBadge();
+    }
+  },
+  hhmm(t) {
+    const d = new Date(Number(t) || Date.now());
+    return String(d.getHours()).padStart(2, '0') + ':' + String(d.getMinutes()).padStart(2, '0');
+  },
+  badgeHtml() {
+    const b = this._badge;
+    let cls, live, text, isErr = false;
+    if (b.state === 'warn') {
+      if (this._warnConsumed) {
+        // E3：一次性语义 —— 离开主页再回来不重播，降级为静默 ok 文案
+        cls = 'th-badge--save is-ok'; live = '';
+        text = '✓ 已自动保存 · ' + this.hhmm(b.time || this.readMetaSafeSaveTime());
+      } else {
+        cls = 'th-badge--warn th-badge--once'; live = ' aria-live="polite" aria-atomic="true"';
+        text = b.label;
+        this._warnConsumed = true;   // 首次出现即消费，thFadeIn 只播一次
+      }
+    } else if (b.state === 'err') {
+      isErr = true; cls = 'th-badge--save is-err'; live = ' aria-live="polite" aria-atomic="true"'; text = b.label;
+    } else if (b.state === 'pending') {
+      cls = 'th-badge--save is-pending'; live = ' aria-live="polite" aria-atomic="true"'; text = b.label;
+    } else {
+      // is-ok：不可点、不弹 toast、不进 aria-live（E1）
+      cls = 'th-badge--save is-ok'; live = '';
+      text = '✓ 已自动保存 · ' + this.hhmm(b.time || this.readMetaSafeSaveTime());
+    }
+    if (isErr) return '<button type="button" class="th-badge ' + cls + '" id="th_badge_retry"' + live + '>' + esc(text) + '</button>';
+    return '<span class="th-badge ' + cls + '"' + live + '>' + esc(text) + '</span>';
+  },
+  readMetaSafeSaveTime() { const m = this.metaSync(); return m.saveTime || Date.now(); },
+  retry() {
+    const s = this.readLive();
+    if (!s || !this.validSession(s)) { try { toast('没有可补存的进行中进度', 'err'); } catch (_) {} return Promise.resolve(false); }
+    return this.saveLive(s, 'retry');
+  },
+
+  /* —— 组合写：LIVE + AUTO + META（每幕推进 / 回退 / 重置 / 恢复后固化）——
+     v9.7 缺陷 2b：所有「待落盘值」在 enqueue 之前构造好并同步 seed 进 store._mem，
+     使紧随其后的同步 store.get / renderQuest 立即看到已提交状态；enqueue 内复用同一份对象
+     （含 saveTime/schemaVer），保证版本戳比较不会拿到不一致副本。 */
+  saveLive(session, trigger, opts) {
+    const now = Date.now();
+    const live = this.clone(session); live.saveTime = now; live.schemaVer = this.SCHEMA;
+    const auto = this.clone(session);
+    auto.saveTime = now; auto.trigger = trigger || 'auto'; auto.schemaVer = this.SCHEMA;
+    auto.qid = session.qid; auto.turn = session.turn; auto.title = session.title; auto.maxTurns = session.maxTurns;
+    const meta = {
+      qid: session.qid, title: session.title, turn: session.turn, maxTurns: session.maxTurns,
+      saveTime: now, schemaVer: this.SCHEMA, lastState: 'in_progress'
+    };
+    // 同步 seed：任何紧随其后的同步 store.get / renderQuest 立即看到已提交状态（修复回退/新建竞态）
+    store._mem[this.K_LIVE] = this.clone(live);
+    store._mem[this.K_AUTO] = this.clone(auto);
+    store._mem[this.K_META] = this.clone(meta);
+    this.invalidate();
+    return this.enqueue(async () => {
+      const r1 = await this.write(this.K_LIVE, live);
+      const r2 = await this.write(this.K_AUTO, auto);   // 系统写 AUTO，绝不触碰 MANUAL[5]
+      let r3 = { ok: true };
+      try { r3 = await this.write(this.K_META, meta); } catch (e) { console.warn('[TH] meta write failed (non-blocking)', e); r3 = { ok: false }; }
+      if (r3.ok === false) this._mirrorWarn = true;
+      this._lastWrite = { session: live, trigger: trigger || 'auto', time: now };
+      return this.settle(r1, r2, r3, now);
+    });
+  },
+  // 只写 AUTO（覆盖/放弃/收束/隐藏前强制快照，绝不触碰 MANUAL）
+  saveAuto(session, trigger) {
+    const now = Date.now();
+    const auto = this.clone(session);
+    auto.saveTime = now; auto.trigger = trigger || 'snapshot'; auto.schemaVer = this.SCHEMA;
+    const meta = {
+      qid: session.qid, title: session.title, turn: session.turn, maxTurns: session.maxTurns,
+      saveTime: now, schemaVer: this.SCHEMA, lastState: 'in_progress'
+    };
+    store._mem[this.K_AUTO] = this.clone(auto);
+    store._mem[this.K_META] = this.clone(meta);
+    this.invalidate();
+    return this.enqueue(async () => {
+      const r = await this.write(this.K_AUTO, auto);
+      let rm = { ok: true };
+      try { rm = await this.write(this.K_META, meta); } catch (_) { rm = { ok: false }; }
+      return this.settle(r, { ok: true }, rm, now);
+    });
+  },
+  // 清除 LIVE（放弃/收束后）；AUTO 保留以便「↩ 撤销」
+  clearLive(metaState) {
+    const now = Date.now();
+    const meta = {
+      qid: '', title: '', turn: 0, maxTurns: 0, saveTime: now,
+      schemaVer: this.SCHEMA, lastState: metaState || 'ended', dirtyExit: false
+    };
+    store._mem[this.K_LIVE] = null;          // 同步 seed：清 LIVE 立即对同步读可见
+    store._mem[this.K_META] = this.clone(meta);
+    this.invalidate();
+    return this.enqueue(async () => {
+      const r1 = await this.write(this.K_LIVE, null);
+      let r2 = { ok: true };
+      try { r2 = await this.write(this.K_META, meta); } catch (_) { r2 = { ok: false }; }
+      return this.settle(r1, { ok: true }, r2, now);
+    });
+  },
+  saveMeta(patch) {
+    const now = Date.now();
+    const m = Object.assign({}, this.metaSync(), { schemaVer: this.SCHEMA, saveTime: now }, patch || {});
+    store._mem[this.K_META] = this.clone(m);
+    this.invalidate();
+    return this.enqueue(async () => {
+      const r = await this.write(this.K_META, m);
+      return this.settle(r, { ok: true }, { ok: true }, now);
+    });
+  },
+  // 玩家写 MANUAL：永不覆盖 AUTO
+  saveSlots(slots) {
+    const a = (Array.isArray(slots) ? slots.slice(0, 5) : Array(5).fill(null));
+    while (a.length < 5) a.push(null);
+    store._mem[this.K_MANUAL] = this.clone(a);
+    this.invalidate();
+    return this.enqueue(async () => {
+      const r = await this.write(this.K_MANUAL, a);
+      return this.settle(r, { ok: true }, { ok: true }, Date.now());
+    });
+  },
+  markDirtyExit() {
+    const m = Object.assign({}, this.metaSync(), { dirtyExit: true, saveTime: Date.now(), schemaVer: this.SCHEMA });
+    store._mem[this.K_META] = this.clone(m);
+    this.invalidate();
+    return this.enqueue(async () => {
+      const r = await this.write(this.K_META, m);
+      return !!(r && r.ok);
+    });
+  },
+
+  /* —— 恢复协调器：降级链不是「先命中即返回」，而是取带版本戳的最新同 qid 候选 —— */
+  _computeState(live, auto, manual, meta, dirtyExit) {
+    const slots = Array.isArray(manual) ? manual : Array(5).fill(null);
+    const manualCount = slots.filter(Boolean).length;
+    const autoValid = this.validSession(auto);
+    const autoFlag = !!autoValid;
+    // 空对象 {} 不是「有 META 留痕」，否则清档后会出现幽灵留痕卡（S0 必须唯一不显示卡）
+    const metaObj = (meta && typeof meta === 'object' && !Array.isArray(meta) && Object.keys(meta).length) ? meta : null;
+    const liveValid = this.validSession(live);
+    let cardKind = 'none', resumeTarget = '', session = null, repaired = false, best = null, src = '';
+
+    if (liveValid) {
+      best = live; src = 'live';
+      // 同 qid 且 AUTO 的幕更靠后 → 用 AUTO 反哺，杜绝「刷新后倒退到更早一幕」
+      if (autoValid && String(auto.qid) === String(live.qid) && this.stamp(auto)[1] > this.stamp(live)[1]) {
+        best = auto; src = 'auto';
+      }
+    } else if (autoValid) { best = auto; src = 'auto'; }
+
+    if (best) {
+      session = this.clone(best);
+      // S3：字段损坏 → 用 AUTO / META 补齐，8 段结构保留，绝不按「无会话」处理
+      const needRepair = !session.title || !session.story || !Number(session.maxTurns)
+        || !Number(session.turn) || !Array.isArray(session.peers) || !session.peers.length;
+      if (needRepair) {
+        repaired = true;
+        const donor = (src !== 'auto' && autoValid) ? auto : null;
+        session.title = session.title || (donor && donor.title) || (metaObj && metaObj.title) || '未命名剧场';
+        session.story = session.story || (donor && donor.story) || '';
+        session.options = session.options || (donor && donor.options) || '';
+        session.maxTurns = Number(session.maxTurns) || Number(donor && donor.maxTurns) || Number(metaObj && metaObj.maxTurns) || 5;
+        session.turn = Number(session.turn) || Number(donor && donor.turn) || Number(metaObj && metaObj.turn) || 1;
+        session.peers = (Array.isArray(session.peers) && session.peers.length) ? session.peers : ['托尼·斯塔克'];
+        session.qid = session.qid || (metaObj && metaObj.qid) || '';
+      }
+      cardKind = src === 'auto' ? 'recoverable' : (repaired ? 'degraded' : 'live');
+      resumeTarget = src === 'auto' ? 'auto' : 'live';
+    } else if (metaObj && (metaObj.qid || metaObj.title || metaObj.turn)) {
+      if (String(metaObj.lastState) === 'ended') cardKind = 'ended';
+      else { cardKind = 'recoverable'; resumeTarget = autoFlag ? 'auto' : 'meta'; }
+      session = { qid: metaObj.qid || '', title: metaObj.title || '未命名剧场',
+        turn: Number(metaObj.turn) || 0, maxTurns: Number(metaObj.maxTurns) || 0,
+        saveTime: metaObj.saveTime || 0, peers: [], story: '', options: '', _metaOnly: true };
+    } else if (autoFlag || manualCount || metaObj) {
+      cardKind = (metaObj && String(metaObj.lastState) === 'ended') ? 'ended' : 'recoverable';
+      resumeTarget = autoFlag ? 'auto' : (manualCount ? 'manual' : 'meta');
+      session = { qid: (metaObj && metaObj.qid) || '', title: (metaObj && metaObj.title) || '未命名剧场',
+        turn: Number(metaObj && metaObj.turn) || 0, maxTurns: Number(metaObj && metaObj.maxTurns) || 0,
+        saveTime: (metaObj && metaObj.saveTime) || 0, peers: [], story: '', options: '', _metaOnly: true };
+    }
+    // S4：曾收束 —— AUTO 不呈现为进行中
+    if (cardKind !== 'none' && metaObj && String(metaObj.lastState) === 'ended' && !best) cardKind = 'ended';
+
+    return { cardKind, resumeTarget, session, meta: metaObj, auto: autoValid ? auto : null,
+      manual: slots, manualCount, autoFlag, badge: this._badge,
+      archiveHint: metaObj ? String(metaObj.lastState || '') : '',
+      dirtyExit: !!dirtyExit, repaired };
+  },
+  // 同步兜底：首次 render 早于 async recover 完成时也能留痕（initStorage 已把 IDB 预热进 _mem）
+  viewState() {
+    if (this._viewState) return this._viewState;
+    const m = this.metaSync();
+    return this._computeState(this.readLive(), this.readAuto(), this.readManual(), m, !!m.dirtyExit);
+  },
+  async recover() {
+    if (this._recovered) return this._viewState;
+    this._recovered = true;
+    let il, ia, im, ie;
+    // 主动 db.get，不依赖 initStorage 预热
+    try { const r = await db.get('assets', 'store_' + this.K_LIVE); il = r ? r.val : undefined; } catch (_) {}
+    try { const r = await db.get('assets', 'store_' + this.K_AUTO); ia = r ? r.val : undefined; } catch (_) {}
+    try { const r = await db.get('assets', 'store_' + this.K_MANUAL); im = r ? r.val : undefined; } catch (_) {}
+    try { const r = await db.get('assets', 'store_' + this.K_META); ie = r ? r.val : undefined; } catch (_) {}
+    const pick = (key, idbVal) => {
+      let best;
+      [this.mem(key), idbVal, this.ls(key)].forEach(v => {
+        if (v === undefined || v === null) return;
+        best = best === undefined ? v : this.newer(best, v);
+      });
+      return best;
+    };
+    const live = pick(this.K_LIVE, il), auto = pick(this.K_AUTO, ia),
+          manual = pick(this.K_MANUAL, im) || this.readManual(), meta = pick(this.K_META, ie);
+    const dirty = !!(meta && meta.dirtyExit);
+    const st = this._computeState(live, auto, manual, meta, dirty);
+    // 数据层恢复：回填 _mem / 持久层，绝不自动导航进正文页（裁决 3）
+    if (st.cardKind === 'live' || st.cardKind === 'recoverable' || st.cardKind === 'degraded') {
+      if (st.session) store._mem[this.K_LIVE] = this.clone(st.session);
+      if (st.auto) store._mem[this.K_AUTO] = this.clone(st.auto);
+      if (st.resumeTarget === 'auto' && st.auto) {
+        try { await this.write(this.K_LIVE, this.clone(st.auto)); } catch (_) {}
+      }
+    }
+    if (meta) store._mem[this.K_META] = this.clone(meta);
+    // E2：S2/S3 冷启动恢复（含降级修复）也算一次成功恢复，必须留痕
+    if (st.cardKind === 'recoverable' || st.cardKind === 'degraded') {
+      if (st.repaired) this.setRecovered('repair', st.session.turn);
+      else this.setRecovered('auto', st.session.turn);
+      try { toast(st.repaired ? ('已修复并恢复第 ' + st.session.turn + ' 幕') : ('已从自动存档恢复到第 ' + st.session.turn + ' 幕'), 'cyan'); } catch (_) {}
+    }
+    if (dirty) { try { console.warn('[TH] 上次退出有未落盘写入，已优先用 AUTO/MANUAL 恢复'); } catch (_) {} }
+    this._viewState = st;
+    return st;
+  },
+  invalidate() { this._viewState = null; },
+
+  /* —— 找不到剧本 ≠ 存档无效：就地重建临时 q，不写回剧本库、不清档 —— */
+  resolveQuest(qid, session) {
+    let q = null;
+    try { const dyn = store.get('dynamicMilestoneQuests', {}) || {}; if (dyn[qid]) q = dyn[qid]; } catch (_) {}
+    if (!q) { try { q = (typeof allTheaterQuests === 'function' ? allTheaterQuests() : []).find(x => String(x.id) === String(qid)) || null; } catch (_) {} }
+    if (q) return q;
+    const s = session || {};
+    const hasAny = s.title || s.story || s.options;
+    if (!hasAny) return null;                    // 连快照要素都缺 → 只读回顾
+    return { id: qid, title: s.title || '未命名剧场', scene: s.story || '',
+      options: s.options || [], maxTurns: Number(s.maxTurns) || 5, minTurns: Number(s.minTurns) || 3,
+      peers: (Array.isArray(s.peers) && s.peers.length) ? s.peers : ['托尼·斯塔克'],
+      sceneBrief: s.sceneBrief || '', sceneTime: s.sceneTime || null,
+      ending: s.ending || '', desc: s.sceneBrief || '（由存档快照重建）', _fromSnapshot: true };
+  },
+
+  /* —— 独立「删除全部剧场存档」：镜像层 + 主存层 + META 一并清，避免幽灵留痕卡 —— */
+  async wipeAll() {
+    return this.enqueue(async () => {
+      [this.K_LIVE, this.K_AUTO, this.K_META, this.K_MANUAL].forEach(k => {
+        try { localStorage.removeItem('so_' + k); } catch (_) {}
+        delete store._mem[k];
+      });
+      try { localStorage.removeItem('so_theater_full_archive'); } catch (_) {}
+      for (const id of ['store_' + this.K_LIVE, 'store_' + this.K_AUTO,
+                        'store_' + this.K_META, 'store_' + this.K_MANUAL, this.ID_ARCHIVE]) {
+        try { await db.del('assets', id); } catch (_) {}
+      }
+      this._viewState = null; this._recovered = false; this._warnConsumed = false;
+      this._mirrorWarn = false; this._failStreak = 0; this._errToasted = false;
+      this._badge = { state: 'ok', time: Date.now(), label: '✓ 已自动保存', recoverKind: '' };
+      return true;
+    });
+  },
+
+  /* ============ v9.7 · 主页留痕 / 存读档 / 防覆盖 UI ============ */
+  fullTime(t) {
+    const d = new Date(Number(t) || 0), p = n => String(n).padStart(2, '0');
+    return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+  },
+  flatStory(s) { return String(s || '').replace(/\s+/g, ' ').trim(); },
+  _undoAvailable: false,
+  _undoTimer: null,
+
+  // 常驻入口计数：N/5 · AUTO；全空显示「（0）」且不隐藏（E7 保留计数与空槽标签）
+  entryHtml() {
+    const vs = this.viewState();
+    const core = vs.manualCount
+      ? (vs.manualCount + '/5' + (vs.autoFlag ? ' · AUTO' : ''))
+      : (vs.autoFlag ? '0/5 · AUTO' : '0');
+    return '📼 剧场存读档（' + core + '）';
+  },
+  updateEntryCount(v) {
+    try { const el = v && v.querySelector('#th_slots_entry'); if (el) el.textContent = this.entryHtml(); } catch (_) {}
+  },
+
+  /* 主页 .th-live 状态卡：8 段结构，缺失字段一律「—」，整卡绝不消失。
+     S0 全空 → ''；S4 曾收束 → 轻提示 + 回顾入口（AUTO 不呈现为进行中）。 */
+  liveCardHtml(vs) {
+    if (!vs || vs.cardKind === 'none') return '';
+    if (vs.cardKind === 'ended') {
+      return `<div class="th-live-ended" id="th_live_ended">
+        <span>🏁 上一场已收束</span>
+        ${this._undoAvailable ? '<button type="button" class="btn gold sm" id="th_undo_abandon">↩ 撤销（从自动存档恢复）</button>' : ''}
+        <button type="button" class="btn ghost sm" id="th_ended_mem">📜 查看剧场回顾</button>
+      </div>`;
+    }
+    const s = vs.session || {};
+    const turn = Number(s.turn) || 0, max = Number(s.maxTurns) || 0;
+    const known = turn > 0 && max > 0;
+    const badgeLeft = vs.cardKind === 'live'
+      ? '<span class="tag gold">IN PROGRESS</span>'
+      : '<span class="tag gold">⚠ 检测到可恢复存档</span>';
+    const title = s.title || '—';
+    const peers = (Array.isArray(s.peers) && s.peers.length) ? s.peers.join('、') : '—';
+    const saved = s.saveTime || (vs.meta && vs.meta.saveTime) || 0;
+    const story = this.flatStory(s.story);
+    const resumeLabel = vs.cardKind === 'live' ? '▶ 继续这场'
+      : (vs.resumeTarget === 'auto' ? '▶ 继续这场（从自动存档恢复）' : '▶ 从存档恢复');
+    // 幕点阵：降级/缺字段时省略 valuenow/valuemax（indeterminate），全渲染 is-todo 空心点
+    let dots = '', aria = '';
+    const total = known ? Math.min(max, 24) : 8;
+    if (known) {
+      aria = `role="progressbar" aria-valuemin="1" aria-valuemax="${max}" aria-valuenow="${turn}" aria-valuetext="第 ${turn} 幕，共 ${max} 幕"`;
+      for (let i = 1; i <= total; i++) {
+        const st = i < turn ? 'is-done' : (i === turn ? 'is-now' : 'is-todo');
+        dots += `<i class="th-dot ${st}" aria-hidden="true"></i>`;
+      }
+    } else {
+      aria = 'role="progressbar" aria-valuemin="1" aria-valuetext="幕进度未知"';
+      for (let i = 0; i < total; i++) dots += '<i class="th-dot is-todo" aria-hidden="true"></i>';
+    }
+    const dotsHtml = (known && max > 12)
+      ? `<div class="th-live-bar" ${aria}><span style="width:${Math.max(0, Math.min(100, turn / max * 100))}%"></span></div>`
+      : `<div class="th-live-dots" ${aria}>${dots}</div>`;
+    const status = (vs.cardKind === 'recoverable' || vs.cardKind === 'degraded') ? ' role="status"' : '';
+    return `<div class="card th-live" id="th_live_card"${status}>
+      <div class="th-live-badges">${badgeLeft}<span id="th_badge_slot" class="th-badge-slot">${this.badgeHtml()}</span></div>
+      <div class="th-live-title" title="${esc(title)}" aria-label="剧名：${esc(title)}">${esc(title)}</div>
+      <div class="th-live-act">第 ${known ? turn : '—'} 幕 / 共 ${known ? max : '—'} 幕</div>
+      ${dotsHtml}
+      <div class="th-live-peers" title="${esc(peers)}">出场：${esc(peers)}</div>
+      <div class="th-live-time">🕓 最近保存：${saved ? esc(this.fullTime(saved)) : '—'}</div>
+      <div class="th-desc is-clamped th-live-desc" title="${esc(story.slice(0, 260))}">${esc(story || '—')}</div>
+      <div class="th-live-actions">
+        <button type="button" class="btn gold" id="th_live_resume">${resumeLabel}</button>
+        <button type="button" class="btn ghost sm" id="th_live_slots">📼 存读档</button>
+        <button type="button" class="th-del" id="th_live_abandon" aria-label="放弃本场进行中的小剧场">放弃本场</button>
+      </div>
+    </div>`;
+  },
+
+  /* 弹窗通用守卫：focus trap + 任意关闭路径（含 Esc 只 remove 最上层）都执行 cleanup，
+     并归还触发按钮焦点。不改 fullModal / modal / 全局 Esc 的既有语义（裁决 4）。 */
+  guardModal(d, cleanup, triggerEl) {
+    if (!d) return d;
+    let closed = false, mo = null;
+    const finish = () => {
+      if (closed) return; closed = true;
+      try { if (mo) mo.disconnect(); } catch (_) {}
+      try { if (typeof cleanup === 'function') cleanup(); } catch (_) {}
+      try { if (triggerEl && triggerEl.isConnected) triggerEl.focus(); } catch (_) {}
+    };
+    const host = d.parentNode || document.body;
+    try { mo = new MutationObserver(() => { if (!d.isConnected) finish(); }); mo.observe(host, { childList: true }); } catch (_) {}
+    d.addEventListener('keydown', e => {
+      if (e.key !== 'Tab') return;
+      const sel = 'a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex="-1"])';
+      const els = Array.from(d.querySelectorAll(sel)).filter(x => !x.disabled);
+      if (!els.length) return;
+      const first = els[0], last = els[els.length - 1];
+      if (e.shiftKey && document.activeElement === first) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); first.focus(); }
+    }, true);
+    d._thFinish = finish;
+    return d;
+  },
+
+  /* 防覆盖确认：轻量 modal()（绝不套 fullModal，E6）；三级文案、取消默认焦点、
+     危险按钮竖排下方、不提供任何记忆选择的选项、Enter 不盲触发（默认焦点在取消）。 */
+  confirmOverwrite(opts) {
+    opts = opts || {};
+    return new Promise(resolve => {
+      const meta = this.metaSync(), cur = opts.cur || {};
+      const turn = Number(cur.turn) || Number(meta.turn) || 0;
+      const max = Number(cur.maxTurns) || Number(meta.maxTurns) || 0;
+      const saveAt = meta.saveTime ? this.fullTime(meta.saveTime) : '—';
+      const progress = turn ? ('当前第 ' + turn + ' 幕，共 ' + max + ' 幕') : '当前有进行中的小剧场';
+      let settled = false;
+      const d = modal(`
+        <div>
+          <h2 id="th_confirm_title" style="color:var(--text);margin-top:0;font-family:var(--font-serif);font-size:16px">${esc(opts.title || '确认要覆盖当前小剧场吗？')}</h2>
+          <div class="card th-confirm-body">
+            <div class="th-confirm-l1">${esc(opts.act || '此操作将以新的进度替换当前小剧场')}</div>
+            <div class="th-confirm-l2">${esc(progress)} · 最近保存：${esc(saveAt)}</div>
+            <div class="th-confirm-l3">当前进度已自动保存，可从 📼 存读档 找回；覆盖前会再写一份自动存档快照。</div>
+          </div>
+          <div class="row" style="margin-top:10px"><button type="button" class="btn ghost" id="th_confirm_cancel" style="width:100%">取消（保留当前进度）</button></div>
+          <div class="th-confirm-danger"><button type="button" class="btn gold" id="th_confirm_go">${esc(opts.confirmText || '仍要继续')}</button></div>
+        </div>`, () => {});
+      d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'th_confirm_title');
+      this.guardModal(d, () => { if (!settled) { settled = true; resolve(false); } }, opts.trigger || null);
+      const cancel = d.querySelector('#th_confirm_cancel');
+      if (cancel) { cancel.onclick = () => d.remove(); setTimeout(() => { try { cancel.focus(); } catch (_) {} }, 0); }
+      const go = d.querySelector('#th_confirm_go');
+      if (go) go.onclick = () => { if (settled) return; settled = true; resolve(true); d.remove(); };
+    });
+  },
+
+  /* 兜底：连快照要素都缺 → 只读回顾，不新建空会话、不清档 */
+  openReadOnlyFallback(self, v, s) {
+    const d = fullModal(`
+      <div class="th-fs-head"><h2 id="th_ro_title">📖 存档只读回顾</h2><button type="button" class="btn ghost sm" data-close>关闭</button></div>
+      <div class="th-fs-scroll">
+        <div class="hint">找不到该剧本信息，且存档快照缺少可用的剧情要素。为保护进度，<b>不会新建空会话、不会清除存档</b>。</div>
+        <div class="card" style="margin-top:10px">
+          <div class="th-slot-title">${esc(s.title || '未命名剧场')}</div>
+          <div class="th-slot-meta">第 ${Number(s.turn) || '—'} 幕 / 共 ${Number(s.maxTurns) || '—'} 幕</div>
+          <div class="story" style="margin-top:8px;font-size:13px;line-height:1.85">${fmtStory(s.story || '（暂无正文）')}</div>
+        </div>
+      </div>
+      <div class="th-fs-foot th-ro-foot">
+        <button type="button" class="btn ghost sm" id="th_ro_manage" style="width:100%">📼 打开存读档管理 / 删除存档</button>
+        <button type="button" class="btn ghost sm" id="th_ro_back" style="width:100%;margin-top:8px">← 返回大厅</button>
+      </div>`, () => {});
+    d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'th_ro_title');
+    this.guardModal(d, null, null);
+    const manage = d.querySelector('#th_ro_manage');
+    if (manage) manage.onclick = () => { d.remove(); this.openSlotManager({ v, self, trigger: null }); };
+    const back = d.querySelector('#th_ro_back');
+    if (back) back.onclick = () => { d.remove(); try { self.cur = null; self.render(v); } catch (_) {} };
+    return d;
+  },
+
+  /* 统一的「进入正文页」链路：继续这场 / 读取本槽 / 恢复自动档 共用（裁决 3 + 4.4） */
+  async enterQuest(self, v, vs, opts) {
+    opts = opts || {};
+    const s = vs.session || {}, qid = s.qid || '';
+    if (!qid) { try { toast('存档缺少剧本标识，请从 📼 存读档 选择具体存档', 'err'); } catch (_) {} return; }
+    if (!this.resolveQuest(qid, s)) return this.openReadOnlyFallback(self, v, s);
+    if (vs.resumeTarget && vs.resumeTarget !== 'live') {
+      // 恢复成功后写一次 AUTO 固化「刚恢复」态
+      await this.saveLive(s, 'restore_' + vs.resumeTarget);
+      this.invalidate();
+      this._warnConsumed = false;
+      if (opts.kind === 'manual') this.setRecovered('manual', s.turn, opts.slotNo);
+      else if (opts.kind === 'repair') this.setRecovered('repair', s.turn);
+      else this.setRecovered('auto', s.turn);
+      try {
+        toast(opts.kind === 'manual' ? ('已读取槽位 ' + opts.slotNo + ' · 第 ' + s.turn + ' 幕')
+          : opts.kind === 'repair' ? ('已修复并恢复第 ' + s.turn + ' 幕')
+          : ('已从自动存档恢复到第 ' + s.turn + ' 幕'), 'cyan');
+      } catch (_) {}
+    }
+    self.cur = qid;
+    this.clearRecovered();           // E3 条件②：进正文页后 warn 不重播
+    try { self.render(v); } catch (_) {}
+  },
+
+  /* 主页 / 正文页共用：读取手动槽 / 恢复自动档 */
+  async restoreFrom(self, v, info, d) {
+    const live = store.get('theaterSession', null), s = info.session || {};
+    if (this.validSession(live)) {
+      const yes = await this.confirmOverwrite({
+        cur: live, title: '确认要覆盖当前小剧场吗？',
+        act: '读取该存档将以「第 ' + (Number(s.turn) || 1) + ' 幕」的进度替换当前剧场',
+        confirmText: info.kind === 'manual' ? ('仍要读取槽位 ' + info.slotNo) : '仍要恢复自动存档',
+        trigger: d && d.querySelector('[data-close]')
+      });
+      if (!yes) return;
+      // 覆盖前强制写 AUTO 快照并等校验成功；失败即中止，保留原 LIVE
+      const ok = await this.saveAuto(live, 'before_restore_' + info.source);
+      if (!ok) { try { toast('自动存档失败，为保护进度已取消本次操作', 'err'); } catch (_) {} return; }
+    }
+    // 先写 LIVE 并等校验成功
+    const ok2 = await this.saveLive(s, 'restore_' + info.source);
+    if (!ok2) { try { toast('读取存档失败，当前进度未改动，请重试', 'err'); } catch (_) {} return; }
+    this.invalidate();
+    this._warnConsumed = false;
+    if (info.kind === 'manual') this.setRecovered('manual', s.turn, info.slotNo);
+    else this.setRecovered('auto', s.turn);
+    try { toast(info.kind === 'manual' ? ('已读取槽位 ' + info.slotNo + ' · 第 ' + s.turn + ' 幕') : ('已从自动存档恢复到第 ' + s.turn + ' 幕'), 'cyan'); } catch (_) {}
+    self.cur = s.qid || '';
+    this.clearRecovered();
+    try { self.render(v); } catch (_) {}
+    if (d) { try { d.remove(); } catch (_) {} }
+  },
+
+  /* 主页常驻存读档全屏弹窗（fullModal）：自动档组 cyan（无覆盖保存）+ 手动槽组 gold */
+  openSlotManager(opts) {
+    opts = opts || {};
+    const self = opts.self, v = opts.v, trigger = opts.trigger || null;
+    let slots = this.readManual();
+    const d = fullModal(`<div id="th_slots_host" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>`, () => {});
+    d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'th_slots_title');
+    const host = d.querySelector('#th_slots_host');
+
+    const render = () => {
+      slots = this.readManual();
+      const live = store.get('theaterSession', null), hasLive = this.validSession(live);
+      const auto = this.readAuto(), autoOk = this.validSession(auto);
+      const cnt = slots.filter(Boolean).length, vs = this.viewState();
+      const autoCard = autoOk ? `
+        <div class="th-slot-card th-slot-card--auto">
+          <div class="th-slot-top"><b>🤖 自动存档</b><span class="tag cyan">AUTO</span><span class="th-slot-time">${esc(this.fullTime(auto.saveTime))}</span></div>
+          <div class="th-slot-title" title="${esc(auto.title || '')}">${esc(auto.title || '未命名剧场')}</div>
+          <div class="th-slot-meta">第 ${Number(auto.turn) || '—'} 幕 / 共 ${Number(auto.maxTurns) || '—'} 幕 · 出场：${esc((auto.peers || []).join('、') || '—')}</div>
+          <div class="th-slot-desc" title="${esc(this.flatStory(auto.story).slice(0, 260))}">${esc(this.flatStory(auto.story).slice(0, 260) || '—')}</div>
+          <div class="th-slot-ops">
+            <button type="button" class="btn gold sm" data-th-restore-auto>▶ 恢复此存档</button>
+            <button type="button" class="th-del" data-th-del-auto aria-label="删除自动存档">🗑 删</button>
+          </div>
+        </div>` : `<div class="th-slot-empty empty">还没有自动存档。每推进一幕，系统会静默保存一份完整快照，不占用手动槽位。</div>`;
+      const manualCards = slots.map((sl, idx) => {
+        const no = idx + 1, s = sl && sl.session;
+        const dLoad = s ? '' : 'disabled aria-disabled="true" aria-label="槽位 ' + no + ' 为空，暂无可读取的存档"';
+        const dSave = hasLive ? '' : 'disabled aria-disabled="true" aria-label="当前没有进行中的小剧场，无法覆盖保存到槽位 ' + no + '"';
+        return `<div class="th-slot-card th-slot-card--manual ${s ? '' : 'is-empty'}">
+          <div class="th-slot-top"><b>💾 手动槽位 ${no}</b><span class="th-slot-time">${s ? esc(sl.saveTime || this.fullTime(s.saveTime)) : '空槽位'}</span></div>
+          ${s ? `<div class="th-slot-title" title="${esc(s.title || '')}">${esc(s.title || '未命名剧场')}</div>
+            <div class="th-slot-meta">第 ${Number(s.turn) || '—'} 幕 / 共 ${Number(s.maxTurns) || '—'} 幕 · 出场：${esc((s.peers || []).join('、') || '—')}</div>
+            <div class="th-slot-desc" title="${esc(this.flatStory(s.story).slice(0, 260))}">${esc(this.flatStory(s.story).slice(0, 260) || '—')}</div>`
+               : `<div class="th-slot-empty">空槽位 · 可在进行中剧场时点「覆盖保存」存入</div>`}
+          <div class="th-slot-ops">
+            <button type="button" class="btn sm" data-thsave="${idx}" ${dSave}>覆盖保存</button>
+            <button type="button" class="btn ghost sm" data-thload="${idx}" ${dLoad}>读取本槽</button>
+            ${s ? `<button type="button" class="th-del" data-thdel="${idx}" aria-label="删除手动槽位 ${no} 的存档">🗑 删</button>` : ''}
+          </div>
+        </div>`;
+      }).join('');
+      host.innerHTML = `
+        <div class="th-fs-head">
+          <div class="th-fs-head-l"><h2 id="th_slots_title">📼 剧场存读档</h2><span class="tag gold" id="th_slots_count">存档 ${cnt}/5</span></div>
+          <button type="button" class="btn ghost sm" data-close style="width:auto;padding:3px 9px">关闭</button>
+        </div>
+        <div class="th-fs-scroll" id="th_slots_scroll">
+          <div class="th-slot-group th-slot-group--auto">
+            <div class="th-slot-group-head"><span>🤖 自动存档</span><span class="tag cyan">系统自动</span></div>
+            ${autoCard}
+            ${this._mirrorWarn ? '<div class="th-slot-mirror" aria-live="polite">最近一次自动存档：仅主存成功，镜像未落盘</div>' : ''}
+            ${vs.dirtyExit ? '<div class="th-slot-mirror" aria-live="polite">上次退出有未落盘写入，已优先按自动档 / 手动槽恢复</div>' : ''}
+          </div>
+          <div class="th-slot-group th-slot-group--manual">
+            <div class="th-slot-group-head"><span>💾 手动槽位（5）</span><span class="tag gold">玩家主动</span></div>
+            ${manualCards}
+          </div>
+          <div class="th-slot-wipe">
+            <button type="button" class="th-del" id="th_wipe_all">🗑 删除全部剧场存档</button>
+            <div class="hint">将清空 LIVE / AUTO / MANUAL[5] / META 与历史归档（含本地镜像），操作不可撤销；剧本库与解锁数据不受影响。</div>
+          </div>
+        </div>
+        <div class="th-fs-foot"><button type="button" class="btn ghost sm" data-close style="width:100%">关闭</button></div>`;
+      bind();
+    };
+
+    const bind = () => {
+      const rerender = focusSel => { render(); if (focusSel) { const el = host.querySelector(focusSel); if (el) el.focus(); } };
+      host.querySelectorAll('[data-thsave]').forEach(b => b.onclick = async () => {
+        const idx = +b.dataset.thsave, cur = store.get('theaterSession', null);
+        if (!this.validSession(cur)) return;
+        slots[idx] = { saveTime: nowTime(), session: this.clone(cur) };
+        const ok = await this.saveSlots(slots);            // 玩家写 MANUAL，永不覆盖 AUTO
+        if (ok) { try { toast('已存入剧场槽位 ' + (idx + 1)); } catch (_) {} this.updateEntryCount(v); }
+        else { try { toast('槽位保存失败，请重试', 'err'); } catch (_) {} }
+        rerender('[data-thsave="' + idx + '"]');
+      });
+      host.querySelectorAll('[data-thload]').forEach(b => b.onclick = async () => {
+        const idx = +b.dataset.thload, target = slots[idx];
+        if (!target || !target.session) return;
+        await this.restoreFrom(self, v, { session: this.clone(target.session), kind: 'manual', slotNo: idx + 1, source: 'manual' }, d);
+      });
+      const restoreAuto = host.querySelector('[data-th-restore-auto]');
+      if (restoreAuto) restoreAuto.onclick = async () => {
+        const a = this.readAuto(); if (!this.validSession(a)) return;
+        await this.restoreFrom(self, v, { session: this.clone(a), kind: 'auto', source: 'auto' }, d);
+      };
+      const delAuto = host.querySelector('[data-th-del-auto]');
+      if (delAuto) delAuto.onclick = async () => {
+        const ok = await this.write(this.K_AUTO, null);
+        if (ok) { this.invalidate(); this.updateEntryCount(v); rerender('[data-th-restore-auto]'); }
+        else { try { toast('删除失败，请重试', 'err'); } catch (_) {} }
+      };
+      host.querySelectorAll('[data-thdel]').forEach(b => b.onclick = async () => {
+        const idx = +b.dataset.thdel; slots[idx] = null;
+        const ok = await this.saveSlots(slots);
+        if (ok) { this.invalidate(); this.updateEntryCount(v); }
+        else { try { toast('删除失败，请重试', 'err'); } catch (_) {} }
+        rerender('[data-thsave="' + idx + '"]');
+      });
+      const wipe = host.querySelector('#th_wipe_all');
+      if (wipe) wipe.onclick = () => this.openWipeConfirm(self, v, d);
+      // [data-close] 由 fullModal 的 shut() 处理；guardModal 的 cleanup 统一兜底
+    };
+
+    render();
+    // 关闭后主动重算计数 + 归还焦点（裁决 4），Esc 只 remove 也能覆盖
+    this.guardModal(d, () => {
+      this._onBadge = null;
+      this.updateEntryCount(v);
+      try { if (self && self.refreshTheaterHall) self.refreshTheaterHall(v, (self._hallSeq = (self._hallSeq || 0) + 1)); } catch (_) {}
+    }, trigger);
+    const first = d.querySelector('[data-close]'); if (first) setTimeout(() => { try { first.focus(); } catch (_) {} }, 0);
+    return d;
+  },
+
+  /* 独立「删除全部剧场存档」确认（带后果说明 + 确认，避免幽灵留痕卡） */
+  openWipeConfirm(self, v, parentD) {
+    const d = modal(`
+      <div>
+        <h2 id="th_wipe_title" style="color:var(--gold);margin-top:0;font-family:var(--font-serif);font-size:16px">🗑 删除全部剧场存档</h2>
+        <div class="card" style="border-color:var(--th-danger-line)">
+          <div class="hint" style="line-height:1.85">将同时清空：进行中进度（LIVE）、自动存档（AUTO）、5 个手动槽位（MANUAL）、极轻量留痕（META）<b>以及全部历史归档</b>；IndexedDB 主存与本地镜像一并清除，操作不可撤销。</div>
+          <div class="hint" style="margin-top:6px;color:var(--muted)">剧本库、解锁数据与时间点设置不受影响。「切换时间线 / 重置开局」不会执行此操作，剧场存档默认保留。</div>
+        </div>
+        <div class="row" style="margin-top:10px"><button type="button" class="btn ghost" id="th_wipe_cancel" style="width:100%">取消</button></div>
+        <div class="th-confirm-danger"><button type="button" class="btn gold" id="th_wipe_go">确认全部删除</button></div>
+      </div>`, () => {});
+    d.setAttribute('role', 'dialog'); d.setAttribute('aria-modal', 'true'); d.setAttribute('aria-labelledby', 'th_wipe_title');
+    this.guardModal(d, null, null);
+    const cancel = d.querySelector('#th_wipe_cancel');
+    if (cancel) { cancel.onclick = () => d.remove(); setTimeout(() => { try { cancel.focus(); } catch (_) {} }, 0); }
+    const go = d.querySelector('#th_wipe_go');
+    if (go) go.onclick = async () => {
+      await this.wipeAll();
+      if (parentD) { try { parentD.remove(); } catch (_) {} }
+      d.remove();
+      try { toast('已删除全部剧场存档（含历史归档）'); } catch (_) {}
+      if (self && v) { try { self.cur = null; self.render(v); } catch (_) {} }
+    };
+  },
+
+  /* 主页状态卡绑定：继续 / 存读档 / 放弃（防覆盖 + 撤销）/ 徽标重试 */
+  bindLiveCard(v, self, vs) {
+    // 徽标静默刷新：只替换右侧徽标节点，ok 态不弹 toast、不进 aria-live
+    this._onBadge = () => {
+      try {
+        const box = v.querySelector('#th_badge_slot'); if (!box) return;
+        box.innerHTML = this.badgeHtml();
+        const rt = box.querySelector('#th_badge_retry');
+        if (rt) rt.onclick = async () => { const ok = await this.retry(); if (ok) { try { toast('已补存成功'); } catch (_) {} } };
+      } catch (_) {}
+    };
+    const resume = v.querySelector('#th_live_resume');
+    if (resume) resume.onclick = () => this.enterQuest(self, v, vs, {});
+    const slotsBtn = v.querySelector('#th_live_slots');
+    if (slotsBtn) slotsBtn.onclick = () => this.openSlotManager({ v, self, trigger: slotsBtn });
+    const abandon = v.querySelector('#th_live_abandon');
+    if (abandon) abandon.onclick = async () => {
+      const live = store.get('theaterSession', null);
+      if (this.validSession(live)) {
+        const yes = await this.confirmOverwrite({ cur: live, title: '确认放弃当前小剧场吗？',
+          act: '放弃后当前进行中的剧情将退出主页，但自动存档会保留', confirmText: '仍要放弃本场', trigger: abandon });
+        if (!yes) return;
+        const ok = await this.saveAuto(live, 'before_abandon');
+        if (!ok) { try { toast('自动存档失败，为保护进度已取消本次操作', 'err'); } catch (_) {} return; }
+      }
+      await this.clearLive('ended');
+      this.invalidate(); this._undoAvailable = true;
+      clearTimeout(this._undoTimer);
+      this._undoTimer = setTimeout(() => { this._undoAvailable = false; }, 20000);
+      try { toast('已放弃本场 · 20 秒内可点 ↩ 撤销，或从 📼 存读档 恢复自动档'); } catch (_) {}
+      self.render(v);
+    };
+    const retry = v.querySelector('#th_badge_retry');
+    if (retry) retry.onclick = async () => { const ok = await this.retry(); if (ok) { try { toast('已补存成功'); } catch (_) {} } };
+    const undo = v.querySelector('#th_undo_abandon');
+    if (undo) undo.onclick = async () => {
+      const auto = this.readAuto();
+      if (!this.validSession(auto)) { this._undoAvailable = false; self.render(v); return; }
+      this._undoAvailable = false; clearTimeout(this._undoTimer);
+      await this.restoreFrom(self, v, { session: this.clone(auto), kind: 'auto', source: 'undo' }, null);
+    };
+    const endedMem = v.querySelector('#th_ended_mem');
+    if (endedMem) endedMem.onclick = () => { const m = v.querySelector('#th_mem'); if (m) m.click(); };
+  }
+};
+
+/* reload / 页面隐藏前 flush：失败或超时不阻塞 reload，但写 META dirtyExit 标记 */
+(function () {
+  const onHide = () => {
+    try {
+      // v9.8：先补齐通用主存队列（约饭 / 全部已迁移存档键），失败不阻塞卸载
+      if (typeof store !== 'undefined' && store.flush) store.flush(1200).catch(() => {});
+      if (typeof TH === 'undefined' || !TH.hasPending()) return;
+      TH.flush(1200).then(done => { if (!done) { try { TH.markDirtyExit(); } catch (_) {} } }).catch(() => {});
+    } catch (_) {}
+  };
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden') onHide(); });
+  window.addEventListener('pagehide', onHide);
+})();
 
 /* ============================================================
    V3 扩展：叙事人称 / 社交联动 / 字数区间
@@ -5827,9 +7024,9 @@ const GUIDE_APP_PAGES=[
   {id:'terminal',label:'斯塔克终端',icon:'⌨️',steps:['桌面点「斯塔克终端」','在「指令面板」里先点分类（系统 / 档案 / 战甲 / 情报 / 权限 / 彩蛋），再点下方指令芯片直接执行；也可在输入框敲指令后点「执行」或回车','用「📖 help」「🧹 clear」「📥 导出日志」管理会话；↑ ↓ 翻历史指令、Tab 自动补全'],
    content:'命令行式终端与系统遥测、访客只读权限、保密规则演示（越界查询打印 [ CLEARANCE DENIED ] 并写入 audit 审计日志）、按 6 类分组列出全部指令的指令面板、会话日志导出。',
    flow:'终端 → 指令面板选分类 → 点 help / status / suit 等芯片，或手敲指令 → 看权限返回的结果 → 需要时导出日志',tip:'被拒绝不是故障，是保密铁律在生效。'},
-  {id:'theater',label:'小剧场',icon:'🎭',steps:['桌面点「小剧场」，点任一剧本卡片或「🎲 随机开一场」；有进行中的场次可「▶ 继续这场」或「放弃本场」','点 A~D 选项填入行动框，或自己写一句（括号内写剧情指引），点「▶ 推进剧情」','至少 5 回合后点「🎬 收束本场」看结局；可「↺ 再演一场」「📜 剧场回顾」'],
-   content:'按时间点解锁的独立短剧、中长剧情模式每场至少 5 回合、每回合四选一或自定义行动、自然收束并存入剧场回顾（含结局全文）、好感里程碑解锁的专属剧本（带金色「里程碑」标记）。',
-   flow:'小剧场 → 选剧本 → 读场景 → 推进剧情（≥5 回合）→ 收束本场 → 剧场回顾 / 再演一场',tip:'小剧场不推进主线好感度，可以放心反复演。'},
+  {id:'theater',label:'小剧场',icon:'🎭',steps:['桌面点「小剧场」，点任一剧本卡片或「🎲 随机开一场」；有进行中的场次可「▶ 继续这场」或「放弃本场」','点 A~D 选项填入行动框，或自己写一句（括号内写剧情指引），点「▶ 推进剧情」','至少 5 幕后点「🎬 收束本场」看结局；可「↺ 再演一场」「📜 剧场回顾」「📼 剧场存读档」'],
+   content:'按时间点解锁的独立短剧、中长剧情模式每场至少 5 幕、每幕四选一或自定义行动、自然收束并存入剧场回顾（含结局全文）、好感里程碑解锁的专属剧本（带金色「里程碑」标记）；每幕推进自动存档，刷新后主页留痕可继续。',
+   flow:'小剧场 → 选剧本 → 读场景 → 推进剧情（≥5 幕，自动存档）→ 收束本场 → 剧场回顾 / 再演一场',tip:'小剧场不推进主线好感度，可以放心反复演。'},
   {id:'diary',label:'双人日记',icon:'📔',steps:['桌面点「双人日记」，默认「🖊 写一面」；先选纸张配色、字号或模板速写，在下方输入框写内容','点「💾 保存这一面」；也可「✍️ 让他也写一面」「✍️ 同时写两面」，或勾选「保存时上锁」','切「📖 对照翻阅」「📅 日历」「🔒 上锁页」「📦 归档导出」回看，历史里可按「全部 / 我写的 / 他写的」筛选'],
    content:'五栏「🖊 写一面 / 📖 对照翻阅 / 📅 日历 / 🔒 上锁页 / 📦 归档导出」、8 种纸张与字号 / 模板速写、上锁页、搜索与日历视图、导出 TXT / 整本存为邮件草稿（最近 20 页）、约饭结束后托尼自动补写的一面、AI 代笔。',
    flow:'双人日记 → 写一面 → 对照翻阅看托尼那面 → 约饭结束后回来看新增的一面 → 归档导出',tip:'约饭保存记录后，托尼会自动补写一面日记。'},
@@ -10158,7 +11355,7 @@ apps.settings = {
           icon: '🛈',
           name: '系统说明与诊断',
           en: 'DIAGNOSTICS & HELP',
-          desc: '版本检测与更新说明 · 词汇生成黑名单 · 跨周目平行对比 · 动态错误码日志与运行脱敏诊断',
+          desc: '版本检测与更新说明 · 存储区大小占用 · 词汇生成黑名单 · 跨周目平行对比 · 动态错误码日志与运行脱敏诊断',
           color: 'var(--muted)',
           badge: 'STARK ' + APP_VERSION.current
         }
@@ -10880,6 +12077,13 @@ apps.settings = {
           const k = localStorage.key(i);
           if (k?.startsWith('so_') && k !== 'so_device_id') dump[k] = localStorage.getItem(k);
         }
+        // v9.8：以 IndexedDB 主存 / 内存全量为准补齐已迁移存档键（镜像可能被瘦身或容量溢出丢弃）
+        try {
+          for (const bk of store._bigKeys) {
+            const full = store._mem[bk];
+            if (full !== undefined) dump['so_' + bk] = JSON.stringify(full);
+          }
+        } catch (_) {}
         toast('正在上传云端…');
         try {
           const res = await fetch(AUTH_SERVER + '/api/save/upload', {
@@ -10907,6 +12111,14 @@ apps.settings = {
           if (d.ok && d.saveData) {
             const dump = JSON.parse(d.saveData);
             Object.keys(dump).forEach(k => localStorage.setItem(k, dump[k]));
+            // v9.8：为恢复的存档键登记最新写入时间戳，防止旧 IDB 主存盖掉云端镜像
+            try {
+              const now = Date.now();
+              Object.keys(dump).forEach(k => {
+                if (k.startsWith('so_') && store._bigKeys.has(k.slice(3))) store._mtimes[k.slice(3)] = now;
+              });
+              store.saveMtimes();
+            } catch (_) {}
             toast('✅ 存档恢复完成，即将刷新');
             setTimeout(() => location.reload(), 600);
           } else toast(d.msg || '读取失败');
@@ -10937,7 +12149,7 @@ apps.settings = {
       };
 
             host.querySelector('#s_export').onclick = async () => {
-        toast('正在打包全部完整数据（含回忆与卡槽）…');
+        toast('正在打包全部完整数据（含 IndexedDB 主存全量）…');
         const dump = {};
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i);
@@ -10948,6 +12160,13 @@ apps.settings = {
         if (curSt) dump['so_state'] = JSON.stringify(curSt);
         const curSlots = store._mem['wl_slots'] || store.get('wl_slots', []);
         if (curSlots) dump['so_wl_slots'] = JSON.stringify(curSlots);
+        // v9.8：所有已迁移存档键一律以内存 / IDB 主存全量覆盖，避免导出瘦身镜像造成缺档
+        try {
+          for (const bk of store._bigKeys) {
+            if (store._mem[bk] !== undefined) dump['so_' + bk] = JSON.stringify(store._mem[bk]);
+          }
+          dump['so__store_mtimes'] = JSON.stringify(store._mtimes || {});
+        } catch (_) {}
 
         safeExportFile(`stark_save_${Date.now()}.json`, JSON.stringify(dump, null, 2), 'application/json');
       };
@@ -10977,7 +12196,15 @@ apps.settings = {
 
             // 3. 核心修复：强制物理覆盖写入 IndexedDB！抹除所有旧 47/52 幕残留！
             await db.init();
-            
+            // v9.8：登记最新时间戳，确保冷启动以导入数据为准，不被旧主存 / 旧镜像裁决误伤
+            try {
+              const now = Date.now();
+              for (const bk of store._bigKeys) {
+                if (data['so_' + bk] !== undefined) store._mtimes[bk] = now;
+              }
+              store.saveMtimes();
+            } catch (_) {}
+
             // 解析导入的 state
             let importedState = null;
             try {
@@ -11031,12 +12258,26 @@ apps.settings = {
         toast(ok ? '✅ 已获得持久化存储授权' : '申请未通过，建议添加到书签');
       };
 
-      host.querySelector('#s_wipe_all').onclick = () => {
+      host.querySelector('#s_wipe_all').onclick = async () => {
         if (!confirm('确定清空本机全部世界线数据？此操作不可逆！')) return;
-        for (let i = localStorage.length - 1; i >= 0; i--) {
-          const k = localStorage.key(i);
-          if (k?.startsWith('so_')) localStorage.removeItem(k);
-        }
+        // v9.8：四层同步清除（内存 / 镜像 / 时间戳 / IDB 主存），杜绝刷新后幽灵复活
+        try {
+          const allKeys = new Set(store._bigKeys);
+          for (let i = localStorage.length - 1; i >= 0; i--) {
+            const k = localStorage.key(i);
+            if (k?.startsWith('so_')) {
+              localStorage.removeItem(k);
+              const kk = k.slice(3);
+              if (kk) allKeys.add(kk);
+            }
+          }
+          for (const k of allKeys) store.forget(k);
+          store._mtimes = {};
+          store.saveMtimes();
+          ['store_theater_full_archive', 'store_full_history', 'store_deleted_fp'].forEach(id => {
+            try { db.del('assets', id).catch(() => {}); } catch (_) {}
+          });
+        } catch (e) {}
         toast('数据已完全抹除');
         setTimeout(() => location.reload(), 500);
       };
@@ -11077,6 +12318,14 @@ apps.settings = {
           <div id="ver_notes" style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:8px 11px;margin-top:10px;max-height:160px;overflow-y:auto">${versionNotesHtml(self._verRemoteNotes)}</div>
         </div>
 
+        <div class="card" id="s_storage_card" style="padding:14px;margin-bottom:10px">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px;flex-wrap:wrap">
+            <h3 style="margin:0;font-size:13.5px">◉ 存储区大小占用</h3>
+            <button class="btn ghost sm" id="s_storage_refresh" style="padding:2px 8px;font-size:10.5px;width:auto">🔄 重新统计</button>
+          </div>
+          <div id="s_storage_box" role="status" aria-live="polite" class="hint" style="font-size:11px">正在统计本地存储占用…</div>
+        </div>
+
         <div class="card" style="padding:14px;margin-bottom:10px">
           <h3 style="margin:0 0 6px;font-size:13.5px">◉ 敏感生成黑名单 (${black.length})</h3>
           <div class="row" style="margin-bottom:8px">
@@ -11109,6 +12358,81 @@ apps.settings = {
           <div id="s_diag_log_box" style="font-family:var(--font-mono);font-size:11px;max-height:160px;overflow-y:auto;background:var(--panel2);padding:8px;border-radius:8px"></div>
         </div>
       `;
+
+      // ===== v9.8：存储区大小占用可视化（配额 / 逐键明细 / 主存位置 / 写入健康） =====
+      const renderStoragePanel = async () => {
+        const box = host.querySelector('#s_storage_box');
+        if (!box) return;
+        const fmtB = n => {
+          n = Number(n) || 0;
+          if (n < 1024) return n + ' B';
+          if (n < 1024 * 1024) return (n / 1024).toFixed(1) + ' KB';
+          return (n / 1024 / 1024).toFixed(2) + ' MB';
+        };
+        let r;
+        try { r = await store.storageReport(); }
+        catch (e) { box.innerHTML = '<span style="color:var(--red)">统计失败：' + esc(String((e && e.message) || e)) + '</span>'; return; }
+        const pct = r.quota ? Math.min(100, Math.max(0, Math.round(r.usage / r.quota * 100))) : 0;
+        const quotaLine = r.estimateOk ? `${fmtB(r.usage)} / ${fmtB(r.quota)}（${pct}%）` : '浏览器未提供配额估算';
+        const barHtml = r.estimateOk ? `
+          <div role="progressbar" aria-label="浏览器存储配额占用" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${pct}"
+               style="height:8px;border-radius:6px;background:var(--panel2);border:1px solid var(--line);overflow:hidden;margin:6px 0 10px">
+            <div style="height:100%;width:${pct}%;background:linear-gradient(90deg,var(--cyan),var(--gold))"></div>
+          </div>` : '';
+        const healthHtml = (r.failed.length || r.mirrorFail.length)
+          ? `<div style="color:var(--red);line-height:1.7">⚠ 写入异常：主存失败 ${r.failed.length} 项${r.failed.length ? '（' + r.failed.slice(0, 6).map(x => esc(x)).join('、') + '）' : ''}，镜像降级 ${r.mirrorFail.length} 项。数据仍完整保留在页面中，请稍后重试保存，暂时不要刷新。</div>`
+          : `<div style="color:var(--green)">✓ 主存与镜像写入正常，无待补写队列</div>`;
+        const lsTop = r.lsItems.slice(0, 14);
+        const onlyLs = r.lsItems.filter(x => !x.idb && !x.key.startsWith('_'));
+        const lsRows = lsTop.map(x => `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line);font-variant-numeric:tabular-nums">
+            <span style="min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)">${esc(x.key)}</span>
+            <span style="flex:0 0 auto;font-size:10px;color:${x.idb ? 'var(--cyan)' : 'var(--muted)'}">${x.idb ? 'IDB 主存' : '仅轻量配置'}</span>
+            <span style="flex:0 0 58px;text-align:right;color:var(--muted)">${fmtB(x.bytes)}</span>
+          </div>`).join('') || '<div class="hint">暂无本地镜像</div>';
+        const idbRows = r.idbItems.filter(x => x.isStore).slice(0, 12).map(x => `
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;padding:3px 0;border-bottom:1px dashed var(--line);font-variant-numeric:tabular-nums">
+            <span style="min-width:0;flex:1;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--text)">${esc(x.id)}</span>
+            <span style="flex:0 0 58px;text-align:right;color:var(--muted)">${fmtB(x.bytes)}</span>
+          </div>`).join('') || '<div class="hint">暂无主存记录</div>';
+        box.innerHTML = `
+          <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:8px">
+            <div style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 8px;min-width:0">
+              <div style="font-size:9.5px;color:var(--muted)">本地镜像</div>
+              <div style="font-size:13px;font-weight:700;color:var(--text);font-variant-numeric:tabular-nums">${fmtB(r.lsTotal)}</div>
+            </div>
+            <div style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 8px;min-width:0">
+              <div style="font-size:9.5px;color:var(--muted)">IndexedDB 主存</div>
+              <div style="font-size:13px;font-weight:700;color:var(--cyan);font-variant-numeric:tabular-nums">${fmtB(r.idbTotal)}</div>
+            </div>
+            <div style="background:var(--panel2);border:1px solid var(--line);border-radius:8px;padding:7px 8px;min-width:0">
+              <div style="font-size:9.5px;color:var(--muted)">已迁移存档键</div>
+              <div style="font-size:13px;font-weight:700;color:var(--gold);font-variant-numeric:tabular-nums">${r.bigKeyCount} 项</div>
+            </div>
+          </div>
+          <div style="display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;font-size:11px">
+            <span>浏览器配额：<b style="color:var(--text)">${esc(quotaLine)}</b></span>
+            <span>${r.persisted ? '✓ 已获持久化授权' : '未申请持久化授权'}</span>
+          </div>
+          ${barHtml}
+          <div style="margin-bottom:9px;font-size:11px">${healthHtml}</div>
+          <div style="font-size:11px;font-weight:700;color:var(--cyan);margin:0 0 4px">▸ 本地镜像明细（按占用排序，前 ${lsTop.length} 项）</div>
+          <div style="max-height:160px;overflow-y:auto;margin-bottom:9px">${lsRows}</div>
+          <div style="font-size:11px;font-weight:700;color:var(--cyan);margin:0 0 4px">▸ IndexedDB 主存记录（前 12 项）</div>
+          <div style="max-height:160px;overflow-y:auto;margin-bottom:9px">${idbRows}</div>
+          <div class="hint" style="font-size:10px;line-height:1.7;border-top:1px solid var(--line);padding-top:7px">
+            存档 / 历史 / 进行中会话统一以 <b>IndexedDB 为主存</b>（不受 5MB 限制），localStorage 仅作同步镜像与崩溃兜底。
+            当前有 <b>${onlyLs.length}</b> 个轻量配置键只存镜像（外观、开关、API 配置等，不含剧情数据）。
+            冷启动按写入时间戳在「主存 / 镜像」间取最新，写入失败会明确提示且绝不清除页面内进度。
+          </div>`;
+      };
+      renderStoragePanel();
+      const storageRefresh = host.querySelector('#s_storage_refresh');
+      if (storageRefresh) storageRefresh.onclick = () => {
+        const sb = host.querySelector('#s_storage_box');
+        if (sb) sb.textContent = '正在重新统计…';
+        renderStoragePanel();
+      };
 
       const verBtn = host.querySelector('#ver_check');
       if (verBtn) verBtn.onclick = async () => {
@@ -11241,8 +12565,20 @@ apps.settings = {
 /* ============================================================
    版本检测与更新说明（纯本地常量；可配置远端端点）
    ============================================================ */
-const APP_VERSION = { current:'v9.6', released:'2026-12-06' };
+const APP_VERSION = { current:'v9.8', released:'2026-12-06' };
 const UPDATE_NOTES = [
+  { version:'v9.8', date:'2026-12-06', items:[
+    {tag:'修复',text:'根治「约饭记录只显示一次 / 进行中的约会刷新后消失」：dateHistory、dateSession、date_slots 等全部约饭数据迁入 IndexedDB 主存，写入改为串行队列 + 回读校验 + 本地镜像双写，据实返回成败；AI 结算异常不再清空会话，归档必须确认落盘成功才清理进度，失败保留并可重试，重试按场次 id 去重不会重复追加。'},
+    {tag:'修复',text:'全面排查并迁移未进 IndexedDB 的存档代码：dateSession、groupMsgs、mails、news、ftHistory、wl_anchors、capsules、diaryDraft、academySession、worldEvents 等 60+ 个历史 / 会话 / 剧情键此前只写 localStorage（5MB 上限，容量溢出即静默丢档），现统一以 IndexedDB 为唯一主存，localStorage 仅作同步镜像与崩溃兜底。'},
+    {tag:'修复',text:'根治「静默崩溃并出现消失」：冷启动不再无条件用旧 IndexedDB 值覆盖更新的本地镜像，改为按写入时间戳（无戳时按内容量）在两层候选间取最新；写入失败不再静默吞掉，会登记并弹出可见告警，且绝不清除页面内进度；清空 / 导入 / 云恢复 / 热更新 / 页面隐藏均同步刷新主存与写入队列，杜绝幽灵数据。'},
+    {tag:'新增',text:'约饭主界面新增「进行中的约会」留痕卡（幕数 / 地点 / 同行 / 自动保存状态 / 继续 / 放弃），历史档案常驻显示主存位置、已归档场数与落盘状态；设置 → 系统说明与诊断新增「存储区大小占用」面板：浏览器配额进度条、本地镜像与 IndexedDB 主存逐项字节明细、主存位置标注、轻量配置统计、写入异常告警与重新统计。'}
+  ]},
+  { version:'v9.7', date:'2026-12-06', items:[
+    {tag:'修复',text:'根治「小剧场推进到第 10 幕刷新后进度蒸发、主页连痕迹都没有」：新增剧场专用持久化层，写入改为 IndexedDB 主存 + 本地镜像双写并回读校验，据实返回成败；写入失败不再误报成功或清空内存，页面内进度始终保留。冷启动按版本戳在内存 / 主存 / 镜像 / 自动档间取最新同场次恢复，不再倒退到更早一幕。'},
+    {tag:'新增',text:'每推进一幕自动存档（AUTO，含完整剧情与分幕记录，独立于 5 个手动槽）；主页新增常驻「📼 剧场存读档」入口与进行中状态卡：剧名、第 N 幕 / 共 M 幕、幕点阵、出场、最近保存时间、剧情摘要与四态自动保存徽标一目了然。刷新后只回填数据层，由你点「继续这场」再进正文。'},
+    {tag:'修复',text:'存档不再「只能在开剧场时看到」：主页存读档弹窗常驻可开，自动档与 5 个手动槽并列管理；找不到剧本不再清空进度，改用存档快照就地重建或降级只读回顾；开新场 / 读槽 / 恢复 / 放弃前强制写自动档快照并弹出明确后果确认，快照失败即中止操作。'},
+    {tag:'优化',text:'收束改为「先归档成功、后清理进度」，归档失败保留进行中卡并可重试；切换时间线 / 重置开局默认保留全部剧场存档，另提供独立的「删除全部剧场存档」二次确认入口；OTA 热更新与页面隐藏前先补齐写入队列；兼容旧版存档，剧场文案统一为「幕」。'}
+  ]},
   { version:'v9.6', date:'2026-12-06', items:[
     {tag:'修复',text:'根治「剧场回顾外显为 0、点进去却有旧剧场」：主界面计数原用剧本库 id 表（theaterDone），与 IndexedDB 真实档案脱钩，且切换时间线时只清前者不清档案。现统一为真实档案数，外显与弹窗口径一致。'},
     {tag:'新增',text:'小剧场主界面新增「我的剧场档案」外显区：直接在大厅列出已归档剧场，支持单条删除与剧情速览折叠，无需点进弹窗即可管理。'},
@@ -11319,7 +12655,14 @@ function performHotUpdate(){
   try{ if(window.caches&&caches.keys){ caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).catch(()=>{}); } }catch(e){}
   try{ if('serviceWorker' in navigator){ navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>{ if(r.update) r.update(); })).catch(()=>{}); } }catch(e){}
   toast('正在载入最新固件…');
-  setTimeout(()=>{ location.reload(); }, 260);
+  // v9.7：reload 前先 flush 剧场串行写入队列（超时不阻塞 reload，但写 META 标记未落盘）
+  setTimeout(async () => {
+    try { if (typeof TH !== 'undefined' && TH.hasPending()) await TH.flush(400); } catch (_) {}
+    try { if (typeof TH !== 'undefined' && TH.hasPending()) TH.markDirtyExit(); } catch (_) {}
+    // v9.8：通用主存串行写入队列同样先补齐，避免热更新瞬间丢写
+    try { if (typeof store !== 'undefined' && store.flush) await store.flush(600); } catch (_) {}
+    location.reload();
+  }, 260);
 }
 /* 科技感更新通告卡：是→立即热更新；否→到设置手动更新 */
 function showUpdateModal(){
@@ -11476,7 +12819,9 @@ function wipeAllAppData(){
     'dateSession','dateHistory','date_slots',
     'diary','diaryDraft','notes','capsules','strategy',
     'memories','memWorldline',
-    'theaterSession','theaterDone','theaterLog','theaterUnlocked','dynamicMilestoneQuests','theaterHiddenQuests',
+    // v9.7 裁决 5：切换时间线 / 重置开局 ≠ 恢复出厂，剧场进行中进度与存档默认全部保留。
+    // theaterSession / theater_auto / theater_meta / theater_slots / 归档均不在此列（新增键也从不加入）。
+    'theaterDone','theaterLog','theaterUnlocked','dynamicMilestoneQuests','theaterHiddenQuests',
     'affMilestones','bootFxSeen',
     'armor','suitTune','labItems','useItem',
     'academy','academySession','academy_slots','academyLog',
@@ -11486,6 +12831,12 @@ function wipeAllAppData(){
     'userRelations','parallelSnaps','ftHistory'
   ];
   WIPE_KEYS.forEach(k=>{try{localStorage.removeItem('so_'+k);}catch(e){}});
+  // v9.8：同步清除 IndexedDB 主存 / 时间戳 / 内存四层，杜绝「清空后刷新又从 IDB 复活」的幽灵数据
+  try {
+    if (typeof store !== 'undefined' && typeof store.forget === 'function') {
+      WIPE_KEYS.forEach(k => store.forget(k));
+    }
+  } catch(e){}
   // 清掉内存里的子界面状态，避免残留旧视图
   try{
     if(apps.messages){apps.messages.view='list';apps.messages.cur='';}
@@ -11513,12 +12864,14 @@ function openTimelineResetModal(){
         · 短信聊天、联系人好感、心声记录<br>
         · 邮件、报纸、复仇者频道、Twitter / Instagram 动态<br>
         · 约饭进行中会话与历史、双人日记、工作笔记、时间胶囊、策略草案<br>
-        · 对话记忆 / 世界线记忆、小剧场进度与解锁、好感里程碑<br>
+        · 对话记忆 / 世界线记忆、小剧场剧本解锁与已演标记、好感里程碑<br>
         · 战甲完整度与协作研发、实验室物品、斯塔克工业议程与成绩<br>
-        · 日历日程 / 纪念日 / 自定义节日、方舟臻选库存与资产、世界事件与简报
+        · 日历日程 / 纪念日 / 自定义节日、方舟臻选库存与资产、世界事件与简报<br>
+        <span style="color:var(--green)">· 小剧场进行中进度与存档将保留</span>（含 5 个手动槽位、自动存档、历史归档）
       </div>
       <div class="hint" style="margin-top:9px;color:var(--green);line-height:1.8">
-        <b>将被保留：</b>API 配置与预设、外观皮肤与 UI 设置、世界书自定义词条与规则、人设存档槽位（10 格）、音乐曲库、壁纸与头像。
+        <b>将被保留：</b>API 配置与预设、外观皮肤与 UI 设置、世界书自定义词条与规则、人设存档槽位（10 格）、音乐曲库、壁纸与头像、<b>小剧场进行中进度、5 个手动槽位、自动存档与历史归档</b>。<br>
+        如需真正清空剧场数据：小剧场 → 📼 剧场存读档 → 「删除全部剧场存档」（独立入口，含二次确认）。
       </div>
     </div>
     <div class="card">
@@ -11530,7 +12883,7 @@ function openTimelineResetModal(){
       </div>
       <label class="gd-check" style="justify-content:flex-start;margin-top:4px;cursor:pointer">
         <input type="checkbox" id="tr_agree">
-        <span style="color:var(--text)">我已知悉：所有 App 内容将被清空，且无法恢复</span>
+        <span style="color:var(--text)">我已知悉：除小剧场存档外，其余 App 内容将被清空，且无法恢复</span>
       </label>
       <div class="row" style="margin-top:10px">
         <button class="btn red" id="tr_go" disabled>⏳ 清空并重新校时</button>
@@ -11567,7 +12920,7 @@ function openTimelineResetModal(){
     d.remove();
     closeModals();
     goHome();
-    toast('已清空全部 App 内容 · 请重新校时');
+    toast('已清空其余 App 内容 · 小剧场进度与存档已保留 · 请重新校时');
     setTimeout(()=>showOnboard(true),260);
   };
 }
@@ -23591,10 +24944,14 @@ apps.theater = {
   render(v) {
     const self = this, f = flags();
     $('#actBtn').style.display = 'none';
-    const session = store.get('theaterSession', null);
+    // v9.7：恢复协调器惰性执行一次（降级链 / 版本戳取最新 / 只回填数据层，不自动进正文页）
+    if (!TH._recovered) {
+      Promise.resolve(TH.recover()).then(() => { if (v.isConnected && !self.cur) self.render(v); }).catch(() => {});
+    }
+    const vs = TH.viewState();
 
     if (this.cur) {
-      this.renderQuest(v);
+      Promise.resolve(this.renderQuest(v)).catch(() => {});   // renderQuest 已 async，避免未处理 rejection
       return;
     }
 
@@ -23606,14 +24963,14 @@ apps.theater = {
     v.innerHTML = `<div class="pad">
       <div class="card" style="padding:12px"><div class="eyebrow">STARK OS · ONE-ACT PLAY</div>
         <div style="font-family:var(--font-serif);font-size:15px;font-weight:700;margin:6px 0">🎭 独立小剧场</div>
-        <div class="hint">中长剧情模式：多回合电影感推演，支持独立存读档、回退与重置，收束后永久归档至 IndexedDB 历史。${en('No retcons, no spell, just a scene.')}</div></div>
-      ${session && !session.ended ? `<div class="card" style="border-color:var(--gold);padding:12px"><div class="eyebrow">IN PROGRESS</div>
-        <div style="font-family:var(--font-serif);font-size:14px;font-weight:700;margin:4px 0">${esc(session.title)}</div>
-        <div class="hint">第 ${session.turn} 回合 · ${(session.history || []).length} 次选择已记录</div>
-        <div class="row" style="margin-top:8px"><button class="btn gold sm" id="th_resume">▶ 继续这场</button><button class="btn ghost sm" id="th_abandon">放弃本场</button></div></div>` : ''}
-      <div class="row" style="margin-bottom:12px;gap:8px">
+        <div class="hint">中长剧情模式：多幕电影感推演，支持独立存读档、回退与重置，收束后永久归档至 IndexedDB 历史。${en('No retcons, no spell, just a scene.')}</div></div>
+      ${TH.liveCardHtml(vs)}
+      <div class="row" style="margin-bottom:8px;gap:8px">
         <button class="btn gold sm" id="th_custom_create" style="flex:1;font-weight:700">✨ 自定义开一场 (自定剧名/人设/背景)</button>
-        <button class="btn ghost sm" id="th_mem" title="已归档剧场记录" style="flex:0 0 85px">📜 剧场回顾（…）</button>
+      </div>
+      <div class="row th-entry-row" style="margin-bottom:12px;gap:8px">
+        <button class="btn ghost sm" id="th_slots_entry" style="flex:1;min-height:40px">${TH.entryHtml()}</button>
+        <button class="btn ghost sm" id="th_mem" title="已归档剧场记录" style="flex:1;min-height:40px">📜 剧场回顾（…）</button>
       </div>
       <div class="th-hall">
         <div class="th-foldbar">
@@ -23662,7 +25019,18 @@ apps.theater = {
       if (wasHidden) listBox.hidden = true;
     };
 
-    v.querySelectorAll('[data-q]').forEach(el => el.onclick = () => {
+    v.querySelectorAll('[data-q]').forEach(el => el.onclick = async () => {
+      // v9.7 E6：存在有效进行中 LIVE 时「开新剧场」一律必拦（modal 三级文案，不可跳过）
+      const live = store.get('theaterSession', null);
+      if (TH.validSession(live)) {
+        const yes = await TH.confirmOverwrite({ cur: live, title: '确认要开启新的小剧场吗？',
+          act: '开启新剧场将替换当前进行中的进度', confirmText: '仍要开启新剧场', trigger: el });
+        if (!yes) return;
+        const ok = await TH.saveAuto(live, 'before_new_quest');   // 覆盖前强制快照并等校验
+        if (!ok) { toast('自动存档失败，为保护进度已取消本次操作', 'err'); return; }
+        await TH.clearLive('ended');
+        TH.invalidate();
+      }
       self.cur = el.dataset.q;
       self.render(v);
     });
@@ -23941,15 +25309,10 @@ apps.theater = {
       renderArchiveList();
     };
 
-    const resumeBtn = v.querySelector('#th_resume');
-    if (resumeBtn) resumeBtn.onclick = () => { self.cur = session.qid; self.render(v); };
-    const abandonBtn = v.querySelector('#th_abandon');
-    if (abandonBtn) abandonBtn.onclick = () => {
-      if (!confirm('放弃当前进行中的小剧场？')) return;
-      store.set('theaterSession', null);
-      self.cur = null;
-      self.render(v);
-    };
+    // v9.7：状态卡 + 常驻存读档入口（不依赖 self.cur、不在任何 [hidden] 折叠区内）
+    TH.bindLiveCard(v, self, vs);
+    const slotsEntry = v.querySelector('#th_slots_entry');
+    if (slotsEntry) slotsEntry.onclick = () => TH.openSlotManager({ v, self, trigger: slotsEntry });
   },
 
   // 档案计数唯一口径：IndexedDB archive（与档案弹窗一致），不再用 theaterDone 剧本库 id
@@ -24111,8 +25474,7 @@ apps.theater = {
       delete dyn[qid]; store.set('dynamicMilestoneQuests', dyn);
       store.set('theaterUnlocked', (store.get('theaterUnlocked', []) || []).filter(x => x !== qid));
       store.set('theaterDone', (store.get('theaterDone', []) || []).filter(x => x !== qid));
-      const sess = store.get('theaterSession', null);
-      if (sess && String(sess.qid) === String(qid)) store.set('theaterSession', null);
+      // v9.7：剧本库与进行中会话彻底解耦 —— 删自定义剧本绝不连带清 LIVE（原反模式已移除）
     }
     if (String(self.cur) === String(qid)) self.cur = null;
     self._descOpenIds.delete(String(qid));
@@ -24202,15 +25564,15 @@ apps.theater = {
           <textarea id="ct_scene_desc" class="inp" rows="3" style="font-size:12px;line-height:1.6" placeholder="输入你想推演的任意具体情境、地点、冲突或心照不宣的秘密……">${esc(draft.brief || '')}</textarea>
         </div>
 
-        <!-- 计划总回合数：任意正整数 -->
+        <!-- 计划总幕数：任意正整数 -->
         <div class="field" style="margin-bottom:14px;background:var(--panel2);padding:10px 12px;border-radius:10px;border:1px solid var(--line)">
-          <label for="ct_turns" style="font-size:11.5px;font-weight:700;color:var(--text);margin:0">⏳ 计划总回合数</label>
+          <label for="ct_turns" style="font-size:11.5px;font-weight:700;color:var(--text);margin:0">⏳ 计划总幕数</label>
           <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
             <input type="number" id="ct_turns" class="inp" min="1" step="1" inputmode="numeric" value="5" aria-describedby="ct_turns_hint" placeholder="1"
               style="flex:0 0 84px;width:84px;padding:8px 6px;text-align:center;font-family:var(--font-mono);font-size:var(--fs-lg);font-weight:700;color:var(--gold)">
-            <span style="font-size:var(--fs-xs);color:var(--muted)">回合</span>
+            <span style="font-size:var(--fs-xs);color:var(--muted)">幕</span>
           </div>
-          <div id="ct_turns_hint" class="hint" style="margin-top:4px">填多少就在多少回合自动收束大结局（1 回合 = 开场 + 大结局，共 2 幕）</div>
+          <div id="ct_turns_hint" class="hint" style="margin-top:4px">填多少就在多少幕自动收束大结局（1 幕 = 开场 + 大结局）</div>
         </div>
       </div>
 
@@ -24263,7 +25625,7 @@ apps.theater = {
       };
     });
 
-    // 回合数输入：改动即清除校验错误态，恢复提示原文案与颜色
+    // 幕数输入：改动即清除校验错误态，恢复提示原文案与颜色
     const turnsInput = d.querySelector('#ct_turns');
     const turnsHint = d.querySelector('#ct_turns_hint');
     const turnsHintDefault = turnsHint ? turnsHint.textContent : '';
@@ -24276,7 +25638,7 @@ apps.theater = {
     const startBtn = d.querySelector('#ct_start_btn');
     const tmLockBtn = d.querySelector('#tm_lock_btn');
     const doStart = async () => {
-      // 回合数：任意正整数，非法输入不静默回退，就地给出校验态
+      // 幕数：任意正整数，非法输入不静默回退，就地给出校验态
       const raw = String(d.querySelector('#ct_turns').value || '').trim();
       const n = Number(raw);
       const valid = raw !== '' && Number.isFinite(n) && Number.isInteger(n) && n >= 1;
@@ -24289,6 +25651,17 @@ apps.theater = {
       }
       if (n > 100 && !confirm(`本剧场将演 ${n} 幕，时长较长，确认继续？`)) return;
       const plannedTurns = n;
+      // v9.7 E6：自定义开一场必拦（共用同一 modal 确认组件）；覆盖前强制 AUTO 快照并等校验，失败即中止
+      const _live = store.get('theaterSession', null);
+      if (TH.validSession(_live)) {
+        const _yes = await TH.confirmOverwrite({ cur: _live, title: '确认要开启新的小剧场吗？',
+          act: '开启新剧场将替换当前进行中的进度', confirmText: '仍要开启新剧场', trigger: startBtn });
+        if (!_yes) return;
+        const _ok = await TH.saveAuto(_live, 'before_new_custom');
+        if (!_ok) { toast('自动存档失败，为保护进度已取消本次操作', 'err'); return; }
+        await TH.clearLive('ended');
+        TH.invalidate();
+      }
       const customTitle = d.querySelector('#ct_custom_title').value.trim();
       const sceneBrief = d.querySelector('#ct_scene_desc').value.trim() || '实验室深夜偶然相遇，就一件悬而未决的事情展开长谈。';
       const questTitle = customTitle ? `《${customTitle.replace(/[《》]/g, '')}》` : `《${sceneBrief.slice(0, 14)}》`;
@@ -24362,7 +25735,8 @@ D. [必须是玩家第一人称行动/对话]
           store.set('theaterUnlocked', uQuests);
         }
 
-        store.set('theaterSession', {
+        // v9.7：走专用校验写入（LIVE+AUTO+META 一次入队，等 boolean 结果后再渲染）
+        await TH.saveLive({
           qid: questId,
           title: questTitle,
           turn: 1,
@@ -24376,7 +25750,7 @@ D. [必须是玩家第一人称行动/对话]
           peers: selectedPeers,
           sceneTime,
           sceneBrief
-        });
+        }, 'new');
 
         d.remove();
         self.cur = questId;
@@ -24399,16 +25773,19 @@ D. [必须是玩家第一人称行动/对话]
     };
   },
 
-  // 2. 剧场推演主界面：带“上一回合 / 重置本回合 / 存读档 / 回忆”四合一控制条
-  renderQuest(v) {
+  // 2. 剧场推演主界面：带“上一幕 / 重置本幕 / 存读档 / 回忆”四合一控制条
+  async renderQuest(v) {
     const self = this;
     let session = store.get('theaterSession', null);
-    const q = allTheaterQuests().find(x => x.id === self.cur);
+    // v9.7：「找不到剧本 ≠ 存档无效」。绝不清 theaterSession、不 toast 报错退出。
+    // LIVE 优先：跨 qid 时不自动合并、不静默覆盖，以 LIVE 自身的 qid 为准。
+    if (session && !session.ended && String(session.qid) !== String(self.cur)) self.cur = session.qid;
+    const qid = self.cur || (session && session.qid) || '';
+    // 优先 dynamicMilestoneQuests / 剧本库；否则用快照就地重建仅本次会话可用的临时 q（不写回剧本库）
+    const q = TH.resolveQuest(qid, session);
     if (!q) {
-      toast('未找到该剧本信息');
-      self.cur = null;
-      store.set('theaterSession', null);
-      self.render(v);
+      // 连快照要素都缺 → 降级只读回顾，绝不新建空会话、绝不清除存档
+      TH.openReadOnlyFallback(self, v, session || {});
       return;
     }
 
@@ -24419,7 +25796,8 @@ D. [必须是玩家第一人称行动/对话]
       return String(rawOpts || '').trim();
     };
 
-    if (!session || session.qid !== self.cur || session.ended) {
+    // 仅在「确无会话 / 会话已收束」时才新建；有进行中存档时绝不静默覆盖
+    if (!session || session.ended) {
       session = {
         qid: q.id,
         title: q.title,
@@ -24429,11 +25807,12 @@ D. [必须是玩家第一人称行动/对话]
         history: [],
         ended: false,
         minTurns: 3,
-        maxTurns: 5,
+        maxTurns: q.maxTurns || 5,
+        peers: q.peers || ['托尼·斯塔克'],
         sceneTime: q.sceneTime || null,
         sceneBrief: q.sceneBrief || ''
       };
-      store.set('theaterSession', session);
+      await TH.saveLive(session, 'new');
     }
 
     let optList = [];
@@ -24466,11 +25845,11 @@ D. [必须是玩家第一人称行动/对话]
 
       <!-- 四合一功能控制条：回退 / 重置 / 存读档 / 回忆 -->
       <div class="row" style="margin-bottom:8px;gap:5px;flex-wrap:wrap">
-        <button class="btn ghost sm" id="tq_back_turn" ${(session.history && session.history.length) ? '' : 'disabled'} style="flex:1;font-size:11px;padding:6px 2px" title="丢弃当前回合，回退到上一回合">
-          ↩ 上一回合
+        <button class="btn ghost sm" id="tq_back_turn" ${(session.history && session.history.length) ? '' : 'disabled'} style="flex:1;font-size:11px;padding:6px 2px" title="丢弃当前幕，回退到上一幕">
+          ↩ 上一幕
         </button>
         <button class="btn ghost sm" id="tq_reset_turn" style="flex:1;font-size:11px;padding:6px 2px" title="重新推演本幕剧情">
-          ↺ 重置本回合
+          ↺ 重置本幕
         </button>
         <button class="btn ghost sm" id="tq_slots_btn" style="flex:1;font-size:11px;padding:6px 2px" title="5 槽位独立存读档">
           💾 存读档
@@ -24530,89 +25909,31 @@ D. [必须是玩家第一人称行动/对话]
       actInp.addEventListener('focus', () => { setTimeout(() => actInp.setSelectionRange(1, 1), 10); }, { once: true });
     }
 
-    // 回退上一回合
-    v.querySelector('#tq_back_turn').onclick = () => {
+    // 回退上一幕
+    v.querySelector('#tq_back_turn').onclick = async () => {
       if (!session.history || !session.history.length) return;
-      if (!confirm('确定回到上一回合？当前回合内容将被丢弃。')) return;
+      if (!confirm('确定回到上一幕？当前幕内容将被丢弃。')) return;
       const h = session.history.pop();
       session.story = h.story;
       session.options = h.options;
       session.turn = Math.max(1, session.turn - 1);
-      store.set('theaterSession', session);
+      await TH.saveLive(session, 'rollback');   // 双保险：等校验结果返回后再渲染
       toast(`已回退到第 ${session.turn} 幕`);
-      self.renderQuest(v);
+      await self.renderQuest(v);
     };
 
-    // 重置本回合
+    // 重置本幕
     v.querySelector('#tq_reset_turn').onclick = async () => {
-      if (!confirm('确定重置本回合？将重新推演当前场景与选项。')) return;
+      if (!confirm('确定重置本幕？将重新推演当前场景与选项。')) return;
       toast('正在重新推演本幕…');
       const lastHist = session.history[session.history.length - 1];
       const prevChoice = lastHist ? lastHist.choice : '继续场景';
       self.pick(v, session, q, prevChoice, true);
     };
 
-    // 独立 5 槽位存读档
-    v.querySelector('#tq_slots_btn').onclick = () => {
-      const slots = store.get('theater_slots', Array(5).fill(null));
-      const renderSlots = () => slots.map((sl, idx) => `
-        <div class="card" style="padding:10px;margin-bottom:8px;background:var(--panel2)">
-          <div style="display:flex;justify-content:space-between;align-items:center">
-            <b style="color:var(--cyan)">剧场槽位 ${idx + 1}</b>
-            <span class="hint" style="font-size:10px">${sl ? esc(sl.saveTime) : '空槽位'}</span>
-          </div>
-          ${sl ? `<div class="hint" style="margin:5px 0;font-size:11px;line-height:1.6">
-            剧名：<b>${esc(sl.session.title)}</b><br>
-            进度：第 ${sl.session.turn || 1} 幕 · 出场：${esc((sl.session.peers || []).join('、'))}
-            <div style="max-height:34px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;margin-top:3px;color:var(--text);opacity:.85">
-              ${esc((sl.session.story || '').slice(0, 48))}...
-            </div>
-          </div>` : '<div class="hint" style="margin:5px 0">暂无存档记录</div>'}
-          <div class="row" style="margin-top:6px">
-            <button class="btn sm" data-thsave="${idx}">覆盖保存</button>
-            <button class="btn ghost sm" data-thload="${idx}" ${sl ? '' : 'disabled'}>读取本槽</button>
-            ${sl ? `<button class="btn ghost sm" data-thdel="${idx}" style="color:var(--red);flex:0 0 46px">删</button>` : ''}
-          </div>
-        </div>
-      `).join('');
-
-      const d = modal(`
-        <h2 style="color:var(--cyan);margin-top:0;font-size:16px">💾 剧场独立存读档 (5 槽位)</h2>
-        <div class="hint" style="margin-bottom:8px">与世界线、约饭存档互相独立，专门用于保存当前剧场的剧情节点。</div>
-        <div id="th_slot_box" style="max-height:60vh;overflow-y:auto">${renderSlots()}</div>
-        <button class="btn ghost sm" data-close style="margin-top:10px;width:100%">关闭</button>
-      `);
-
-      const bindSlots = () => {
-        d.querySelectorAll('[data-thsave]').forEach(b => b.onclick = () => {
-          const idx = +b.dataset.thsave;
-          slots[idx] = { saveTime: nowTime(), session: JSON.parse(JSON.stringify(session)) };
-          store.set('theater_slots', slots);
-          toast(`已存入剧场槽位 ${idx + 1}`);
-          d.querySelector('#th_slot_box').innerHTML = renderSlots();
-          bindSlots();
-        });
-        d.querySelectorAll('[data-thload]').forEach(b => b.onclick = () => {
-          const idx = +b.dataset.thload;
-          const target = slots[idx];
-          if (!target) return;
-          if (!confirm(`确定读取剧场槽位 ${idx + 1}？当前未保存的进度将被覆盖。`)) return;
-          store.set('theaterSession', JSON.parse(JSON.stringify(target.session)));
-          self.cur = target.session.qid;
-          d.remove();
-          toast(`已读取槽位 ${idx + 1}`);
-          self.render(v);
-        });
-        d.querySelectorAll('[data-thdel]').forEach(b => b.onclick = () => {
-          const idx = +b.dataset.thdel;
-          slots[idx] = null;
-          store.set('theater_slots', slots);
-          d.querySelector('#th_slot_box').innerHTML = renderSlots();
-          bindSlots();
-        });
-      };
-      bindSlots();
-    };
+    // v9.7：正文页与主页共用同一存读档全屏弹窗（统一数据渲染、禁用态、防覆盖确认与 E2 恢复留痕）
+    const slotsBtn = v.querySelector('#tq_slots_btn');
+    if (slotsBtn) slotsBtn.onclick = () => TH.openSlotManager({ v, self, trigger: slotsBtn, fromQuest: true });
 
     // 本场回忆录
     v.querySelector('#tq_memo_btn').onclick = () => {
@@ -24654,7 +25975,7 @@ D. [必须是玩家第一人称行动/对话]
     actInp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSend(); } });
 
     v.querySelector('#tq_end').onclick = () => {
-      if (session.turn < 2) return toast(`需至少推演 2 回合（做过一次选择）才能收束（当前第 ${session.turn} 幕）`);
+      if (session.turn < 2) return toast(`需至少推演 2 幕（做过一次选择）才能收束（当前第 ${session.turn} 幕）`);
       self.finish(v, session, q);
     };
   },
@@ -24683,17 +26004,17 @@ D. [必须是玩家第一人称行动/对话]
        let pacingInstruction = '';
     if (isFinalRound) {
       pacingInstruction = `
-【⚡ 核心终局指令 · 本回合为全剧最终幕（第 ${nextTurn}/${totalTarget} 幕）】
+【⚡ 核心终局指令 · 本幕为全剧最终幕（第 ${nextTurn}/${totalTarget} 幕）】
 这是整个剧场的最终高潮与收尾！请写出一段【字数在 1000 ~ 1600 字之间】的终章大结局：
 1. 深入收束此前所有的情绪暗涌、语言交锋与核心冲突，给出具有长片电影质感的落幕画面（光影、静默、回味悠长的神态或物件特写）；
 2. 角色间的情感与关系得到深度确认或留白，杜绝草草收场；
-3. 【绝对禁止输出选项】：由于本回合是全剧大结局，正文写完即宣告落幕，【绝对严禁再输出任何【选项】或 A. B. C. D.】！`;
+3. 【绝对禁止输出选项】：由于本幕是全剧大结局，正文写完即宣告落幕，【绝对严禁再输出任何【选项】或 A. B. C. D.】！`;
     } else {
       pacingInstruction = `
 当前推演至第 ${nextTurn}/${totalTarget} 幕。
 【篇幅与细节丰满铁律】：
 1. 【硬性字数要求】：本幕剧情正文篇幅【严格在 800 ~ 1500 字之间】！展开充分的动作互动、环境感官与言语交锋，绝不写短平快的快餐段落；
-2. 【剧情深入演化】：承接玩家刚才的选择，必须推动事态或两人的情绪距离产生实质性推进，严禁原地踏步或重复上回合的话题；
+2. 【剧情深入演化】：承接玩家刚才的选择，必须推动事态或两人的情绪距离产生实质性推进，严禁原地踏步或重复上一幕的话题；
 3. 【选项输出规范】：正文写完完整句后，另起一行输出【选项】，且必须完整给出四个截然不同的抉择方向：
 【选项】
 A. ...
@@ -24756,9 +26077,10 @@ ${pacingInstruction}
       session.options = optPart;
       session._turnStories = session._turnStories || [];
       session._turnStories[session.turn - 1] = { turn: session.turn, story: session.story, options: session.options };
-      store.set('theaterSession', session);
+      // v9.7：每幕推进成功即写 LIVE + AUTO + META，等校验结果后再渲染
+      await TH.saveLive(session, 'advance');
 
-      self.renderQuest(hostBody);
+      await self.renderQuest(hostBody);
     }
   },
 
@@ -24766,9 +26088,10 @@ ${pacingInstruction}
     const self = this;
     const finalEnding = directEnding || session.story || '全场小剧场圆满落幕。';
 
-    session.ended = true;
-    session.ending = finalEnding;
-    store.set('theaterSession', null);
+    // v9.7 先成功后清理：① 写 AUTO「收束前最后状态」快照并等校验成功；归档前绝不清 LIVE
+    const snapOk = await TH.saveAuto(session, 'before_finale');
+    if (!snapOk) { toast('自动存档失败，为保护进度已取消本次收束，请重试', 'err'); return; }
+    const preSession = TH.clone(session);   // 未收束的进行中态，归档失败时原样回填
 
     const fullTurns = (session.history || []).map((h, idx) => ({
       turn: h.turn || (idx + 1),
@@ -24789,12 +26112,39 @@ ${pacingInstruction}
       sceneBrief: session.sceneBrief || ''
     };
 
+    // ② 归档并检查据实 boolean；失败绝不清 LIVE
     const currentArchive = await store.getTheaterArchive();
     currentArchive.unshift(archiveItem);
-    await store.saveTheaterArchive(currentArchive.slice(0, 50));
+    const archived = await store.saveTheaterArchive(currentArchive.slice(0, 50));
+    if (!archived) {
+      await TH.saveLive(preSession, 'finale_failed');   // 原进度回填，失败不清 _mem
+      TH.invalidate();
+      const host = document.getElementById('appBody') || v;
+      host.innerHTML = `<div class="pad"><div class="card" style="border:1.5px solid var(--th-danger-line);padding:14px">
+        <div class="eyebrow" style="color:var(--th-danger-text)">ARCHIVE FAILED // PROGRESS KEPT</div>
+        <h2 style="font-family:var(--font-serif);font-size:16px;margin:6px 0 4px;color:var(--text)">⚠ 归档失败 · 进度已保留</h2>
+        <div class="hint" style="line-height:1.85;margin-bottom:10px">本场第 ${Number(preSession.turn) || 1} 幕进度完整保留，自动存档已写入，可重试收束；也可返回大厅从 📼 存读档 恢复。</div>
+        <div class="row" style="gap:8px">
+          <button type="button" class="btn gold sm" id="th_retry_finale">🔁 重试收束</button>
+          <button type="button" class="btn ghost sm" id="th_finale_back">← 返回大厅</button>
+        </div></div></div>`;
+      host.querySelector('#th_retry_finale').onclick = () => self.finish(v, preSession, q, directEnding);
+      host.querySelector('#th_finale_back').onclick = () => { self.cur = null; self.render(host); };
+      toast('归档失败，本场进度已保留，可重试收束', 'err');
+      return;
+    }
+    // ③ 归档成功后才清 LIVE、置 META.lastState='ended'、把 AUTO 标为完结（不再作为进行中恢复源）
+    session.ended = true; session.ending = finalEnding;
+    const autoEnded = Object.assign({}, TH.clone(session), {
+      ended: true, saveTime: Date.now(), schemaVer: TH.SCHEMA, trigger: 'ended'
+    });
+    await TH.write(TH.K_AUTO, autoEnded);
+    await TH.clearLive('ended');
+    TH.invalidate();
+    TH.clearRecovered();
 
     const done = store.get('theaterDone', []);
-    if (!done.includes(q.id)) { done.push(q.id); store.set('theaterDone', done); }
+    if (q && q.id && !done.includes(q.id)) { done.push(q.id); store.set('theaterDone', done); }
 
     toast('🎉 本场小剧场已圆满收束！全幕记录已存入 IndexedDB 档案');
 
@@ -24807,13 +26157,13 @@ ${pacingInstruction}
             🎭 终幕收束 · ${esc(session.title || q.title)}
           </h2>
           <div class="hint" style="margin-bottom:10px">
-            全剧共 ${session.turn} 幕推演圆满收尾 · 全回合内容已安全存入本地大容量数据库
+            全剧共 ${session.turn} 幕推演圆满收尾 · 全幕内容已安全存入本地大容量数据库
           </div>
           <div class="story" style="font-size:13px;line-height:1.9;background:var(--panel);padding:12px;border-radius:10px;border:1px solid var(--line);margin-bottom:12px">
             ${fmtStory(finalEnding)}
           </div>
           <div class="row" style="gap:8px">
-            <button class="btn gold sm" id="tq_view_detail_btn">📜 查看本场全回合详情</button>
+            <button class="btn gold sm" id="tq_view_detail_btn">📜 查看本场全幕详情</button>
             <button class="btn ghost sm" id="tq_list_btn">← 返回剧场大厅</button>
           </div>
         </div>
@@ -24852,7 +26202,7 @@ ${pacingInstruction}
 
       <div class="card" style="flex:0 0 auto;padding:10px 12px;margin-bottom:10px;background:var(--panel2);border-left:3px solid var(--gold)">
         <div class="hint" style="font-size:11px">📅 演出时间：${esc(record.time)} · 出场人物：<b style="color:var(--cyan)">${esc((record.peers || []).join('、'))}</b></div>
-        <div style="font-size:11.5px;color:var(--text);margin-top:3px">共完整推演 <b>${record.turnsCount || turns.length}</b> 回合</div>
+        <div style="font-size:11.5px;color:var(--text);margin-top:3px">共完整推演 <b>${record.turnsCount || turns.length}</b> 幕</div>
       </div>
 
       <div class="th-foldbar" style="flex:0 0 auto">
@@ -29065,6 +30415,26 @@ apps.dating = {
       </style>
 
       <div class="pad" style="padding-bottom: 24px">
+        <!-- v9.8：进行中约会留痕卡 —— 刷新 / 重新进入后一眼可见，不再「玩着玩着就没了」 -->
+        ${session ? `
+          <div class="card" id="dt_live_card" style="padding:12px;margin-bottom:12px;border-left:3px solid var(--gold);background:color-mix(in srgb,var(--gold) 6%,var(--panel))" role="status" aria-label="进行中的约会">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+              <div style="font-size:12px;font-weight:700;color:var(--gold)">▶ 进行中的约会</div>
+              <span class="tag" style="margin:0">第 ${session.turn || 1} 幕</span>
+            </div>
+            <div style="font-family:var(--font-serif);font-size:14px;font-weight:700;margin:6px 0 3px;color:var(--text);word-break:break-word">
+              ${esc(session.emoji || '🍷')} ${esc(session.place || '')} · ${esc(session.spot || '')}
+            </div>
+            <div class="hint" style="font-size:11px;line-height:1.6">
+              同行：<b style="color:var(--cyan)">${esc((session.people || []).join('、') || '—')}</b>
+              · 已记录 ${(session.history || []).length} 幕
+              · <span style="color:${store._writeFail.has('dateSession') ? 'var(--red)' : 'var(--green)'}">${store._writeFail.has('dateSession') ? '⚠ 主存写入异常，请勿刷新' : '✓ 已自动保存至 IndexedDB'}</span>
+            </div>
+            <div class="row" style="gap:6px;margin-top:9px">
+              <button class="btn gold sm" id="dt_live_resume" style="flex:1">▶ 继续这场约会</button>
+              <button class="btn ghost sm" id="dt_live_drop" style="flex:0 0 86px;color:var(--red)">放弃本场</button>
+            </div>
+          </div>` : ''}
         <!-- 场景配置 / 时间与背景 分段切换 -->
         <div class="dt-seg" role="tablist" aria-label="约饭配置分区">
           <button type="button" role="tab" class="${self._dtSeg !== 'time' ? 'on' : ''}" data-dt-seg="scene" aria-selected="${self._dtSeg !== 'time'}">🎬 场景配置</button>
@@ -29212,6 +30582,18 @@ apps.dating = {
     };
     v.querySelectorAll('[data-dt-seg]').forEach(btn => { btn.onclick = () => switchSeg(btn.dataset.dtSeg); });
     bindSceneTimePicker(v, dtDraft, () => { self._dtSceneDraft = dtDraft; });
+
+    // v9.8：进行中约会留痕卡交互（继续 / 放弃，放弃需二次确认且明确后果）
+    const liveResume = v.querySelector('#dt_live_resume');
+    if (liveResume) liveResume.onclick = () => { self._view = 'date'; self.renderDate(v, session); };
+    const liveDrop = v.querySelector('#dt_live_drop');
+    if (liveDrop) liveDrop.onclick = () => {
+      if (!confirm('确定放弃本场进行中的约会？该场剧情不会写入历史档案，且不可恢复。')) return;
+      store.set('dateSession', null);
+      toast('已放弃本场约会');
+      self.render(v);
+    };
+
     const dtDesc = v.querySelector('#dt_scene_desc');
     if (dtDesc) dtDesc.oninput = () => { dtDraft.brief = dtDesc.value; self._dtSceneDraft = dtDraft; };
 
@@ -29912,10 +31294,11 @@ D. ...`, { independentScene: true, sceneTime: s.sceneTime });
           const txt = formatRecordTxt(h, allHist.length - activeIdx);
           safeExportFile(`StarkOS_Date_${(h.place || 'Record').replace(/\s+/g, '')}_${Date.now()}.txt`, txt, 'text/plain;charset=utf-8');
         };
-        host.querySelector('#dth_del').onclick = () => {
+        host.querySelector('#dth_del').onclick = async () => {
           if (!confirm('确定删除这场约会记录？')) return;
-          allHist.splice(activeIdx, 1);
-          store.set('dateHistory', allHist);
+          const next = allHist.filter((_, i) => i !== activeIdx);
+          const ok = await store.persist('dateHistory', next);
+          if (!ok) { toast('⚠ 删除未能落盘，记录已完整保留，请重试', 'err'); return; }
           activeIdx = null;
           toast('已删除');
           renderView();
@@ -29943,6 +31326,11 @@ D. ...`, { independentScene: true, sceneTime: s.sceneTime });
         <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px">
           <h2 style="color:var(--cyan);margin:0;font-size:16px">📜 约饭历史档案</h2>
           <button class="btn ghost sm" data-close style="width:auto;padding:4px 10px;font-size:11.5px">关闭</button>
+        </div>
+        <!-- v9.8：存储状态常驻可见，杜绝「静默丢档」 -->
+        <div class="hint" style="font-size:10.5px;color:var(--muted);margin:-2px 0 9px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap">
+          <span>💾 主存 IndexedDB ${store._bigKeys.has('dateHistory') ? '· 已迁移' : '· 未迁移'} · 共 ${allHist.length} 场 · ${store._writeFail.has('dateHistory') ? '<b style="color:var(--red)">⚠ 写入异常</b>' : '<span style="color:var(--green)">✓ 已落盘</span>'}</span>
+          <button class="btn ghost sm" id="dth_refresh" style="width:auto;padding:2px 8px;font-size:10px">🔄 刷新</button>
         </div>
 
         <!-- 顶部：全部 / 联系人 分栏切换 -->
@@ -29989,6 +31377,8 @@ D. ...`, { independentScene: true, sceneTime: s.sceneTime });
         </div>
       `;
 
+      const refreshBtn = host.querySelector('#dth_refresh');
+      if (refreshBtn) refreshBtn.onclick = () => { renderView(); toast('已重新读取最新存档'); };
       host.querySelectorAll('[data-close]').forEach(b => b.onclick = () => d.remove());
       host.querySelectorAll('[data-peer]').forEach(b => {
         b.onclick = () => {
@@ -30118,10 +31508,17 @@ D. ...`, { independentScene: true, sceneTime: s.sceneTime });
           self.renderDate(v, session);
         };
 
-        const doSave = (attachToDiary = false) => {
-          const h = store.get('dateHistory', []);
-          h.unshift({
-            id: session.id || ('dt' + Date.now()),
+        let saving = false;
+        const doSave = async (attachToDiary = false) => {
+          if (saving) return;
+          saving = true;
+          try {
+          // v9.8：给本场一个稳定 id，重试归档时按 id 去重，绝不重复追加记录
+          if (!session.id) session.id = 'dt' + Date.now();
+          const recId = session.id;
+          const prevHist = store.get('dateHistory', []);
+          const rec = {
+            id: recId,
             place: session.place,
             spot: session.spot,
             emoji: session.emoji || '🍷',
@@ -30134,8 +31531,14 @@ D. ...`, { independentScene: true, sceneTime: s.sceneTime });
             dishes,
             snark,
             time: nowTime()
-          });
-          store.set('dateHistory', h);
+          };
+          const nextHist = [rec, ...prevHist.filter(x => !x || x.id !== recId)];
+          // v9.8：先据实等待归档落盘；失败保留进行中会话与结算页，绝不「假成功 + 清档」
+          const ok = await store.persist('dateHistory', nextHist);
+          if (!ok) {
+            toast('⚠ 归档写入失败，本场约会仍完整保留，请点保存重试；暂时不要刷新', 'err');
+            return;
+          }
 
           // 更新好感
           const cs = store.contacts();
@@ -30168,6 +31571,7 @@ D. ...`, { independentScene: true, sceneTime: s.sceneTime });
             toast('✅ 拍立得小票已贴入【双人日记】');
           }
 
+          // v9.8：仅在归档【确认成功】后才清理进行中会话
           store.set('dateSession', null);
 
           // 触发约饭后自动短信（如开启）
@@ -30203,19 +31607,39 @@ D. ...`, { independentScene: true, sceneTime: s.sceneTime });
             }, 1200);
           }
 
-          toast('✅ 约会记录已归档保存');
+          toast(`✅ 约会记录已归档保存（共 ${nextHist.length} 场）`);
           self._view = 'setup';
           self.render(v);
+          } finally { saving = false; }
         };
 
         v.querySelector('#dt_res_save_btn').onclick = () => doSave(false);
         v.querySelector('#dt_attach_diary_btn').onclick = () => doSave(true);
       }
     } catch (e) {
+      // v9.8：AI 结算异常绝不再静默清空进行中的约会。旧版此处直接
+      // store.set('dateSession', null)，是「正在进行的约会凭空消失」的直接元凶之一。
+      // 现在保留会话、给出可见错误码与明确的重试 / 返回入口。
       console.error(e);
-      self._view = 'setup';
-      store.set('dateSession', null);
-      self.render(v);
+      try { showErr('E-DATE-RESULT', { err: e }); } catch (_) {}
+      v.innerHTML = `
+        <div class="pad">
+          <div class="card" style="padding:16px;border-left:3px solid var(--red)">
+            <h2 style="color:var(--red);margin:0 0 8px;font-size:15px">⚠ 结算暂时失败</h2>
+            <div class="hint" style="line-height:1.85;font-size:12px">
+              本场约会的全部剧情与进度<b>已完整保留</b>，没有被清空。<br>
+              可能是网络波动或模型返回异常，可直接重试，或返回剧情页继续推进。
+            </div>
+            <div class="row" style="gap:8px;margin-top:12px">
+              <button class="btn gold sm" id="dt_result_retry" style="flex:1">🔄 重新结算</button>
+              <button class="btn ghost sm" id="dt_result_back" style="flex:1">↩ 返回剧情</button>
+            </div>
+          </div>
+        </div>`;
+      const retryBtn = v.querySelector('#dt_result_retry');
+      if (retryBtn) retryBtn.onclick = () => self.renderResult(v, session);
+      const backBtn = v.querySelector('#dt_result_back');
+      if (backBtn) backBtn.onclick = () => { self._view = 'date'; self.renderDate(v, session); };
     }
   }
 };
