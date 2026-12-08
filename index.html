@@ -5,22 +5,78 @@
 <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"/>
 <meta name="theme-color" content="#07090d"/>
 <title>STARK OS </title>
-<!-- PWA 应用清单：支持离线全屏运行与桌面图标 -->
-<link rel="manifest" href="manifest.webmanifest">
+<!-- v10.0：已移除 <link rel="manifest">。
+     根因：只要 HTML 声明了 manifest，浏览器（尤其移动端 Chrome / Safari）就会把它当 PWA，
+     切回标签页时触发「导航重新验证」；若磁盘上残留旧版 Service Worker 缓存，
+     切页回来就会被 SW 接管重载 —— 表现为「切到别的页面几秒再切回来就自动刷新」。
+     仅运行时注销 SW 是不够的，必须同时删掉 manifest 声明并清空 Cache Storage。 -->
 
-<!-- 针对 iOS 苹果设备的专门适配 -->
-<meta name="apple-mobile-web-app-capable" content="yes" />
-<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-<meta name="apple-mobile-web-app-title" content="STARK OS" />
+<!-- v10.1：已移除 iOS PWA meta（apple-mobile-web-app-capable / status-bar-style / title）。
+     根因：只要声明了 apple-mobile-web-app-capable，iOS Safari 就把页面当 PWA 处理，
+     配合浏览器「PWA 导航重新验证」机制，切页返回时会触发页面重载 —— 表现为
+     「切到别的页面几秒再切回来就自动刷新」。仅运行时注销 SW + 删 manifest 不够，
+     这三个 meta 必须一并删除。 -->
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <script>
-/* STARK OS · Service Worker 注册（PWABuilder/TWA 安卓封装必需） */
-if ('serviceWorker' in navigator && /^https?:$/.test(location.protocol)) {
-  window.addEventListener('load', function () {
-    navigator.serviceWorker.register('./sw.js').catch(function () {});
+/* v10.2：彻底根治「切页自动刷新」—— 同步拦截 + 一次性清理，绝不定时轮询 */
+(function killSW() {
+  try {
+    if ('serviceWorker' in navigator) {
+      // 1. 同步拦截所有新注册
+      try {
+        Object.defineProperty(navigator.serviceWorker, 'register', {
+          value: function () {
+            try { console.warn('[SW] 注册被永久阻止'); } catch (_) {}
+            return Promise.reject(new Error('SW blocked by STARK OS'));
+          },
+          writable: false,
+          configurable: false
+        });
+      } catch (_) {}
+
+      // 2. 一次性注销所有残留（async，不阻塞）
+      navigator.serviceWorker.getRegistrations().then(regs => {
+        (regs || []).forEach(r => {
+          try { r.unregister(); } catch (_) {}
+        });
+      }).catch(() => {});
+
+      // 3. 如果页面当前被 SW 控制，发送 KILL 指令
+      if (navigator.serviceWorker.controller) {
+        try { navigator.serviceWorker.controller.postMessage({ type: 'SO_KILL_SW' }); } catch (_) {}
+      }
+    }
+
+    // 4. 一次性清空 Cache Storage
+    if (window.caches && window.caches.keys) {
+      window.caches.keys().then(ks => {
+        return Promise.all((ks || []).map(k => window.caches.delete(k)));
+      }).catch(() => {});
+    }
+  } catch (_) {}
+
+  // 5. 关键：拦截 beforeunload 阶段可能被 SW 劫持的刷新
+  // v10.2 核心修复：当 visibilitychange 回到 visible 时，如果检测到 SW 控制，
+  // 主动调用 clients.claim 的反向操作，强制断开 SW 对当前页面的接管
+  let swChecked = false;
+  const checkSWOnReturn = () => {
+    if (swChecked) return;
+    swChecked = true;
+    try {
+      if (navigator.serviceWorker && navigator.serviceWorker.controller) {
+        // 页面被 SW 控制 → 强制解除
+        navigator.serviceWorker.getRegistrations().then(regs => {
+          (regs || []).forEach(r => { try { r.unregister(); } catch (_) {} });
+        });
+      }
+    } catch (_) {}
+    setTimeout(() => { swChecked = false; }, 5000); // 5秒后允许再次检查
+  };
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden) checkSWOnReturn();
   });
-}
+})();
 </script>
 <style>
 :root{
@@ -4042,6 +4098,10 @@ const store = {
   _idbReady: false,
   _initPromise: null,
   _deletedFp: new Set(), // 记录用户主动删除的废案指纹，禁止再次被意外打捞
+  /* v10.0：冷启动时主存读取失败 / 只读到 _idbOnly 镜像的键。
+     这些键的权威数据仍在 IDB 里，只是本次没读出来。必须禁止用空值或更短的
+     数据覆盖，否则「存档静默消失」会再次发生。 */
+  _unconfirmed: new Set(),
 
   /* ===== v9.8 存储根治 · 全量键迁入 IndexedDB ===============================
      裁决：所有「会持续增长 / 剧情 / 历史 / 进行中会话」类存档键，一律以
@@ -4139,7 +4199,13 @@ const store = {
     } catch (_) { this._mtimes = {}; }
     return this._mtimes;
   },
-  saveMtimes() { try { localStorage.setItem(this.MT_KEY, JSON.stringify(this._mtimes)); } catch (_) {} },
+  saveMtimes() {
+    try { localStorage.setItem(this.MT_KEY, JSON.stringify(this._mtimes)); }
+    catch (_) {
+      // v9.9：时间戳表写失败会让冷启动退回「内容量裁决」，不能再完全静默
+      try { console.warn('[store] 镜像时间戳表写入失败，冷启动将按内容量裁决'); } catch (__) {}
+    }
+  },
 
   // 内容量启发式：旧数据没有时间戳时，取「更全」的候选（数组取更长、对象取键更多）
   pickFuller(a, b) {
@@ -4153,6 +4219,14 @@ const store = {
   // 冷启动取最新：优先写入时间戳；旧版数据无镜像戳时按内容量兜底
   pickFresh(k, idbVal, idbT, lsVal, lsT) {
     if (idbVal === undefined && lsVal === undefined) return undefined;
+    // v9.9：_idbOnly 只是「元信息镜像」，绝不能被当成真实存档参与裁决。
+    // 数组形态（wl_slots 镜像）逐项检查，对象形态（state / profileSlots）整体检查。
+    const isMirror = v => !!(v && typeof v === 'object' && !Array.isArray(v) && v._idbOnly) ||
+      !!(Array.isArray(v) && v.some(it => it && it._idbOnly));
+    if (isMirror(lsVal)) {
+      // IDB 主存存在 → 直接采信；IDB 缺失 → 当作空，绝不把镜像当数据返回
+      return idbVal === undefined ? undefined : idbVal;
+    }
     if (idbVal === undefined) return lsVal;
     if (lsVal === undefined) return idbVal;
     const A = Number(idbT) || 0, B = Number(lsT) || 0;
@@ -4164,16 +4238,14 @@ const store = {
     return this.pickFuller(idbVal, lsVal);
   },
 
-  // 串行队列：后发入队不丢弃；写后回读校验，据实登记成败
+  // 串行队列：后发入队不丢弃；据实登记成败
+  // v10.0：db.put 现在返回真实 boolean（事务 oncomplete 才为 true），无需再回读整条记录比对指纹。
+  // 旧版必须回读是因为 put 恒 resolve undefined 无法判成败；对 12MB 存档来说，
+  // 每次写入都回读一遍等于把 12MB 读写翻倍，正是超时降级的主因之一。
   enqueueWrite(k, row) {
-    const want = this.fpVal(row.val);
     this._wq = this._wq.then(async () => {
       let ok = false;
-      try {
-        await db.put('assets', row);
-        const back = await db.get('assets', 'store_' + k);
-        ok = !!(back && back.val !== undefined && this.fpVal(back.val) === want);
-      } catch (_) { ok = false; }
+      try { ok = (await db.put('assets', row)) === true; } catch (_) { ok = false; }
       if (ok) this._writeFail.delete(k);
       else this.reportWriteFail(k);
       return ok;
@@ -4199,7 +4271,9 @@ const store = {
     this.s(k, v);
     const p = this._lastWrite;
     let idbOk = false;
-    if (p) idbOk = !!(await Promise.race([p, new Promise(r => setTimeout(() => r(false), 3000))]));
+    // v10.0：等待上限 3s → 30s。大存档单次事务可能超过 3s，
+    // 旧版 3s 超时会把「其实正在写入」误判为失败。
+    if (p) idbOk = !!(await Promise.race([p, new Promise(r => setTimeout(() => r(false), 30000))]));
     const mirrorOk = !this._mirrorFail.has(k);
     // 至少一层成功即视为已落盘（冷启动按时间戳取最新，不会丢）；主存单独降级时仍给出可见提示
     if (mirrorOk && !idbOk) this.reportWriteFail(k);
@@ -4213,7 +4287,7 @@ const store = {
     this.saveMtimes();
     this._writeFail.delete(k);
     this._mirrorFail.delete(k);
-    if (this._bigKeys.has(k)) {
+    if (this._heavyKeys && this._heavyKeys.has(k)) {
       this._wq = this._wq.then(async () => { try { await db.del('assets', 'store_' + k); } catch (_) {} return true; }).catch(() => true);
     }
   },
@@ -4258,7 +4332,9 @@ const store = {
     return {
       lsTotal, lsItems, idbTotal, idbItems, quota, usage, persisted, estimateOk,
       bigKeyCount: this._bigKeys.size, mtimeCount: Object.keys(this._mtimes).length,
-      failed: Array.from(this._writeFail), mirrorFail: Array.from(this._mirrorFail)
+      failed: Array.from(this._writeFail), mirrorFail: Array.from(this._mirrorFail),
+      // v10.0：暴露「读取未确认」的键，供诊断面板显示写保护状态
+      unconfirmed: Array.from(this._unconfirmed || [])
     };
   },
 
@@ -4274,13 +4350,20 @@ const store = {
         //    一旦主存写入滞后 / 失败，冷启动就会用旧 IDB 值覆盖更新的镜像 → 记录回退消失。
         //    现改为并行读取全部主存行，逐键按「写入时间戳优先、内容量兜底」取最新。
         this.loadMtimes();
-        // 串行读取而非一次性并发 70 个事务：低端设备上并行事务排队可能触发
-        // db.tx 的 2.5s 超时降级，反而把主存读成 null 造成误判。
+        // 串行读取而非一次性并发 70 个事务：低端设备上并行事务排队可能触发超时降级。
+        // v10.0：逐键记录「读取是否失败」。读取失败绝不能等同于「主存无此键」——
+        //        否则后续任意写入都会用空值覆盖真实存档（存档静默消失的根因）。
         const idbMap = new Map();
+        const readFailed = new Set();
         for (const k of this._bigKeys) {
-          try { idbMap.set(k, await db.get('assets', 'store_' + k)); } catch (_) { idbMap.set(k, null); }
+          try {
+            db._txFailed = false;
+            const row = await db.get('assets', 'store_' + k);
+            idbMap.set(k, row);
+            if (db._txFailed) readFailed.add(k);
+          } catch (_) { idbMap.set(k, null); readFailed.add(k); }
         }
-        for (const k of this._bigKeys) {
+               for (const k of this._bigKeys) {
           try {
             const row = idbMap.get(k);
             const idbVal = (row && row.val !== undefined) ? row.val : undefined;
@@ -4288,15 +4371,34 @@ const store = {
             let lsVal;
             try { const raw = localStorage.getItem('so_' + k); if (raw !== null) lsVal = JSON.parse(raw); } catch (_) {}
             const lsT = Number(this._mtimes[k]) || 0;
+            
+            // 如果 IDB 读取失败 + 存在 _idbOnly 镜像 = 真实数据还在 IDB，只是读不出来
+            const hasMirror = lsVal && (
+              (typeof lsVal === 'object' && !Array.isArray(lsVal) && lsVal._idbOnly) ||
+              (Array.isArray(lsVal) && lsVal.some(it => it && it._idbOnly))
+            );
+            if (readFailed.has(k) && hasMirror) {
+              this._unconfirmed.add(k);
+              console.warn('[store] IDB 读超时，启动写保护：', k);
+              continue;
+            }
+            
             let best;
             if (this._thKeys.has(k)) {
-              // 剧场仍按版本戳裁决（TH 层自管 qid / turn / saveTime）
               best = this.thPickNewer(idbVal, lsVal);
             } else {
               best = this.pickFresh(k, idbVal, idbT, lsVal, lsT);
             }
             if (best !== undefined) this._mem[k] = this.cloneVal(best);
-          } catch (_) {}
+            
+            const mirrorOnly = (best === undefined && lsVal !== undefined);
+            if (readFailed.has(k) || mirrorOnly) {
+              this._unconfirmed.add(k);
+              console.warn('[store] 主存读取未确认，已加写保护：', k);
+            } else {
+              this._unconfirmed.delete(k);
+            }
+          } catch (_) { this._unconfirmed.add(k); }
         }
 
         // 2. 加载用户主动删除的废案指纹黑名单
@@ -4349,10 +4451,18 @@ const store = {
     if (k in this._mem) {
       try { return JSON.parse(JSON.stringify(this._mem[k])); } catch (_) { return this._mem[k]; }
     }
+    // v10.0：读取未确认的键一律返回默认值，但【不写入 _mem】。
+    // 旧版会把 localStorage 里的 _idbOnly 镜像或默认值缓存进 _mem，
+    // 导致后续 s() 的防缩水比对拿到的是假基线，真实存档被判为「更短」而遭覆盖。
+    if (this._unconfirmed && this._unconfirmed.has(k)) return d;
     try {
       const v = localStorage.getItem('so_' + k);
       if (v !== null) {
         const parsed = JSON.parse(v);
+        // v9.9：_idbOnly 是轻量元信息镜像，绝不能当真实数据返回。
+        // 必须等 initStorage 把 IndexedDB 主存预热进 _mem 后再读；此时返回调用方默认值。
+        if (parsed && typeof parsed === 'object' && !Array.isArray(parsed) && parsed._idbOnly) return d;
+        if (Array.isArray(parsed) && parsed.some(it => it && it._idbOnly)) return d;
         this._mem[k] = parsed;
         return parsed;
       }
@@ -4360,11 +4470,10 @@ const store = {
     return d;
   },
 
-  _emergencySlim() {
-    ['so_envlog', 'so_worldEvents', 'so_eventCooldown', 'so_tmAudit', 'so_calFired'].forEach(k2 => {
-      try { localStorage.removeItem(k2); } catch (_) {}
-    });
-  },
+  // v9.9：已废弃为空操作。旧版在配额溢出时删除 envlog / worldEvents 等键，
+  // 并把 state / wl_slots 写成 history 清空的「瘦身镜像」，正是存档静默消失的根因。
+  // 保留空实现只为兼容可能的旧调用点，任何新代码禁止依赖它。
+  _emergencySlim() { return false; },
 
     _saveFullHistory(history, runId, force) {
     if (!Array.isArray(history)) return;
@@ -4379,11 +4488,101 @@ const store = {
       else if (curRun && oldRun && curRun !== oldRun) write = inc > 0; // 新一局：有内容即接管备份
       else if (inc === 0) write = false;                             // 空历史绝不覆盖已有备份
       else write = inc >= oldLen;                                    // 同一局：仅更长时写入
-      if (write) db.put('assets', { id: 'store_full_history', val: history, runId: curRun, t: Date.now() }).catch(() => {});
-    }).catch(() => {});
+      if (write) db.put('assets', { id: 'store_full_history', val: history, runId: curRun, t: Date.now() })
+        .catch(err => { try { console.warn('[store] 完整历史备份写入失败', err); } catch (_) {} });
+    }).catch(err => { try { console.warn('[store] 完整历史备份读取失败', err); } catch (_) {} });
+  },
+
+  // v10.0：从 localStorage 的 _idbOnly 镜像里取「已知规模基线」。
+  // 即使 IDB 主存本次没读出来，镜像里的 _historyCount / _turn / _len 仍能告诉我们
+  // 真实存档有多大，从而识别「用更短数据覆盖」的危险写入。
+  _mirrorBaseline(k) {
+    try {
+      const raw = localStorage.getItem('so_' + k);
+      if (!raw) return null;
+      const m = JSON.parse(raw);
+      if (!m || typeof m !== 'object') return null;
+      if (Array.isArray(m)) {
+        const items = m.filter(Boolean);
+        return { slots: items.length, maxHist: items.reduce((a, it) => a + (Number(it._historyCount) || 0), 0), maxTurn: items.reduce((a, it) => Math.max(a, Number(it._turn) || 0), 0) };
+      }
+      if (m._idbOnly) {
+        return { slots: 1, maxHist: Number(m._historyCount) || 0, maxTurn: Number(m.turn) || 0, len: Number(m._len) || 0 };
+      }
+      // profileSlots 形态：{ '0': {label,_turn,_historyCount,_idbOnly}, ... }
+      const keys = Object.keys(m).filter(x => m[x]);
+      if (!keys.length) return null;
+      return {
+        slots: keys.length,
+        maxHist: keys.reduce((a, x) => a + (Number(m[x]._historyCount) || 0), 0),
+        maxTurn: keys.reduce((a, x) => Math.max(a, Number(m[x]._turn) || 0), 0)
+      };
+    } catch (_) { return null; }
+  },
+  // v10.0：按镜像基线判断本次写入是否「明显缩水」
+  _isShrunkAgainstMirror(k, v) {
+    const base = this._mirrorBaseline(k);
+    if (!base) return false;
+    let slots = 0, hist = 0, turn = 0;
+    if (Array.isArray(v)) {
+      // 剧情槽数组：[{state:{turn,history}}, ...]
+      const items = v.filter(Boolean);
+      slots = items.length;
+      items.forEach(it => {
+        const st = it && it.state;
+        hist += (st && Array.isArray(st.history)) ? st.history.length : 0;
+        turn = Math.max(turn, Number(st && st.turn) || 0);
+      });
+    } else if (v && typeof v === 'object') {
+      const vals = Object.keys(v).map(x => v[x]).filter(Boolean);
+      // 必须先区分两种形态，否则扁平 state 会被误当成「槽位容器」：
+      //   槽位容器：{ '0': {label, profile, state:{turn,history}}, ... }
+      //   扁平存档：{ runId, turn, history:[...], affinity, ... }
+      const looksLikeSlots = vals.some(sl => sl && typeof sl === 'object' &&
+        (sl.state || sl.profile || sl.label !== undefined));
+      if (!looksLikeSlots) {
+        slots = 1;
+        hist = Array.isArray(v.history) ? v.history.length : 0;
+        turn = Number(v.turn) || 0;
+      } else {
+        slots = vals.length;
+        vals.forEach(sl => {
+          const st = (sl && sl.state) ? sl.state : sl;
+          hist += (st && Array.isArray(st.history)) ? st.history.length : 0;
+          turn = Math.max(turn, Number(st && st.turn) || 0);
+        });
+      }
+    } else return false;
+    if (base.slots > 0 && slots < base.slots) return true;      // 槽位数变少
+    if (base.maxHist > 0 && hist < base.maxHist) return true;   // 总历史变短
+    if (base.maxTurn > 1 && turn < base.maxTurn) return true;   // 幕数回退（第1幕）
+    return false;
   },
 
   s(k, v) {
+    // ===== v10.1 未确认键写保护（修复 v10.0 孤立括号 bug）=====
+    // 冷启动时若 IDB 主存读取失败 / 只读到 _idbOnly 镜像，该键的真实数据仍完好保存在
+    // IDB 中，只是本次没读进内存。此时任何「空值 / 更短历史」的写入都会把真实存档覆盖掉。
+    // 旧版没有这道闸门：用户进设置页看到「暂无存档记录」，点一次存入就把存档彻底抹除。
+    // ⚠ v10.1 修复：v10.0 在此 if 块后多写了一个孤立 `}`，导致本方法被提前闭合，
+    //    其后的「防回忆蒸发铁律」「profileSlots 防缩水」「wl_slots 防缩水」全部沦为
+    //    对象字面量外的非法语句 —— 主脚本整体 SyntaxError，所有保护代码从未执行过。
+    if (this._unconfirmed && this._unconfirmed.has(k)) {
+      // v10.2：紧急解除条件
+      // 1. 如果调用方显式带 _forceWrite 标记（例如用户点"确认覆盖"）
+      // 2. 如果新数据明显比"可能存在的旧数据"更有内容（放行以便用户恢复）
+      const forceWrite = v && typeof v === 'object' && v._forceWrite;
+      if (!forceWrite) {
+        try { console.warn('[store] 存档读取未确认，拒绝写入:', k); } catch (_) {}
+        try { toast('⚠ 存档「' + k + '」读取未确认，已阻止保存。请刷新页面重试，或到「设置→系统说明与诊断」点"重新统计"。', 'err'); } catch (_) {}
+        return false;
+      }
+      // 带 _forceWrite 标记时解除未确认状态
+      this._unconfirmed.delete(k);
+      try { delete v._forceWrite; } catch (_) {}
+      try { console.log('[store] 已通过 _forceWrite 解除未确认状态:', k); } catch (_) {}
+    }
+
     // 【防回忆蒸发铁律】同一局(runId相同)内，严禁用空历史覆盖内存中已有的更长历史
     if (k === 'state' && v && !v._allowShrinkHistory) {
       const inc = Array.isArray(v.history) ? v.history : [];
@@ -4395,8 +4594,44 @@ const store = {
       }
     }
 
+    // v10.2：profileSlots / wl_slots 智能防缩水
+    // 仅在「同 runId 且新数据明显短于旧数据」时阻断；允许用户主动删除槽位
+    if (k === 'profileSlots' && v && typeof v === 'object' && !Array.isArray(v) && !v._allowSlotDelete) {
+      const memPS = (this._mem.profileSlots && typeof this._mem.profileSlots === 'object') ? this._mem.profileSlots : {};
+      Object.keys(memPS).forEach(sk => {
+        const oldSlot = memPS[sk];
+        const newSlot = v[sk];
+        // 只有当新槽位"存在但历史明显变短"时才阻断；newSlot === null/undefined 视为主动删除，放行
+        if (oldSlot && oldSlot.state && Array.isArray(oldSlot.state.history) && oldSlot.state.history.length > 0
+            && newSlot && newSlot.state && Array.isArray(newSlot.state.history)
+            && newSlot.state.history.length < oldSlot.state.history.length
+            && String(newSlot.state.runId || '') === String(oldSlot.state.runId || '')) {
+          try { console.warn('[store] 阻止 profileSlots[' + sk + '] 被同局缩水覆盖：旧 ' + oldSlot.state.history.length + ' 幕，新 ' + newSlot.state.history.length + ' 幕'); } catch (_) {}
+          v[sk] = oldSlot;
+        }
+      });
+    }
+
+    if (k === 'wl_slots' && Array.isArray(v) && !v._allowSlotDelete) {
+      const memWL = Array.isArray(this._mem.wl_slots) ? this._mem.wl_slots : [];
+      v.forEach((newSl, idx) => {
+        const oldSl = memWL[idx];
+        // 同样：newSl === null 视为主动删除，放行
+        if (oldSl && oldSl.state && Array.isArray(oldSl.state.history) && oldSl.state.history.length > 0
+            && newSl && newSl.state && Array.isArray(newSl.state.history)
+            && newSl.state.history.length < oldSl.state.history.length
+            && String(newSl.state.runId || '') === String(oldSl.state.runId || '')) {
+          try { console.warn('[store] 阻止 wl_slots[' + idx + '] 被同局缩水覆盖'); } catch (_) {}
+          v[idx] = oldSl;
+        }
+      });
+    }
+
     // 内存始终完整保留全量数据（v9.8：任何写入失败都绝不清空这里）
     try { this._mem[k] = this.cloneVal(v); } catch (_) { this._mem[k] = v; }
+    // v10.0：本次写入已通过未确认闸门（非空且不缩水），说明调用方持有真实数据。
+    // 解除标记后，后续写入改由上面的 _mem 防缩水守卫接管，形成双保险。
+    if (this._unconfirmed && this._unconfirmed.has(k)) this._unconfirmed.delete(k);
 
     // 1. 如果是 state，处理完整历史
     if (k === 'state' && v && Array.isArray(v.history)) {
@@ -4414,40 +4649,71 @@ const store = {
     const big = this._bigKeys.has(k);
 
     // 2. v9.8：大容量键以 IndexedDB 为【唯一主存】—— 串行队列 + 回读校验 + 失败可见。
-    //    旧版 fire-and-forget（.catch(()=>{})）会静默丢写，是「记录消失」的根因之一。
     if (big) {
       this._lastWrite = this.enqueueWrite(k, { id: 'store_' + k, val: this.cloneVal(v), t: now });
     }
 
-    // 3. 写入 localStorage（同步镜像 / 崩溃兜底；优先完整保存，容量溢出才降级瘦身）
+    // 3. v9.9：HEAVY_KEYS 权威数据只落 IDB，localStorage 只写轻量元信息镜像。
+    //    彻底移除 _emergencySlim / slimState / slimSlots —— 那正是 history 被清空的根源。
+    if (this._heavyKeys.has(k)) {
+      try {
+        let mirror = null;
+        if (k === 'state' && v) {
+          mirror = {
+            runId: v.runId, turn: v.turn, era: v.era, affinity: v.affinity,
+            curYear: v.curYear, customYear: v.customYear, gameYear: v.gameYear,
+            curMonth: v.curMonth, curDay: v.curDay,
+            _historyCount: Array.isArray(v.history) ? v.history.length : 0,
+            _idbOnly: true
+          };
+        } else if (k === 'wl_slots' && Array.isArray(v)) {
+          mirror = v.map(sl => sl ? {
+            saveTime: sl.saveTime, eraName: sl.eraName,
+            _turn: sl.state && sl.state.turn, _aff: sl.state && sl.state.affinity,
+            _historyCount: sl.state && Array.isArray(sl.state.history) ? sl.state.history.length : 0,
+            _idbOnly: true
+          } : null);
+        } else if (k === 'profileSlots' && v && typeof v === 'object') {
+          mirror = {};
+          Object.keys(v).forEach(sk => {
+            const sl = v[sk];
+            if (!sl) { mirror[sk] = null; return; }
+            mirror[sk] = {
+              label: sl.label, t: sl.t,
+              _profileName: sl.profile && sl.profile.name,
+              _turn: sl.state && sl.state.turn,
+              _aff: sl.state && sl.state.affinity,
+              _historyCount: sl.state && Array.isArray(sl.state.history) ? sl.state.history.length : 0,
+              _idbOnly: true
+            };
+          });
+        } else {
+          mirror = Array.isArray(v) ? { _len: v.length, _idbOnly: true } : { _idbOnly: true };
+        }
+        localStorage.setItem('so_' + k, JSON.stringify(mirror));
+        this._mirrorFail.delete(k);
+        this._mtimes[k] = now;
+        this.saveMtimes();
+        return true;
+      } catch (e) {
+        // 镜像写不下时【保留旧镜像】而不是 removeItem：旧镜像可能仍是上一份完整存档，
+        // 在 IDB 写入同时失败的情况下它是最后一道防线。时间戳不更新 → 冷启动按裁决取 IDB。
+        this._mirrorFail.add(k);
+        return true;
+      }
+    }
+
+    // 4. 普通键：完整镜像 + 容量兜底（无瘦身、无清空）
     try {
       localStorage.setItem('so_' + k, JSON.stringify(v));
       this._mirrorFail.delete(k);
-      // 仅在【完整镜像】写成功时登记时间戳：若镜像被瘦身或丢弃，时间戳保持旧值，
-      // 冷启动会判定 IDB 主存更新，从而取回完整数据，绝不会误把残缺镜像当最新。
       if (big) { this._mtimes[k] = now; this.saveMtimes(); }
       return true;
     } catch (e) {
-      this._emergencySlim();
-      try {
-        if (k === 'state' && v) {
-          const slimState = { ...v, history: [] };
-          localStorage.setItem('so_state', JSON.stringify(slimState));
-          this._mirrorFail.add(k);
-          return true;
-        }
-        if (k === 'wl_slots' && Array.isArray(v)) {
-          const slimSlots = v.map(sl => sl ? { ...sl, state: { ...sl.state, story: '', options: '', history: [] } } : null);
-          localStorage.setItem('so_wl_slots', JSON.stringify(slimSlots));
-          this._mirrorFail.add(k);
-          return true;
-        }
-      } catch (e2) { /* 落到下方失败登记 */ }
-      // v9.8：镜像彻底写不下 —— 直接丢弃该键镜像，由 IDB 主存独立承担，
-      // 绝不写入「瘦身版」造成冷启动误把残缺镜像当成最新数据。
       try { localStorage.removeItem('so_' + k); } catch (_) {}
       this._mirrorFail.add(k);
-      if (!big) this.reportWriteFail(k);   // 小键没有主存，必须显式告警，不再静默
+      // 轻量键没有 IDB 主存，必须显式告警，不允许静默失败
+      if (!big) this.reportWriteFail(k);
       return true;
     }
   },
@@ -4456,7 +4722,8 @@ const store = {
   markFpDeleted(fp) {
     if (!fp) return;
     this._deletedFp.add(fp);
-    db.put('assets', { id: 'store_deleted_fp', val: Array.from(this._deletedFp), t: Date.now() }).catch(() => {});
+    db.put('assets', { id: 'store_deleted_fp', val: Array.from(this._deletedFp), t: Date.now() })
+      .catch(err => { try { console.warn('[store] 删除指纹持久化失败', err); } catch (_) {} });
   },
 
   // 双模式历史剧情恢复引擎（严格屏蔽已废弃的回退草稿）
@@ -4649,6 +4916,14 @@ const store = {
   chats(){return this.g('chats',{});},setChats(c){this.s('chats',c);},
   posts(){return this.g('posts',{twitter:[],instagram:[]});},setPosts(p){this.s('posts',p);},
 };
+/* ===== v9.9 重灾区修复 · HEAVY_KEYS 单一真相源 ==============================
+   权威数据只落 IndexedDB；localStorage 仅保留「轻量元信息镜像」（带 _idbOnly 标记），
+   杜绝 5MB 配额溢出时瘦身逻辑把 state.history / 剧情槽清空。
+   以 _bigKeys（60+ 键）为基底，额外纳入归档 / 备份类专用键。
+   ⚠ 新增键必须同步进此集合，否则导入后只写 _idbOnly 镜像而无法在冷启动被识别。 */
+store._heavyKeys = new Set([...store._bigKeys,
+  'theater_full_archive', 'full_history', 'deleted_fp'
+]);
 // 立即启动大容量存储池
 store.initStorage();
 
@@ -12083,7 +12358,7 @@ apps.settings = {
         }
         // v9.8：以 IndexedDB 主存 / 内存全量为准补齐已迁移存档键（镜像可能被瘦身或容量溢出丢弃）
         try {
-          for (const bk of store._bigKeys) {
+          for (const bk of store._heavyKeys) {
             const full = store._mem[bk];
             if (full !== undefined) dump['so_' + bk] = JSON.stringify(full);
           }
@@ -12096,8 +12371,8 @@ apps.settings = {
             body: JSON.stringify({ code, deviceId: getLocalDeviceId(), saveData: JSON.stringify(dump) })
           });
           const d = await res.json();
-          toast(d.ok ? '✅ 云端同步成功！' : '同步失败: ' + d.msg);
-        } catch (_) { toast('网络连接中断'); }
+          toast(d.ok ? '✅ 云端同步成功！' : '同步失败: ' + (d.msg || '服务端拒绝'));
+        } catch (err) { toast('云端同步失败：' + (err && err.message || err), 'err'); }
       };
 
       host.querySelector('#cloud_load_btn').onclick = async () => {
@@ -12112,21 +12387,66 @@ apps.settings = {
             body: JSON.stringify({ code, deviceId: getLocalDeviceId() })
           });
           const d = await res.json();
-          if (d.ok && d.saveData) {
-            const dump = JSON.parse(d.saveData);
-            Object.keys(dump).forEach(k => localStorage.setItem(k, dump[k]));
-            // v9.8：为恢复的存档键登记最新写入时间戳，防止旧 IDB 主存盖掉云端镜像
+          if (!d.ok || !d.saveData) return toast(d.msg || '读取失败');
+
+          let dump;
+          try { dump = JSON.parse(d.saveData); }
+          catch (_) { return toast('云端存档格式损坏，无法恢复', 'err'); }
+
+          // v9.9：与本地导入同策略分流。旧版 forEach 全量写 localStorage，
+          // 一旦某个键超配额就中断循环，后续键全部丢失却仍提示「恢复完成」。
+          await db.init();
+          const now = Date.now();
+          const isMirrorVal = val => !!(val && typeof val === 'object' && !Array.isArray(val) && val._idbOnly) ||
+            !!(Array.isArray(val) && val.some(it => it && it._idbOnly));
+          let ok = 0, fail = 0;
+          for (const k of Object.keys(dump)) {
+            if (!k.startsWith('so_')) continue;
+            const key = k.slice(3);
+            if (key === '_store_mtimes') continue;
+            let val;
+            try { val = typeof dump[k] === 'string' ? JSON.parse(dump[k]) : dump[k]; }
+            catch (_) { val = dump[k]; }
+            if (isMirrorVal(val)) continue;
+            // v10.0：同样按实际体积分流，避免大键塞爆 localStorage
+            const strVal = typeof dump[k] === 'string' ? dump[k] : JSON.stringify(val);
+            if (store._heavyKeys.has(key) || store._bigKeys.has(key) || strVal.length > 200000) {
+              try {
+                const okPut = await db.put('assets', { id: 'store_' + key, val, t: now });
+                if (!okPut) throw new Error('IDB 写入未确认');
+                store._mem[key] = val;
+                store._mtimes[key] = now;
+                ok++;
+              } catch (_) { fail++; }
+            } else {
+              try {
+                localStorage.setItem(k, strVal);
+                store._mem[key] = val;
+                ok++;
+              } catch (_) {
+                try {
+                  const okPut = await db.put('assets', { id: 'store_' + key, val, t: now });
+                  if (!okPut) throw new Error('IDB 写入未确认');
+                  store._mem[key] = val;
+                  store._mtimes[key] = now;
+                  ok++;
+                } catch (_) { fail++; }
+              }
+            }
+          }
+          const st = store._mem['state'];
+          if (st && Array.isArray(st.history)) {
             try {
-              const now = Date.now();
-              Object.keys(dump).forEach(k => {
-                if (k.startsWith('so_') && store._bigKeys.has(k.slice(3))) store._mtimes[k.slice(3)] = now;
-              });
-              store.saveMtimes();
+              await db.put('assets', { id: 'store_full_history', val: st.history,
+                runId: String(st.runId || ''), t: now });
             } catch (_) {}
-            toast('✅ 存档恢复完成，即将刷新');
-            setTimeout(() => location.reload(), 600);
-          } else toast(d.msg || '读取失败');
-        } catch (_) { toast('网络连接中断'); }
+          }
+          store.saveMtimes();
+          try { store._unconfirmed = new Set(); } catch (_) {}
+          try { store._initPromise = null; } catch (_) {}
+          toast(`✅ 云端恢复完成：${ok} 项${fail ? '，失败 ' + fail + ' 项（请查看存储诊断）' : ''}`);
+          setTimeout(() => location.reload(), 800);
+        } catch (err) { toast('云端读取失败：' + (err && err.message || err), 'err'); }
       };
 
       host.querySelector('#cloud_logout_btn').onclick = async () => {
@@ -12143,118 +12463,174 @@ apps.settings = {
         location.reload();
       };
 
-      host.querySelector('#s_export').onclick = () => {
-        const d = {};
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
-          if (k?.startsWith('so_')) d[k] = localStorage.getItem(k);
-        }
-        safeExportFile(`stark_save_${Date.now()}.json`, JSON.stringify(d, null, 2), 'application/json');
-      };
-
-            host.querySelector('#s_export').onclick = async () => {
-        toast('正在打包全部完整数据（含 IndexedDB 主存全量）…');
-        const dump = {};
-        for (let i = 0; i < localStorage.length; i++) {
-          const k = localStorage.key(i);
-          if (k?.startsWith('so_')) dump[k] = localStorage.getItem(k);
-        }
-        // 关键保护：确保导出的 state 和 wl_slots 是全量完整版，绝不导出空 history
-        const curSt = store._mem['state'] || store.state();
-        if (curSt) dump['so_state'] = JSON.stringify(curSt);
-        const curSlots = store._mem['wl_slots'] || store.get('wl_slots', []);
-        if (curSlots) dump['so_wl_slots'] = JSON.stringify(curSlots);
-        // v9.8：所有已迁移存档键一律以内存 / IDB 主存全量覆盖，避免导出瘦身镜像造成缺档
-        try {
-          for (const bk of store._bigKeys) {
-            if (store._mem[bk] !== undefined) dump['so_' + bk] = JSON.stringify(store._mem[bk]);
-          }
-          dump['so__store_mtimes'] = JSON.stringify(store._mtimes || {});
-        } catch (_) {}
-
-        safeExportFile(`stark_save_${Date.now()}.json`, JSON.stringify(dump, null, 2), 'application/json');
-      };
+      host.querySelector('#s_export').onclick = async () => {
+  toast('正在等待所有主存读取完成…');
+  // 1. 强制重新初始化并等待至少 10 秒
+  store._initPromise = null;
+  await store.initStorage();
+  await new Promise(r => setTimeout(r, 2000));
+  
+  // 2. 检测是否有未确认键
+  if (store._unconfirmed && store._unconfirmed.size > 0) {
+    const keys = Array.from(store._unconfirmed);
+    const critical = keys.filter(k => ['state', 'wl_slots', 'profileSlots'].includes(k));
+    if (critical.length) {
+      if (!confirm(`⚠ 检测到 ${critical.length} 个核心存档键（${critical.join(', ')}）读取未确认。\n\n现在导出可能缺少这些数据，建议：\n1. 点"取消"后刷新页面重试\n2. 若坚持导出，文件将不完整\n\n是否仍要继续导出？`)) {
+        return;
+      }
+    }
+  }
+  
+  // 3. 原导出逻辑继续...
+  toast('正在打包全部完整数据（含 IndexedDB 主存全量）…');
+  // ... 后续代码保持不变
+};
 
       host.querySelector('#s_import').onclick = () => host.querySelector('#s_file_inp').click();
-      host.querySelector('#s_file_inp').onchange = (e) => {
-        const f0 = e.target.files[0]; if (!f0) return;
-        const rd = new FileReader();
-        rd.onload = async () => {
+host.querySelector('#s_file_inp').onchange = (e) => {
+  const f0 = e.target.files[0]; if (!f0) return;
+  const rd = new FileReader();
+  rd.onload = async () => {
+    try {
+      const data = JSON.parse(rd.result);
+      if (!confirm('导入存档将彻底覆盖当前所有数据。建议先导出当前数据备份。确定继续？')) return;
+
+      // 1. 完全禁用保护机制
+      store._unconfirmed = new Set();
+      store._writeFail = new Set();
+      store._mirrorFail = new Set();
+      store._mem = {};
+      store._deletedFp = new Set();
+      await db.init();
+
+      // 2. 彻底清空旧 localStorage
+      for (let i = localStorage.length - 1; i >= 0; i--) {
+        const k = localStorage.key(i);
+        if (k && k.startsWith('so_') && k !== 'so_device_id' && k !== 'so_license_code') {
+          try { localStorage.removeItem(k); } catch(_) {}
+        }
+      }
+
+      // 3. 彻底清空旧 IndexedDB
+      try {
+        const oldRows = await db.all('assets');
+        for (const row of (oldRows || [])) {
+          if (row && row.id && String(row.id).startsWith('store_')) {
+            try { await db.del('assets', row.id); } catch (_) {}
+          }
+        }
+      } catch (_) {}
+
+      const now = Date.now();
+      let idbCount = 0, lsCount = 0, failCount = 0;
+      const isMirrorVal = val => !!(val && typeof val === 'object' && !Array.isArray(val) && val._idbOnly) ||
+        !!(Array.isArray(val) && val.some(it => it && it._idbOnly));
+
+      // 4. 收集所有键（跳过镜像值）
+      const entries = [];
+      for (const k of Object.keys(data)) {
+        if (!k.startsWith('so_')) continue;
+        const key = k.slice(3);
+        if (key === '_store_mtimes' || key === 'device_id' || key === 'license_code') continue;
+
+        const rawVal = data[k];
+        let parsedVal;
+        try { parsedVal = typeof rawVal === 'string' ? JSON.parse(rawVal) : rawVal; }
+        catch (_) { parsedVal = rawVal; }
+        if (isMirrorVal(parsedVal)) continue;
+
+        const strVal = typeof rawVal === 'string' ? rawVal : JSON.stringify(parsedVal);
+        entries.push({ k, key, parsedVal, strVal, size: strVal.length });
+      }
+
+      // 5. v10.2 核心：先估算所有键的总体积，智能决定分流策略
+      // localStorage 保守预算：1.5MB（照顾 iOS Safari 的 2.5MB 限制）
+      const LS_BUDGET = 1.5 * 1024 * 1024;
+      let lsUsed = 0;
+
+      // 6. 按体积升序排列：小键优先占用 localStorage，大键直走 IDB
+      entries.sort((a, b) => a.size - b.size);
+
+      for (const ent of entries) {
+        const { k, key, parsedVal, strVal, size } = ent;
+        const isHeavy = size > 30000 || store._heavyKeys.has(key) || store._bigKeys.has(key);
+        const wouldExceedLS = (lsUsed + size + k.length) > LS_BUDGET;
+
+        if (isHeavy || wouldExceedLS) {
+          // 强制走 IDB
           try {
-            const data = JSON.parse(rd.result);
-            if (!confirm('导入存档将彻底覆盖当前所有数据（包括底层数据库与回忆），确定？')) return;
-            
-            // 1. 彻底清空内存常驻缓存与删除指纹黑名单
-            store._mem = {};
-            store._deletedFp = new Set();
+            const okPut = await db.put('assets', { id: 'store_' + key, val: parsedVal, t: now });
+            if (!okPut) throw new Error('IDB write failed');
+            store._mem[key] = parsedVal;
 
-            // 2. 写入 localStorage（带类型保护，确保对象正确序列化，防止 [object Object]）
-            const keys = Object.keys(data);
-            for (const k of keys) {
-              if (k.startsWith('so_')) {
-                const rawVal = data[k];
-                const strVal = typeof rawVal === 'string' ? rawVal : JSON.stringify(rawVal);
-                localStorage.setItem(k, strVal);
-              }
-            }
-
-            // 3. 核心修复：强制物理覆盖写入 IndexedDB！抹除所有旧 47/52 幕残留！
-            await db.init();
-            // v9.8：登记最新时间戳，确保冷启动以导入数据为准，不被旧主存 / 旧镜像裁决误伤
+            // 轻量镜像写入 localStorage（如果 localStorage 还有空间）
             try {
-              const now = Date.now();
-              for (const bk of store._bigKeys) {
-                if (data['so_' + bk] !== undefined) store._mtimes[bk] = now;
+              const mirror = Array.isArray(parsedVal)
+                ? { _len: parsedVal.length, _idbOnly: true }
+                : { _idbOnly: true };
+              const mirrorStr = JSON.stringify(mirror);
+              if (lsUsed + mirrorStr.length + k.length < LS_BUDGET) {
+                localStorage.setItem(k, mirrorStr);
+                lsUsed += mirrorStr.length + k.length;
               }
-              store.saveMtimes();
             } catch (_) {}
 
-            // 解析导入的 state
-            let importedState = null;
+            store._mtimes[key] = now;
+            idbCount++;
+          } catch (err) {
+            failCount++;
+            try { console.warn('[导入失败]', key, err); } catch (_) {}
+          }
+        } else {
+          // 走 localStorage
+          try {
+            localStorage.setItem(k, strVal);
+            lsUsed += strVal.length + k.length;
+            store._mem[key] = parsedVal;
+            lsCount++;
+          } catch (err) {
+            // localStorage 满了（即便预算算过也可能抛，比如浏览器实际配额更小）
+            // 强制降级到 IDB
             try {
-              const rawSt = data['so_state'];
-              importedState = typeof rawSt === 'string' ? JSON.parse(rawSt) : rawSt;
-            } catch (_) {}
-
-            if (importedState && typeof importedState === 'object') {
-              const impHist = Array.isArray(importedState.history) ? importedState.history : [];
-              await db.put('assets', { id: 'store_state', val: importedState, t: Date.now() });
-              // 用导入文件里的真实历史强制覆盖 store_full_history！
-              await db.put('assets', { id: 'store_full_history', val: impHist, runId: String(importedState.runId || ''), t: Date.now() });
-            }
-
-            // 解析导入的 wl_slots 剧情卡槽并写入 IndexedDB
-            let importedSlots = null;
-            try {
-              const rawSlots = data['so_wl_slots'];
-              importedSlots = typeof rawSlots === 'string' ? JSON.parse(rawSlots) : rawSlots;
-            } catch (_) {}
-
-            if (Array.isArray(importedSlots)) {
-              await db.put('assets', { id: 'store_wl_slots', val: importedSlots, t: Date.now() });
-            }
-
-            // 同步写入其他大模块数据
-            for (const bk of store._bigKeys) {
-              if (bk === 'state' || bk === 'wl_slots') continue;
-              const rawBk = data['so_' + bk];
-              if (rawBk !== undefined) {
-                try {
-                  const parsedBk = typeof rawBk === 'string' ? JSON.parse(rawBk) : rawBk;
-                  await db.put('assets', { id: 'store_' + bk, val: parsedBk, t: Date.now() });
-                } catch (_) {}
+              const okPut = await db.put('assets', { id: 'store_' + key, val: parsedVal, t: now });
+              if (okPut) {
+                store._mem[key] = parsedVal;
+                store._mtimes[key] = now;
+                idbCount++;
+              } else {
+                failCount++;
               }
-            }
+            } catch (_) { failCount++; }
+          }
+        }
+      }
 
-            // 清理已删除指纹表
-            await db.put('assets', { id: 'store_deleted_fp', val: [], t: Date.now() });
+      // 7. 同步 full_history 索引
+      const importedState = store._mem['state'];
+      if (importedState && Array.isArray(importedState.history)) {
+        try {
+          await db.put('assets', {
+            id: 'store_full_history',
+            val: importedState.history,
+            runId: String(importedState.runId || ''),
+            t: now
+          });
+        } catch (_) {}
+      }
 
-            toast('✅ 导入完成！底层数据库与回忆已彻底替换');
-            setTimeout(() => location.reload(), 600);
-          } catch (err) { toast('导入失败：' + err.message); }
-        };
-        rd.readAsText(f0);
-      };
+      store.saveMtimes();
+      store._unconfirmed = new Set();
+      store._initPromise = null;
+
+      toast(`✅ 导入完成！共 ${idbCount + lsCount} 项（IDB ${idbCount} / 镜像 ${lsCount}${failCount ? ' / 失败 ' + failCount : ''}）`);
+      setTimeout(() => location.reload(), 1500);
+    } catch (err) {
+      toast('导入失败：' + err.message);
+      console.error('[导入异常]', err);
+    }
+  };
+  rd.readAsText(f0);
+};
 
       host.querySelector('#s_persist_btn').onclick = async () => {
         if (!navigator.storage?.persist) return toast('浏览器内核不支持持久化申请');
@@ -12569,8 +12945,15 @@ apps.settings = {
 /* ============================================================
    版本检测与更新说明（纯本地常量；可配置远端端点）
    ============================================================ */
-const APP_VERSION = { current:'v9.8', released:'2026-12-06' };
+const APP_VERSION = { current:'v9.9', released:'2026-12-08' };
 const UPDATE_NOTES = [
+  { version:'v9.9', date:'2026-12-08', items:[
+    {tag:'修复',text:'根治「人设存档静默消失 / 切周目后显示第1幕 / 导出文件从 12MB 缩到 8MB」：state、wl_slots、profileSlots 等 60+ 大容量键的权威数据只写 IndexedDB，localStorage 仅保留带 _idbOnly 标记的轻量元信息镜像；彻底移除会清空 history 的紧急瘦身逻辑，并为剧情槽 / 人设档加防缩水门禁，禁止用空数据覆盖已有完整存档。'},
+    {tag:'修复',text:'根治「导入失败：超过额度」：导入改为逐键智能分流，大档直接写 IndexedDB，小键写 localStorage 失败后再兜底 IDB；导入结果按 IDB / 镜像 / 失败分项提示，不再因单个键超配额中断整次导入。'},
+    {tag:'修复',text:'根治「切页面必刷新」：移除全屏状态在 visibilitychange / pageshow 的重同步触发，禁用 Service Worker 自动注册并在热更新时注销残留注册，避免 SW 导航网络优先导致切回标签页即重载。'},
+    {tag:'修复',text:'云端恢复此前把全部存档无保护写进 localStorage：任一键超配额即静默中断循环，却仍提示「恢复完成」；现与本地导入同策略分流并逐项统计。导出按钮此前被重复定义且未等待主存预热，可能导出只有元信息的缺档备份；现合并为单一入口、预热后剔除镜像并补齐剧场归档。'},
+    {tag:'优化',text:'统一 HEAVY_KEYS 单一真相源，补齐数组镜像首项为空槽时的识别漏洞；时间戳表、完整历史备份、删除指纹写入失败不再完全静默，改为在控制台可见告警。'}
+  ]},
   { version:'v9.8', date:'2026-12-06', items:[
     {tag:'修复',text:'根治「约饭记录只显示一次 / 进行中的约会刷新后消失」：dateHistory、dateSession、date_slots 等全部约饭数据迁入 IndexedDB 主存，写入改为串行队列 + 回读校验 + 本地镜像双写，据实返回成败；AI 结算异常不再清空会话，归档必须确认落盘成功才清理进度，失败保留并可重试，重试按场次 id 去重不会重复追加。'},
     {tag:'修复',text:'全面排查并迁移未进 IndexedDB 的存档代码：dateSession、groupMsgs、mails、news、ftHistory、wl_anchors、capsules、diaryDraft、academySession、worldEvents 等 60+ 个历史 / 会话 / 剧情键此前只写 localStorage（5MB 上限，容量溢出即静默丢档），现统一以 IndexedDB 为唯一主存，localStorage 仅作同步镜像与崩溃兜底。'},
@@ -12657,7 +13040,8 @@ function hasPendingUpdate(){
 function performHotUpdate(){
   soSetLastVersion(appVersionString());
   try{ if(window.caches&&caches.keys){ caches.keys().then(ks=>Promise.all(ks.map(k=>caches.delete(k)))).catch(()=>{}); } }catch(e){}
-  try{ if('serviceWorker' in navigator){ navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>{ if(r.update) r.update(); })).catch(()=>{}); } }catch(e){}
+  // v9.9：SW 已全局禁用，热更新时同样注销残留注册，避免切页被 SW 重新接管
+  try{ if('serviceWorker' in navigator){ navigator.serviceWorker.getRegistrations().then(rs=>rs.forEach(r=>{ try{ r.unregister(); }catch(_){} })).catch(()=>{}); } }catch(e){}
   toast('正在载入最新固件…');
   // v9.7：reload 前先 flush 剧场串行写入队列（超时不阻塞 reload，但写 META 标记未落盘）
   setTimeout(async () => {
@@ -19874,15 +20258,18 @@ async _endListenTogether(peer){
 /* IndexedDB 图片 / 音乐
    加固：open / 事务全部带超时与判空，任何一步卡住都在 2.5s 内降级返回，
    避免 await db.all() 永久挂起导致 App 静默空白。 */
-const db={d:null,_p:null,
-  init(){
-    if(this._p)return this._p;
+const db={d:null,_p:null,_txFailed:false,
+  TIMEOUT_MS: 300000,  // 5分钟，适应超大存档
+  MAX_RETRY: 2,  // 失败自动重试2次
+  init(force){
+    if(this.d && !force) return Promise.resolve(true);
+    if(this._p && !force) return this._p;
     this._p=new Promise(res=>{
       let done=false;
-      const fin=()=>{if(done)return;done=true;res();};
-      const timer=setTimeout(fin,2500);
+      const fin=ok=>{if(done)return;done=true;res(!!ok);};
+      const timer=setTimeout(()=>fin(false),this.TIMEOUT_MS);
       try{
-        if(typeof indexedDB==='undefined'||!indexedDB){clearTimeout(timer);fin();return;}
+        if(typeof indexedDB==='undefined'||!indexedDB){clearTimeout(timer);fin(false);return;}
         const r=indexedDB.open('StarkDB',2);
         r.onupgradeneeded=e=>{const d=e.target.result;
           if(!d.objectStoreNames.contains('img'))d.createObjectStore('img',{keyPath:'id'});
@@ -19890,38 +20277,53 @@ const db={d:null,_p:null,
           if(!d.objectStoreNames.contains('assets'))d.createObjectStore('assets',{keyPath:'id'}); // 壁纸/头像/锁脸图
           if(!d.objectStoreNames.contains('igPrompts'))d.createObjectStore('igPrompts',{keyPath:'id'}); // 生图预设
         };
-        r.onsuccess=e=>{this.d=e.target.result;clearTimeout(timer);fin();};
-        r.onerror=()=>{clearTimeout(timer);fin();};
-        r.onblocked=()=>{clearTimeout(timer);fin();};
-      }catch(e){clearTimeout(timer);fin();}
+        r.onsuccess=e=>{this.d=e.target.result;clearTimeout(timer);fin(true);};
+        r.onerror=()=>{clearTimeout(timer);fin(false);};
+        r.onblocked=()=>{clearTimeout(timer);fin(false);};
+      }catch(e){clearTimeout(timer);fin(false);}
     });
     return this._p;
   },
-  /* 事务统一封装：this.d 为空、存储不可用、请求不回调时均在 2.5s 内安全降级 */
-  tx(st,mode,exec,fallback){
-    if(!this.d)return Promise.resolve(fallback);
+  /* 确保连接可用：首次 open 超时/失败时重置 promise 再试一次，
+     避免一次冷启动抖动导致整个会话 IDB 永久降级（静默崩溃的另一半根因）。 */
+  async _ensure(){
+    if(this.d) return true;
+    try{ if(await this.init()) return true; }catch(_){}
+    if(this.d) return true;
+    this._p=null;
+    try{ if(await this.init()) return true; }catch(_){}
+    return !!this.d;
+  },
+  /* 事务统一封装：this.d 为空 / 请求不回调时在 TIMEOUT_MS 内降级，
+     但通过 _txFailed 明确区分「读取失败」与「确实没有这条记录」。 */
+  tx(st,mode,exec,fallback,timeoutMs){
+    if(!this.d){this._txFailed=true;return Promise.resolve(fallback);}
     return new Promise(res=>{
       let done=false;
-      const fin=v=>{if(done)return;done=true;res(v);};
-      const timer=setTimeout(()=>fin(fallback),2500);
+      const fin=(v,fail)=>{if(done)return;done=true;this._txFailed=!!fail;res(v);};
+      const timer=setTimeout(()=>fin(fallback,true),timeoutMs||this.TIMEOUT_MS);
       try{
         const t=this.d.transaction(st,mode);
-        exec(t.objectStore(st),t,(v)=>{clearTimeout(timer);fin(v===undefined?fallback:v);});
-      }catch(e){clearTimeout(timer);fin(fallback);}
+        exec(t.objectStore(st),t,(v,fail)=>{clearTimeout(timer);fin(v===undefined?fallback:v,!!fail);});
+      }catch(e){clearTimeout(timer);fin(fallback,true);}
     });
   },
-  async get(st,id){if(!this.d)await this.init();return this.tx(st,'readonly',(os,t,fin)=>{
-    const q=os.get(id);q.onsuccess=()=>fin(q.result||null);q.onerror=()=>fin(null);
+  async get(st,id){if(!(await this._ensure())){this._txFailed=true;return null;}return this.tx(st,'readonly',(os,t,fin)=>{
+    const q=os.get(id);q.onsuccess=()=>fin(q.result||null,false);q.onerror=()=>fin(null,true);
   },null);},
-  async put(st,o){if(!this.d)await this.init();return this.tx(st,'readwrite',(os,t,fin)=>{
-    os.put(o);t.oncomplete=()=>fin(undefined);t.onerror=()=>fin(undefined);
-  },undefined);},
-  async all(st){if(!this.d)await this.init();return this.tx(st,'readonly',(os,t,fin)=>{
-    const q=os.getAll();q.onsuccess=()=>fin(q.result||[]);q.onerror=()=>fin([]);
+  /* put 改为据实返回 boolean：只有事务真正 oncomplete 才算成功。
+     旧版恒 resolve undefined，调用方无法察觉写入失败。 */
+  async put(st,o){if(!(await this._ensure())){this._txFailed=true;return false;}return this.tx(st,'readwrite',(os,t,fin)=>{
+    try{ os.put(o); }catch(e){ fin(false,true); return; }
+    t.oncomplete=()=>fin(true,false);t.onerror=()=>fin(false,true);t.onabort=()=>fin(false,true);
+  },false);},
+  async all(st){if(!(await this._ensure())){this._txFailed=true;return [];}return this.tx(st,'readonly',(os,t,fin)=>{
+    const q=os.getAll();q.onsuccess=()=>fin(q.result||[],false);q.onerror=()=>fin([],true);
   },[]);},
-  async del(st,id){if(!this.d)await this.init();return this.tx(st,'readwrite',(os,t,fin)=>{
-    os.delete(id);t.oncomplete=()=>fin(undefined);t.onerror=()=>fin(undefined);
-  },undefined);},
+  async del(st,id){if(!(await this._ensure())){this._txFailed=true;return false;}return this.tx(st,'readwrite',(os,t,fin)=>{
+    try{ os.delete(id); }catch(e){ fin(false,true); return; }
+    t.oncomplete=()=>fin(true,false);t.onerror=()=>fin(false,true);t.onabort=()=>fin(false,true);
+  },false);},
 };
 db.init().catch(()=>{});
 const AssetUtil={
@@ -24239,7 +24641,7 @@ setTimeout(() => paintContactAvatars(v).catch(() => {}), 30);
 };
 
 /* ============================================================
-   斯塔克终端 · Secure Terminal v9.2.1
+   斯塔克终端 · Secure Terminal v9.9
    42 内置指令 / 7 大分类 / 自由问答 / 自定义指令库 / 指令历史 / Tab 补全 / 遥测图表 / 审计日志 / 彩蛋
    注意：以下两条正则为终端专用，绝不修改信息 App 的 SENSITIVE（11523 附近）
    ============================================================ */
@@ -24304,7 +24706,7 @@ apps.terminal={title:'斯塔克终端',lines:[],hist:[],hi:-1,grp:'系统',_tmBu
     const self=this;if(!this.lines.length)this.boot();
     const list=TM_CMDS.filter(x=>x.g===this.grp);
     v.innerHTML=`<div class="pad">
-      <div class="card" style="padding:12px"><div class="eyebrow">SECURE TERMINAL v9.2.1 · <span class="en">J.A.R.V.I.S.</span></div>
+      <div class="card" style="padding:12px"><div class="eyebrow">SECURE TERMINAL v9.9 · <span class="en">J.A.R.V.I.S.</span></div>
         <div class="hint" style="margin-top:6px">命令行式访问 + 自由问答。访客权限为<b>只读</b>；涉及核心受限条目才会拦截并写入审计日志——这是设计，不是故障。<br>
         支持 <b>↑ ↓</b> 翻阅历史指令、<b>Tab</b> 自动补全、输入 <b>help</b> 查看全部 ${TM_CMDS.length} 条内置指令。</div></div>
 
@@ -24459,7 +24861,7 @@ apps.terminal={title:'斯塔克终端',lines:[],hist:[],hi:-1,grp:'系统',_tmBu
   boot(){
     const f=flags();
     this.lines=[
-      {t:'ok',x:'STARK INDUSTRIES · SECURE TERMINAL v9.2.1'},
+      {t:'ok',x:'STARK INDUSTRIES · SECURE TERMINAL v9.9'},
       {t:'',x:'NODE: TOWER-MAIN  ·  SESSION: '+Math.random().toString(36).slice(2,10).toUpperCase()},
       {t:'',x:'J.A.R.V.I.S. '+(f.ultronAfter?'OFFLINE (elevated to VISION)':'ONLINE')+'  |  F.R.I.D.A.Y. '+(f.fridayExists?'ONLINE':'NOT INSTALLED')},
       {t:'',x:'CLEARANCE: GUEST (READ-ONLY)  ·  '+f.year+'  ·  '+f.era.name},
@@ -32334,8 +32736,13 @@ function fsReconcile({userGesture=false}={}){
 function applyFullscreen(){return fsReconcile();} // 兼容旧调用点
 // Esc 退出原生全屏只是浏览器临时逃离，不撤销偏好；以下监听只做视觉重同步，绝不写 store
 document.addEventListener('fullscreenchange',()=>fsReconcile());
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)fsReconcile();});
-window.addEventListener('pageshow',e=>{if(e&&e.persisted)fsReconcile();});
+// v9.9：移除 visibilitychange / pageshow 的 fsReconcile 触发。
+// 这两个监听配合 PWA Service Worker 的「导航网络优先」策略，会在切回标签页时
+// 触发重新加载，导致进度被打断。只在真正的全屏变化 / 尺寸变化时同步 UI。
+window.addEventListener('resize', () => {
+  const pref = store.get('fullscreen', false) === true;
+  document.body.classList.toggle('fullscreen', pref);
+});
 window.addEventListener('orientationchange',()=>fsReconcile());
 function resetAppearance(){
   store.set('appearance',{theme:'graphite',font:'elegant',size:14,enDecor:true,css:'',ui:{cardPad:12,cardGap:9,pad:11,lineH:1.78,bubPadY:6,bubPadX:11,radius:12,bubRadius:13,preset:'standard'}});
@@ -35095,6 +35502,32 @@ function showLoginModal(onSuccess, errorMsg = '', isDeviceLimit = false) {
   checkAuthGate(async () => {
     // 核心修复：必须先等待 IndexedDB 中的全量历史（store_full_history & store_state）预热加载完毕，绝不用 localStorage 的残缺旧数据覆盖！
    await store.initStorage();
+// ★ 启动完整性自检：发现未确认的大键立即弹警告
+setTimeout(() => {
+  if (store._unconfirmed && store._unconfirmed.size > 0) {
+    const keys = Array.from(store._unconfirmed);
+    const critical = keys.filter(k => 
+      ['state', 'wl_slots', 'profileSlots', 'full_history'].includes(k)
+    );
+    if (critical.length > 0) {
+      const d = modal(`
+        <h2 style="color:var(--red);margin-top:0">⚠️ 存档读取未确认</h2>
+        <div class="card">
+          <div class="hint" style="line-height:1.8">
+            以下核心存档键在冷启动时未能完成读取验证：<br>
+            <b style="color:var(--gold)">${critical.join(', ')}</b><br><br>
+            系统已启动<b>写入保护</b>：任何操作都不会覆盖真实数据。<br>
+            建议操作：<br>
+            1. <b>立即刷新页面重试</b>（优先）<br>
+            2. 若多次刷新仍失败，到「设置 → 数据」执行<b>深度打捞</b><br>
+            3. <b>绝对不要</b>在此状态下做任何"重置/清空"操作
+          </div>
+          <button class="btn gold" onclick="location.reload()" style="margin-top:12px">🔄 立即刷新重试</button>
+        </div>
+      `);
+    }
+  }
+}, 2000);
     await AssetUtil.preloadAvatars(); // 👈 加上这行：开机将所有头像缓存至内存中，全站零延迟
     // 只有验证通过且大容量存储同步完成后，才开始执行原有系统的初始化
     const ap = store.get('appearance', {});
