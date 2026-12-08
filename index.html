@@ -3246,8 +3246,8 @@ function sanitizeSmsBubble(raw, allowVoiceTag = true) {
   // 1. 去除两端残留的引号 / 星号 / 竖线 / 中英文括号
   s = s.replace(/^[\s"""'*|「『]+|[\s"""'*|」』]+$/g, '').trim();
 
-  // 2. 剥离“括号内动作描写”：（…）与 (…)
-  s = s.replace(/[（(][^）)]{2,200}?(?:揉|笑|挑眉|叹气|瞥|盯|敲|翻|伸手|放下|拿起|抬头|低头|沉默|停顿|看了|望向|深吸|呼出|手指|眉心|眼睛|震|亮|映|响|脚步|走到|坐到|站在|靠|嘴角|胸口|喉结|扬起|垂下|勾起|咬唇)[^）)]*?[）)]/g, '');
+   // 2. 仅剥离中文“括号内动作描写”，严禁误触英文内容
+  s = s.replace(/[（(][^）\n\r]{2,200}?(?:[\u4e00-\u9fa5]+?)(?:揉|笑|挑眉|叹气|瞥|盯|敲|翻|伸手|放下|拿起|抬头|低头|沉默|停顿|看了|望向|深吸|呼出|手指|眉心|眼睛|震|亮|映|响|脚步|走到|坐到|站在|靠|嘴角|胸口|喉结|扬起|垂下|勾起|咬唇)[^）\n\r]*?[）)]/g, '');
 
   // 3. 剥离“环境旁白句”与“第三人称动作描写句”
   const ACTION_WORDS = '震|亮|映|翻|盯|敲|按|瞥|挑|揉|响|叹|笑|停顿|走到|坐到|站在|伸手|抬手|低头|抬头|望向|看向|深吸|呼出|眉|眼角|鼻子|唇|嘴角|喉结|肩膀|胸口|手指|指尖|掌心|脚步|靠在|坐下|躺下|转身|回头|扭头|侧目|抿|咬|皱|蹙|扬|垂|托|撑|端|放下|拿起|拧|夹|搁|按住|抚|拍|推|拉|勾|钩|捏|握|松开|鼓|绷紧|松弛|吞咽|翻过来|翻过去|轻笑|冷笑|苦笑|摇头|点头|哼出';
@@ -14887,7 +14887,7 @@ Separate multiple messages with || (two bars). NEVER output Chinese alone. NEVER
     }
 
     promptExtra += `\n【对话历史归属铁律】：上方的 assistant 历史全部是【${responder}】本人以前说过的话，严禁把其他角色的经历和台词套在自己身上。`;
-    promptExtra += `\n【对话历史使用铁律】：上方历史仅供语义参考，它的语言、格式与任何方括号标记都不得影响你的输出语言与格式；输出必须 100% 遵循本指令的语言与分隔要求。严禁输出任何形如「[某某 本人说的]」的前缀或标记。`;
+    promptExtra += `\n【对话历史使用铁律】：上方历史仅供语义参考，它的语言、格式与任何方括号标记都不得影响你的输出语言与格式；输出必须 100% 遵循本指令的语言与分隔要求。严禁输出形如 [Tony Stark 本人说的] 这种人名归属前缀；但如果要求了 {Voice to text} 语音标记，请正常保留。`;
 
     const sys = buildSystem('chat', promptExtra, { solo: responder });
 
@@ -14939,11 +14939,7 @@ Separate multiple messages with || (two bars). NEVER output Chinese alone. NEVER
 
     let cleaned = cleanSlur(String(res)).trim();
 
-// 核心修复：严禁直接 split('||')！匹配独立的双竖线 ||，或换行符（兼容单换行与双换行，英文双语模式除外）
-const splitRe = (self.langMode === 'en')
-  ? /(?<!\|)\|\|(?!\|)|\r?\n\r?\n/
-  : /(?<!\|)\|\|(?!\|)|\r?\n+/;
-let rawMsgs = cleaned.split(splitRe).map(x => x.trim()).filter(Boolean);
+let rawMsgs = cleaned.split(/(?<!\|)\|\|(?!\|)|\r?\n+/).map(x => x.trim()).filter(Boolean);
 if (!rawMsgs.length) rawMsgs = [cleaned || localReply(responder, text)];
 
 const parsedMsgs = [];
@@ -14952,7 +14948,6 @@ const isEnMode = (self.langMode === 'en');
 rawMsgs.forEach(rawMsg => {
   let enText = rawMsg, zhTrans = '';
 
-  // 先剥离模型可能复刻出来的归属前缀（存量脏数据兜底），再清残余竖线
   rawMsg = stripSpeakerTag(rawMsg).replace(/^[\|\s]+/, '').trim();
   if (!rawMsg) return;
 
@@ -14961,77 +14956,52 @@ rawMsgs.forEach(rawMsg => {
     enText = parts[0] || '';
     zhTrans = parts.slice(1).join(' ').trim();
   } else {
-    // 尝试匹配 *"English"*（中文）这种影视台词格式
     const bm = rawMsg.match(/\*?"([^"]+)"\*?\s*[（(]([^）)]+)[）)]/);
     if (bm) {
       enText = bm[1].trim();
       zhTrans = bm[2].trim();
-    } else if (isEnMode) {
-      // 英文模式下如果没有 |||，检查是否分行输出了英文和中文
-      const lines = rawMsg.split(/\r?\n+/).map(l => l.trim()).filter(Boolean);
-      const enLines = lines.filter(l => !/[\u4e00-\u9fa5]/.test(l) && /[A-Za-z]/.test(l));
-      const zhLines = lines.filter(l => /[\u4e00-\u9fa5]/.test(l));
-      if (enLines.length && zhLines.length) {
-        enText = enLines.join(' ');
-        zhTrans = zhLines.join(' ');
-      }
     }
   }
 
-  // 清理两端残留引号、括号与多余符号
   enText = enText.replace(/\r?\n+/g, ' ').replace(/^\s*["“”'*|]+|["“”'*|]+\s*$/g, '').trim();
   zhTrans = zhTrans.replace(/\r?\n+/g, ' ').replace(/^\s*["“”'*|]+|["“”'*|]+\s*$/g, '').trim();
   if (!enText) return;
 
-  // 清理无效中文或与英文完全重合的情况
-  if (zhTrans && !/[\u4e00-\u9fa5]/.test(zhTrans)) zhTrans = '';
-  if (zhTrans && zhTrans.replace(/\s/g, '') === enText.replace(/\s/g, '')) zhTrans = '';
-
-  // 🚨 核心拦截防线 1：英文模式下，绝对禁止纯中文作为独立气泡输出！
+  // 在英文模式下，如果模型直接输出了英文 + 中文（未用 ||| 隔开），自动抽取纯英文正文
   if (isEnMode) {
-    const isPureChinese = /^[\u4e00-\u9fa5\s，。！？、：；""''（）《》·—…]+$/.test(enText);
-    if (isPureChinese) {
-      // 如果是一句纯中文，而且上一条消息恰好缺翻译，把它挂到上一条的翻译里
+    const hasEnWord = /[A-Za-z]{2,}/.test(enText);
+    const hasCnWord = /[\u4e00-\u9fa5]/.test(enText);
+    
+    if (hasEnWord && hasCnWord && !zhTrans) {
+      // 提取中文作为翻译
+      const cnMatches = enText.match(/[\u4e00-\u9fa5\s，。！？、：；""''（）《》·—…]+/g);
+      if (cnMatches) zhTrans = cnMatches.join('').trim();
+      // 提取纯英文作为英文正文
+      const extractedEn = wlExtractEnglish(enText);
+      if (extractedEn) enText = extractedEn;
+    } else if (!hasEnWord && hasCnWord) {
+      // 如果全句只有中文，优先作为上一条消息的译文补全，不作为独立的英文气泡
       if (parsedMsgs.length && !parsedMsgs[parsedMsgs.length - 1].zhTrans) {
         parsedMsgs[parsedMsgs.length - 1].zhTrans = enText;
       }
-      // 坚决丢弃，绝对不让它作为一个独立气泡发出来！
       return;
     }
   }
 
-  // 中文模式下：如果有提取出中文翻译则用中文，并清理英文
+  // 中文模式下：如果有提取出中文翻译则直接用中文
   if (self.langMode === 'zh') {
     if (zhTrans && /[\u4e00-\u9fa5]/.test(zhTrans)) enText = zhTrans;
     zhTrans = '';
     enText = enText.replace(/\([A-Za-z\s,.'!?\-]+\)/g, '').trim();
   }
 
-  // 🚨 核心拦截防线 3：残缺截断碎片强制过滤
-if (isEnMode) {
-  const cleanEn = enText.replace(/\{Voice to text\}|\{语音转文字\}/gi, '').trim();
-  const wordCount = cleanEn.split(/\s+/).filter(Boolean).length;
-  // 如果英文单词少于 3 个，且长度小于 14 个字符（如 "Just let" 这种明显生成被中断的断句残片），坚决丢弃！
-  if (wordCount < 3 && cleanEn.length < 14) {
-    console.warn('[拦截到被截断的残缺英文气泡]:', enText);
-    return;
-  }
-} else {
-  // 中文模式下少于 2 个字且不是纯表情的残句同样丢弃
-  if (enText.length < 2 && !/[👍🔥❤️👋]/.test(enText)) return;
-}
+  if (!enText) return;
 
-const key = enText.replace(/\s+/g, '').slice(0, 24);
-if (key.length >= 8 && otherRecent.has(key)) return;
-if (parsedMsgs.length && parsedMsgs[parsedMsgs.length - 1].enText === enText) return;
+  const key = enText.replace(/\s+/g, '').slice(0, 24);
+  if (key.length >= 8 && otherRecent.has(key)) return;
+  if (parsedMsgs.length && parsedMsgs[parsedMsgs.length - 1].enText === enText) return;
 
-// 英文模式下若模型把中文接话与英文正文挤进同一条，只保留英文部分，
-// 否则整条含中文会同时卡住「翻译扫描」与「气泡译文显示」两道判定。
-if (isEnMode && /[\u4e00-\u9fa5]/.test(enText)) {
-  const enOnly = wlExtractEnglish(enText);
-  if (enOnly) enText = enOnly;
-}
-parsedMsgs.push({ enText: stripSpeakerTag(enText), zhTrans: stripSpeakerTag(zhTrans) });
+  parsedMsgs.push({ enText: stripSpeakerTag(enText), zhTrans: stripSpeakerTag(zhTrans) });
 });
 
     if (!parsedMsgs.length) {
