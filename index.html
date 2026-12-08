@@ -3233,6 +3233,78 @@ function cleanSlur(s){
   return t;
 }
 /* ============================================================
+   短信气泡格式净化器 v2 · 更严格的旁白剥离
+   1) 彻底剥离环境旁白与第三人称动作/神态描写（无论是否带括号）
+   2) 一条消息含多个 {语音转文字} 时自动拆分成多条气泡
+   3) 剥离括号内动作描写（中英文括号均处理）
+   4) 任何入库前的 AI 返回文本都强制走此清洗
+   ============================================================ */
+function sanitizeSmsBubble(raw, allowVoiceTag = true) {
+  let s = String(raw || '').trim();
+  if (!s) return [];
+
+  // 1. 去除两端残留的引号 / 星号 / 竖线 / 中英文括号
+  s = s.replace(/^[\s"""'*|「『]+|[\s"""'*|」』]+$/g, '').trim();
+
+  // 2. 剥离“括号内动作描写”：（…）与 (…)
+  s = s.replace(/[（(][^）)]{2,200}?(?:揉|笑|挑眉|叹气|瞥|盯|敲|翻|伸手|放下|拿起|抬头|低头|沉默|停顿|看了|望向|深吸|呼出|手指|眉心|眼睛|震|亮|映|响|脚步|走到|坐到|站在|靠|嘴角|胸口|喉结|扬起|垂下|勾起|咬唇)[^）)]*?[）)]/g, '');
+
+  // 3. 剥离“环境旁白句”与“第三人称动作描写句”
+  const ACTION_WORDS = '震|亮|映|翻|盯|敲|按|瞥|挑|揉|响|叹|笑|停顿|走到|坐到|站在|伸手|抬手|低头|抬头|望向|看向|深吸|呼出|眉|眼角|鼻子|唇|嘴角|喉结|肩膀|胸口|手指|指尖|掌心|脚步|靠在|坐下|躺下|转身|回头|扭头|侧目|抿|咬|皱|蹙|扬|垂|托|撑|端|放下|拿起|拧|夹|搁|按住|抚|拍|推|拉|勾|钩|捏|握|松开|鼓|绷紧|松弛|吞咽|翻过来|翻过去|轻笑|冷笑|苦笑|摇头|点头|哼出';
+  const SUBJECT_WORDS = '手机|屏幕|桌面|空气|灯光?|光线|房间|窗外|他|她|Tony|托尼|TA|墙|门|钟|窗|地板|天花板|沙发|桌|杯|纸|笔|衣|袖|落地灯|拇指';
+  const THIRD_PERSON = '他|她|Tony|托尼|TA';
+  const subjectRe = new RegExp('^\\s*(?:' + SUBJECT_WORDS + ')');
+  const thirdPersonRe = new RegExp('^\\s*(?:' + THIRD_PERSON + ')');
+  const actionRe = new RegExp('(?:' + ACTION_WORDS + ')', 'g');
+
+  s = s.split(/(?<=[。！？!?；;])/).filter(sentence => {
+    const t = sentence.trim();
+    if (!t) return false;
+    if (subjectRe.test(t) && actionRe.test(t)) return false;
+    actionRe.lastIndex = 0;
+    let matchCount = 0;
+    while (actionRe.exec(t) !== null) { matchCount++; if (matchCount >= 2) break; }
+    if (matchCount >= 2) return false;
+    actionRe.lastIndex = 0;
+    if (thirdPersonRe.test(t) && actionRe.test(t)) return false;
+    return true;
+  }).join('').trim();
+
+  if (!s) return [];
+
+   // 4. 统一兼容 {} / ｛｝ / [] / 【】 / () / （） 包裹的语音转文字标签
+  const voiceTagRe = /[{｛\[【(（]\s*(?:语音转文字|Voice\s*to\s*text)\s*[}｝\]】)）]/gi;
+
+  // 如果当前不是管家代录模式，直接彻底剥离误生成的语音标签
+  if (!allowVoiceTag) {
+    s = s.replace(voiceTagRe, '').replace(/\s{2,}/g, ' ').trim();
+    return s ? [s] : [];
+  }
+
+  // 只要包含语音标签，全部按标签位置拆分成独立气泡，确保一个框最多一条语音
+  voiceTagRe.lastIndex = 0;
+  const indices = [];
+  let m;
+  while ((m = voiceTagRe.exec(s)) !== null) {
+    indices.push({ start: m.index, end: m.index + m[0].length, tag: m[0].replace(/[｛｝]/g, c => c === '｛' ? '{' : '}') });
+  }
+
+  if (indices.length >= 1) {
+    const parts = [];
+    for (let i = 0; i < indices.length; i++) {
+      const cur = indices[i];
+      const nextStart = (i + 1 < indices.length) ? indices[i + 1].start : s.length;
+      const content = s.slice(cur.end, nextStart).trim().replace(/^[、,，。.\s]+/, '');
+      if (content) {
+        parts.push(cur.tag + ' ' + content);
+      }
+    }
+    return parts.length ? parts : [];
+  }
+
+  return s ? [s] : [];
+}
+/* ============================================================
    全局社交角色归一化中心 (Canonical Identity Resolver)
    彻底解决“一人多号”、中英分裂、加粗星号混杂、以及英文无头像问题
    ============================================================ */
@@ -13903,11 +13975,61 @@ try {
         </div>`;
       }
 
-      const safeContent = stripSpeakerTag(m.content).trim();
+          const safeContent = stripSpeakerTag(m.content).trim();
+      // 🛡️ 历史消息运行时清洗：旧的污染气泡在下次渲染时真正拆分成多条气泡
+            let displayContent = safeContent;
+      if (m.role === 'them' && !m.isGift && !m.isPay && !m.isRedPacket) {
+        const cleaned = sanitizeSmsBubble(safeContent);
+        if (!cleaned || !cleaned.length) {
+          // 整条都是旁白/动作描写，直接隐藏该气泡并异步从存储中移除
+          setTimeout(() => {
+            try {
+              const allChats = store.chats();
+              const peer = self.cur;
+              if (peer && allChats[peer] && allChats[peer][i]) {
+                allChats[peer].splice(i, 1);
+                store.setChats(allChats);
+              }
+            } catch (e) {}
+          }, 0);
+          return '';
+        }
+        if (cleaned && cleaned.length) {
+          // 只展示第一条，不再 join 合并，杜绝两条 {语音转文字} 同框
+          displayContent = cleaned[0];
+          // 若清洗后比原文短，说明过滤了旁白 / 多条内容 → 异步回写 store 永久净化
+          if (cleaned.length > 1 || displayContent !== safeContent) {
+            setTimeout(() => {
+              try {
+                const allChats = store.chats();
+                const peer = self.cur;
+                if (!peer || !allChats[peer]) return;
+                const target = allChats[peer][i];
+                if (!target || target._sanitized) return;
+                // 用清洗后的第一条替换本条；后续条目插入为新气泡
+                target.content = cleaned[0];
+                target._sanitized = true;
+                if (cleaned.length > 1) {
+                  const extras = cleaned.slice(1).map((txt, k) => ({
+                    role: 'them',
+                    who: target.who || self.cur,
+                    content: txt,
+                    time: target.time,
+                    timestamp: (target.timestamp || Date.now()) + (k + 1),
+                    _sanitized: true
+                  }));
+                  allChats[peer].splice(i + 1, 0, ...extras);
+                }
+                store.setChats(allChats);
+              } catch (e) {}
+            }, 0);
+          }
+        }
+      }
       let finalContent = '';
       const transMap = self._translations || {};
       const cachedTrans = m.translation || transMap[i] || '';
-      const stripped = safeContent.replace(/<[^>]*>/g, '').replace(/\{[^}]*\}/g, ' ');
+      const stripped = displayContent.replace(/<[^>]*>/g, '').replace(/\{[^}]*\}/g, ' ');
       // 只要含足够英文词组、且不是整条纯中文，就允许显示译文；
       // 旧版要求「一个中文字都不能有」，导致中英混排气泡永远看不到翻译。
       const isEnglish = /[A-Za-z]{2,}(?:[\s,.'!?\-:;"'’‘“”]+[A-Za-z]{2,}){2,}/.test(stripped)
@@ -13915,11 +14037,11 @@ try {
       const showTranslation = self.showInBubbleTrans && isEnglish && cachedTrans;
 
       if (showTranslation) {
-        finalContent = `<div style="font-family:var(--font-en);font-style:italic;font-size:0.96em;line-height:1.35;color:var(--text);margin:0">${esc(safeContent)}</div>`
+        finalContent = `<div style="font-family:var(--font-en);font-style:italic;font-size:0.96em;line-height:1.35;color:var(--text);margin:0">${esc(displayContent)}</div>`
           + `<div style="height:0;border-top:1px dashed var(--line);opacity:0.5;margin:3px 0"></div>`
           + `<div style="font-size:0.86em;line-height:1.4;color:var(--text);opacity:0.82;margin:0">${esc(cachedTrans)}</div>`;
       } else {
-        finalContent = fmt(safeContent);
+        finalContent = fmt(displayContent);
       }
 
       return `<div class="bubwrap ${m.role==='me'?'me':'them'}">
@@ -14251,7 +14373,7 @@ ${langRule}
 
     let cleaned = cleanSlur(String(res || '')).replace(/\*/g, '').trim();
 // 使用正则切分，避免误伤 |||
-let rawMsgs = cleaned.split(/(?<!\|)\|\|(?!\|)|\r?\n\r?\n/).map(x => x.trim()).filter(Boolean);
+let rawMsgs = cleaned.split(/(?<!\|)\|\|(?!\|)|\r?\n+/).map(x => x.trim()).filter(Boolean);
 if (!rawMsgs.length) rawMsgs = [String(localReply(who, '') || '…').trim()];
 
 const parsed = [];
@@ -14301,21 +14423,27 @@ rawMsgs.forEach(raw => {
       parsed.push({ enText: stripSpeakerTag(enText), zhTrans: stripSpeakerTag(zhTrans) });
     });
 
-    const sleep = ms => new Promise(r => setTimeout(r, ms));
-    for (let i = 0; i < parsed.length; i++) {
-      const ch = store.chats();
-      ch[targetPeer] = ch[targetPeer] || [];
-      ch[targetPeer].push({
-        role: 'them',
-        who: who === '幻视' ? '幻视（代回）' : who,
-        content: parsed[i].enText,
-        translation: parsed[i].zhTrans || '',
-        time: storyMsgTime(),
-        timestamp: Date.now() + i,
-        autoProactive: true      // 供主动搭话检查识别：AI 自己发的消息不能再触发自己
-      });
-      store.setChats(ch);
-      try { if (currentApp === 'messages') self.render($('#appBody')); } catch (err) {}
+        for (let i = 0; i < parsed.length; i++) {
+      const cleanedArr = sanitizeSmsBubble(parsed[i].enText);
+      if (!cleanedArr || !cleanedArr.length) continue;
+      for (let j = 0; j < cleanedArr.length; j++) {
+        const cleanText = cleanedArr[j];
+        if (!cleanText) continue;
+        const ch = store.chats();
+        ch[targetPeer] = ch[targetPeer] || [];
+        ch[targetPeer].push({
+          role: 'them',
+          who: who === '幻视' ? '幻视（代回）' : who,
+          content: stripSpeakerTag(cleanText),
+          translation: (j === 0 ? (parsed[i].zhTrans || '') : ''),
+          time: storyMsgTime(),
+          timestamp: Date.now() + i * 10 + j,
+          autoProactive: true
+        });
+        store.setChats(ch);
+        try { if (currentApp === 'messages') self.render($('#appBody')); } catch (err) {}
+        if (j < cleanedArr.length - 1) await sleep(300);
+      }
       if (i < parsed.length - 1) await sleep(450);
     }
     if(self.showInBubbleTrans) {
@@ -14718,9 +14846,9 @@ rawMsgs.forEach(raw => {
     const recent = (store.chats()[targetPeer] || [])
       .filter(m => !m.recalled && m.content && stripSpeakerTag(m.content).trim())
       .slice(-14)
-      .map(m => ({
+            .map(m => ({
         role: m.role === 'me' ? 'user' : 'assistant',
-        content: stripSpeakerTag(m.content).trim()
+        content: stripSpeakerTag(m.content).replace(/[{｛]\s*(?:语音转文字|Voice\s*to\s*text)\s*[}｝]/gi, '').trim()
       }));
 
     let memBlock = '';
@@ -14733,6 +14861,12 @@ rawMsgs.forEach(raw => {
     } catch (e) {}
 
     let promptExtra = `【回复条数要求】：请务必输出刚好 ${c0.replyCount || 2} 条简短消息，每条之间必须严格用 || 隔开！绝对不要输出空内容！`;
+    // 🛡️ 短信格式铁律：绝对禁止环境旁白与动作描写
+    promptExtra += `\n【短信气泡绝对铁律 · 违背即判失败】：
+1. 每条消息【必须是直接说出口的说话内容】，严禁任何环境旁白（如"手机震了一下"、"屏幕亮起来"、"空气里"）。
+2. 严禁任何动作与神态描写（如"他挑眉"、"揉眉心"、"伸手翻过手机"、"笑了一下"、"深吸一口气"），也严禁用括号 ( ) 或（）包裹此类描写。
+3. 若需要语音转文字标签 {语音转文字}，每条消息【最多在开头出现一次】；若有两段语音内容，必须拆成两条消息并用 || 分隔，严禁同一条气泡内出现两次 {语音转文字}。
+4. 这里是手机短信界面，不是小说正文。想象你在手机上打字——只有话，没有旁白。`;
 promptExtra += `\n【句子完整性绝对铁律】：每条消息必须是结构完整、意思表达清楚的整句话，有头有尾，绝对严禁在中途打断或输出只写了几个单词的残句断句！`;
     promptExtra += memBlock;
 
@@ -14746,10 +14880,10 @@ Separate multiple messages with || (two bars). NEVER output Chinese alone. NEVER
       promptExtra += `\n【当前处于纯中文模式】：必须 100% 使用地道自然的纯中文口语回复，严禁输出任何英文字词与英文翻译，严禁出现 ||| 分隔符！`;
     }
 
-    if (isTonyProxy) {
+        if (isTonyProxy) {
       promptExtra += isZh
-        ? `\n【重要形式要求】：由【${proxyAI}】进行语音转文字代录发送！格式必须以 "｛语音转文字｝" 开头。`
-        : `\n[MANDATORY FORMAT]: Dictated via [${proxyAI}] speech-to-text. Each message must start with "{Voice to text} ".`;
+        ? `\n【重要形式要求】：由【${proxyAI}】进行语音转文字代录发送！每条消息必须以 "{语音转文字} " 开头（半角大括号），多条之间用 || 隔开。`
+        : `\n[MANDATORY FORMAT]: Dictated via [${proxyAI}] speech-to-text. Each message must start with "{Voice to text} ", separated by ||.`;
     }
 
     promptExtra += `\n【对话历史归属铁律】：上方的 assistant 历史全部是【${responder}】本人以前说过的话，严禁把其他角色的经历和台词套在自己身上。`;
@@ -14805,9 +14939,11 @@ Separate multiple messages with || (two bars). NEVER output Chinese alone. NEVER
 
     let cleaned = cleanSlur(String(res)).trim();
 
-// 核心修复：严禁直接 split('||')！使用正则匹配独立的双竖线，避开三竖线 |||
-// 匹配前后都不是竖线的 ||，或者换行符作为多条消息分隔
-let rawMsgs = cleaned.split(/(?<!\|)\|\|(?!\|)|\r?\n\r?\n/).map(x => x.trim()).filter(Boolean);
+// 核心修复：严禁直接 split('||')！匹配独立的双竖线 ||，或换行符（兼容单换行与双换行，英文双语模式除外）
+const splitRe = (self.langMode === 'en')
+  ? /(?<!\|)\|\|(?!\|)|\r?\n\r?\n/
+  : /(?<!\|)\|\|(?!\|)|\r?\n+/;
+let rawMsgs = cleaned.split(splitRe).map(x => x.trim()).filter(Boolean);
 if (!rawMsgs.length) rawMsgs = [cleaned || localReply(responder, text)];
 
 const parsedMsgs = [];
@@ -14902,20 +15038,31 @@ parsedMsgs.push({ enText: stripSpeakerTag(enText), zhTrans: stripSpeakerTag(zhTr
       parsedMsgs.push({ enText: localReply(responder, text), zhTrans: '' });
     }
 
-    for (let i = 0; i < parsedMsgs.length; i++) {
+        for (let i = 0; i < parsedMsgs.length; i++) {
       const item = parsedMsgs[i];
-      const freshChats = store.chats();
-      freshChats[targetPeer] = freshChats[targetPeer] || [];
-      freshChats[targetPeer].push({
-        role: 'them',
-        who: isTonyProxy ? `${proxyAI}代录` : (responder === '幻视' && targetPeer === '贾维斯' ? '幻视（代回）' : responder),
-        content: stripSpeakerTag(item.enText),
-        translation: stripSpeakerTag(item.zhTrans || ''),
-        time: storyMsgTime(),
-        timestamp: Date.now() + i
-      });
-      store.setChats(freshChats);
-      repaintIfHere();
+      
+      // 🛡️ 净化：剥离旁白/动作/括号，并按 {语音转文字} 自动拆分成多条气泡
+            const cleanedArr = sanitizeSmsBubble(item.enText, isTonyProxy);
+      if (!cleanedArr || !cleanedArr.length) continue;
+      
+      for (let j = 0; j < cleanedArr.length; j++) {
+        const cleanText = cleanedArr[j];
+        if (!cleanText) continue;
+        
+        const freshChats = store.chats();
+        freshChats[targetPeer] = freshChats[targetPeer] || [];
+        freshChats[targetPeer].push({
+          role: 'them',
+          who: isTonyProxy ? `${proxyAI}代录` : (responder === '幻视' && targetPeer === '贾维斯' ? '幻视（代回）' : responder),
+          content: stripSpeakerTag(cleanText),
+          translation: (j === 0 ? stripSpeakerTag(item.zhTrans || '') : ''), // 翻译只挂在第一条
+          time: storyMsgTime(),
+          timestamp: Date.now() + i * 10 + j
+        });
+        store.setChats(freshChats);
+        repaintIfHere();
+        if (j < cleanedArr.length - 1) await sleep(380);
+      }
       if (i < parsedMsgs.length - 1) await sleep(380);
     }
     repaintIfHere();
