@@ -4096,6 +4096,7 @@ function wlTransitionRule(state){
 const store = {
   _mem: {},
   _idbReady: false,
+  _idbDead: false, // v10.3：IndexedDB 不可用（file:// 协议被浏览器拒绝等）时为 true，localStorage 升级为唯一主存
   _initPromise: null,
   _deletedFp: new Set(), // 记录用户主动删除的废案指纹，禁止再次被意外打捞
   /* v10.0：冷启动时主存读取失败 / 只读到 _idbOnly 镜像的键。
@@ -4342,8 +4343,29 @@ const store = {
     if (this._initPromise) return this._initPromise;
     this._initPromise = (async () => {
       try {
-        await db.init();
-        this._idbReady = true;
+        // v10.3：必须检查 db.init() 的真实返回值。旧版无脑置 _idbReady=true，
+        // 在 IndexedDB 被浏览器拒绝的环境（file:// 协议下 Chrome/Edge 直接抛
+        // SecurityError）里，后续逐键读 IDB 全部失败 → 全部键被判「读取未确认」
+        // → 读档一律返回默认值（开局重置）+ 写入被写保护拦截（人设档归0）。
+        const dbOk = await db.init();
+        this._idbReady = !!dbOk;
+        this._idbDead = !dbOk;
+        if (!dbOk) {
+          // IndexedDB 不可用：localStorage 就是唯一主存。
+          // 直接读取全量数据；仅存 _idbOnly 镜像的键（真实数据无处可寻）才维持写保护。
+          this.loadMtimes();
+          for (const k of this._bigKeys) {
+            let lsVal;
+            try { const raw = localStorage.getItem('so_' + k); if (raw !== null) lsVal = JSON.parse(raw); } catch (_) {}
+            if (lsVal === undefined) continue;
+            const isM = !!(lsVal && typeof lsVal === 'object' && !Array.isArray(lsVal) && lsVal._idbOnly) ||
+              !!(Array.isArray(lsVal) && lsVal.some(it => it && it._idbOnly));
+            if (isM) { this._unconfirmed.add(k); continue; }
+            this._mem[k] = this.cloneVal(lsVal);
+            this._unconfirmed.delete(k);
+          }
+          return;
+        }
 
         // 1. v9.8：从 IndexedDB 主存 + localStorage 镜像恢复【全量键】到内存缓存。
         //    旧版对非剧场键「无条件用 IDB 盖掉 _mem」，而 db.put 又是 fire-and-forget，
@@ -4649,13 +4671,29 @@ const store = {
     const big = this._bigKeys.has(k);
 
     // 2. v9.8：大容量键以 IndexedDB 为【唯一主存】—— 串行队列 + 回读校验 + 失败可见。
-    if (big) {
+    // v10.3：IndexedDB 不可用时跳过 IDB 队列（写也必然失败且反复弹警告），由下方 LS 全量兜底接管。
+    if (big && !this._idbDead) {
       this._lastWrite = this.enqueueWrite(k, { id: 'store_' + k, val: this.cloneVal(v), t: now });
     }
 
     // 3. v9.9：HEAVY_KEYS 权威数据只落 IDB，localStorage 只写轻量元信息镜像。
     //    彻底移除 _emergencySlim / slimState / slimSlots —— 那正是 history 被清空的根源。
     if (this._heavyKeys.has(k)) {
+      // v10.3 修复：IndexedDB 不可用（file:// 协议等）时，localStorage 是唯一可用主存，
+      // 大容量键必须写入【全量数据】而非 _idbOnly 元信息镜像——否则真实数据只存在于
+      // 内存，刷新后即「存档归零、开局重置、人设档消失」。
+      if (this._idbDead && this._bigKeys.has(k)) {
+        try {
+          localStorage.setItem('so_' + k, JSON.stringify(v));
+          this._mirrorFail.delete(k);
+          this._mtimes[k] = now;
+          this.saveMtimes();
+          return true;
+        } catch (e) {
+          // 配额溢出：落到下方镜像逻辑尽力保留，并给出可见告警
+          try { toast('⚠ 存档「' + k + '」超出本机 localStorage 容量，本次写入可能不完整，请立即导出 JSON 备份！', 'err'); } catch (_) {}
+        }
+      }
       try {
         let mirror = null;
         if (k === 'state' && v) {
@@ -4910,8 +4948,8 @@ const store = {
     return c;
   },
   setCfg(c){this.s('cfg',c);},
-  profile(){return this.g('profile',null);},setProfile(p){this.s('profile',p);},
-  state(){return this.g('state',null);},setState(s){this.s('state',s);},
+  profile(){return this.g('profile',null);},setProfile(p){return this.s('profile',p);},
+  state(){return this.g('state',null);},setState(s){return this.s('state',s);},
   contacts(){return this.g('contacts',[]);},setContacts(c){this.s('contacts',c);},
   chats(){return this.g('chats',{});},setChats(c){this.s('chats',c);},
   posts(){return this.g('posts',{twitter:[],instagram:[]});},setPosts(p){this.s('posts',p);},
@@ -4924,8 +4962,15 @@ const store = {
 store._heavyKeys = new Set([...store._bigKeys,
   'theater_full_archive', 'full_history', 'deleted_fp'
 ]);
-// 立即启动大容量存储池
-store.initStorage();
+// v10.3 根因修复：原代码在此处（脚本解析期）立即调用 initStorage，而它依赖的
+// const db 要到本脚本后段（~20261 行）才声明。同一 script 块内此时 db 处于
+// 暂时性死区（TDZ），db.init() 抛 ReferenceError 被 initStorage 内部 try/catch
+// 静默吞掉，_initPromise 被缓存为一个「什么都没做」的已完成 Promise——此后
+// 开机 boot 处 await store.initStorage() 拿到的永远是这个空壳缓存，IndexedDB
+// 主存从不加载：刷新即回新手引导（重选时间+人设）、人设档显示为空（归0）、
+// 云端恢复/本地导入/读取人设「看似成功、重启即重置」。改为延迟到脚本解析
+// 完成后启动；boot 处的 await store.initStorage() 会与之合并为同一次真实初始化。
+setTimeout(() => { try { store.initStorage(); } catch (_) {} }, 0);
 
 /* ============================================================
    v9.7 · 小剧场专用持久化层 TH
@@ -12076,13 +12121,23 @@ apps.settings = {
             </div>`;
         }).join('');
 
-        slotBox.querySelectorAll('[data-sload]').forEach(b => b.onclick = () => {
+        slotBox.querySelectorAll('[data-sload]').forEach(b => b.onclick = async () => {
           const k = b.dataset.sload;
           const sl = slots[k];
           if (!confirm(`确认读取【${sl.label}】？当前未保存进度将被覆盖。`)) return;
-          store.setProfile(sl.profile);
-          store.setState(sl.state);
+          // v10.3 修复：旧版写入后 500ms 就 reload。setProfile/setState 的 IDB 写入是
+          // 异步串行队列，大存档 500ms 内根本写不完，reload 会中断事务 →
+          // 「读取成功」的提示弹了，数据却没落盘 → 重启后回到第一幕/新手引导。
+          // 现在必须等待全部写入落盘且校验成功，才允许刷新页面。
+          const ok1 = store.setProfile(sl.profile);
+          const ok2 = store.setState(sl.state);
           if (sl.anchors) wlRestoreAnchors(sl.anchors);
+          const flushed = await store.flush(30000);
+          const writeFailed = store._writeFail.has('state') || store._writeFail.has('profile');
+          if (!ok1 || !ok2 || !flushed || writeFailed) {
+            toast('⚠ 读取未能完整落盘（主存写入未确认），已取消自动刷新以保护现有数据。请重试，或到「设置→系统说明与诊断」查看存储状态', 'err');
+            return;
+          }
           toast('读取成功，即将重载页面');
           setTimeout(() => location.reload(), 500);
         });
@@ -12396,6 +12451,8 @@ apps.settings = {
           // v9.9：与本地导入同策略分流。旧版 forEach 全量写 localStorage，
           // 一旦某个键超配额就中断循环，后续键全部丢失却仍提示「恢复完成」。
           await db.init();
+          // v10.3：据实检测 IndexedDB 可用性，并同步到 store（file:// 协议等场景）
+          store._idbDead = !(await db.init());
           const now = Date.now();
           const isMirrorVal = val => !!(val && typeof val === 'object' && !Array.isArray(val) && val._idbOnly) ||
             !!(Array.isArray(val) && val.some(it => it && it._idbOnly));
@@ -12410,14 +12467,36 @@ apps.settings = {
             if (isMirrorVal(val)) continue;
             // v10.0：同样按实际体积分流，避免大键塞爆 localStorage
             const strVal = typeof dump[k] === 'string' ? dump[k] : JSON.stringify(val);
-            if (store._heavyKeys.has(key) || store._bigKeys.has(key) || strVal.length > 200000) {
+            if (store._idbDead && (store._heavyKeys.has(key) || store._bigKeys.has(key) || strVal.length > 200000)) {
+              // v10.3：IndexedDB 不可用 → 全量写入 localStorage（唯一主存）
+              try {
+                localStorage.setItem(k, strVal);
+                store._mem[key] = val;
+                store._mtimes[key] = now;
+                ok++;
+              } catch (_) { fail++; }
+            } else if (store._heavyKeys.has(key) || store._bigKeys.has(key) || strVal.length > 200000) {
               try {
                 const okPut = await db.put('assets', { id: 'store_' + key, val, t: now });
                 if (!okPut) throw new Error('IDB 写入未确认');
                 store._mem[key] = val;
                 store._mtimes[key] = now;
+                // v10.3：写入轻量镜像，覆盖 localStorage 里可能残留的旧完整值，
+                // 防止冷启动裁决时「更全的旧 LS 值」盖掉刚恢复的新数据
+                try {
+                  const mirror = Array.isArray(val) ? { _len: val.length, _idbOnly: true } : { _idbOnly: true };
+                  localStorage.setItem(k, JSON.stringify(mirror));
+                } catch (_) {}
                 ok++;
-              } catch (_) { fail++; }
+              } catch (_) {
+                // v10.3：IDB 写入失败时降级为 localStorage 全量写入，而不是静默丢数据
+                try {
+                  localStorage.setItem(k, strVal);
+                  store._mem[key] = val;
+                  store._mtimes[key] = now;
+                  ok++;
+                } catch (_) { fail++; }
+              }
             } else {
               try {
                 localStorage.setItem(k, strVal);
@@ -12464,26 +12543,52 @@ apps.settings = {
       };
 
       host.querySelector('#s_export').onclick = async () => {
-  toast('正在等待所有主存读取完成…');
-  // 1. 强制重新初始化并等待至少 10 秒
-  store._initPromise = null;
-  await store.initStorage();
-  await new Promise(r => setTimeout(r, 2000));
-  
-  // 2. 检测是否有未确认键
-  if (store._unconfirmed && store._unconfirmed.size > 0) {
-    const keys = Array.from(store._unconfirmed);
-    const critical = keys.filter(k => ['state', 'wl_slots', 'profileSlots'].includes(k));
-    if (critical.length) {
-      if (!confirm(`⚠ 检测到 ${critical.length} 个核心存档键（${critical.join(', ')}）读取未确认。\n\n现在导出可能缺少这些数据，建议：\n1. 点"取消"后刷新页面重试\n2. 若坚持导出，文件将不完整\n\n是否仍要继续导出？`)) {
-        return;
+  try {
+    toast('正在等待所有主存读取完成…');
+    // 强制等待主存初始化（boot 已 await 过，这里幂等合并）
+    await store.initStorage();
+
+    // 检测是否有未确认键：核心存档键未确认时导出可能缺档，需用户确认
+    if (store._unconfirmed && store._unconfirmed.size > 0) {
+      const keys = Array.from(store._unconfirmed);
+      const critical = keys.filter(k => ['state', 'wl_slots', 'profileSlots'].includes(k));
+      if (critical.length) {
+        if (!confirm(`⚠ 检测到 ${critical.length} 个核心存档键（${critical.join(', ')}）读取未确认。\n\n现在导出可能缺少这些数据，建议：\n1. 点"取消"后刷新页面重试\n2. 若坚持导出，文件将不完整\n\n是否仍要继续导出？`)) {
+          return;
+        }
       }
     }
+
+    // v10.3：实现真实导出。旧版此处是一个只弹 toast 的半截存根（原导出逻辑被
+    // 误删），点「导出本地存档」根本不会生成文件。
+    toast('正在打包全部完整数据（含 IndexedDB 主存全量）…');
+    const dump = {};
+    for (let i = 0; i < localStorage.length; i++) {
+      const k = localStorage.key(i);
+      if (k && k.startsWith('so_') && k !== 'so_device_id') dump[k] = localStorage.getItem(k);
+    }
+    // 用主存/内存全量补齐大容量键（localStorage 里可能只有 _idbOnly 镜像，直接导镜像=废档）
+    for (const bk of store._heavyKeys) {
+      let full = store._mem[bk];
+      if (full === undefined && store._idbReady) {
+        try { const row = await db.get('assets', 'store_' + bk); if (row && row.val !== undefined) full = row.val; } catch (_) {}
+      }
+      if (full !== undefined) {
+        try { dump['so_' + bk] = JSON.stringify(full); } catch (_) {}
+      }
+    }
+    // 剧场完整归档
+    try { const arc = await store.getTheaterArchive(); if (Array.isArray(arc) && arc.length) dump['so_theater_full_archive'] = JSON.stringify(arc); } catch (_) {}
+
+    const b = new Blob([JSON.stringify(dump)], { type: 'application/json' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(b);
+    a.download = 'stark_save_' + new Date().toISOString().slice(0, 10) + '_' + Date.now() + '.json';
+    a.click();
+    toast('✅ 已导出完整存档（含 IndexedDB 主存全量）· 可在「设置 → 数据 → 导入本地存档」还原');
+  } catch (err) {
+    toast('导出失败：' + (err && err.message || err), 'err');
   }
-  
-  // 3. 原导出逻辑继续...
-  toast('正在打包全部完整数据（含 IndexedDB 主存全量）…');
-  // ... 后续代码保持不变
 };
 
       host.querySelector('#s_import').onclick = () => host.querySelector('#s_file_inp').click();
@@ -12501,7 +12606,8 @@ host.querySelector('#s_file_inp').onchange = (e) => {
       store._mirrorFail = new Set();
       store._mem = {};
       store._deletedFp = new Set();
-      await db.init();
+      // v10.3：据实检测 IndexedDB 可用性（file:// 协议等场景 db.init() 返回 false）
+      store._idbDead = !(await db.init());
 
       // 2. 彻底清空旧 localStorage
       for (let i = localStorage.length - 1; i >= 0; i--) {
@@ -12557,6 +12663,17 @@ host.querySelector('#s_file_inp').onchange = (e) => {
         const wouldExceedLS = (lsUsed + size + k.length) > LS_BUDGET;
 
         if (isHeavy || wouldExceedLS) {
+          // v10.3：IndexedDB 不可用时全量写入 localStorage（唯一可用主存），
+          // 否则导入「成功」却没有任何一层存住真实数据 → 重启即重置。
+          if (store._idbDead) {
+            try {
+              localStorage.setItem(k, strVal);
+              store._mem[key] = parsedVal;
+              store._mtimes[key] = now;
+              lsCount++;
+            } catch (err) { failCount++; }
+            continue;
+          }
           // 强制走 IDB
           try {
             const okPut = await db.put('assets', { id: 'store_' + key, val: parsedVal, t: now });
@@ -12578,8 +12695,16 @@ host.querySelector('#s_file_inp').onchange = (e) => {
             store._mtimes[key] = now;
             idbCount++;
           } catch (err) {
-            failCount++;
-            try { console.warn('[导入失败]', key, err); } catch (_) {}
+            // v10.3：IDB 写入失败时降级为 localStorage 全量写入，而不是静默丢数据
+            try {
+              localStorage.setItem(k, strVal);
+              store._mem[key] = parsedVal;
+              store._mtimes[key] = now;
+              lsCount++;
+            } catch (err2) {
+              failCount++;
+              try { console.warn('[导入失败]', key, err2); } catch (_) {}
+            }
           }
         } else {
           // 走 localStorage
@@ -13284,12 +13409,20 @@ function openTimelineResetModal(){
   const agree=d.querySelector('#tr_agree'),go=d.querySelector('#tr_go');
   agree.onchange=()=>{go.disabled=!agree.checked;};
 
-  d.querySelector('#tr_backup').onclick=()=>{
+  d.querySelector('#tr_backup').onclick = () => {
     const dump={};
     for(let i=0;i<localStorage.length;i++){
       const k=localStorage.key(i);
       if(k&&k.startsWith('so_'))dump[k]=localStorage.getItem(k);
     }
+    // v10.3 修复：大容量键在 localStorage 里只有 _idbOnly 元信息镜像，只导 LS 等于导出废档，
+    // 导入后所有剧情/人设数据全部丢失。必须用内存/主存全量补齐。
+    try{
+      for(const bk of store._heavyKeys){
+        const full=store._mem[bk];
+        if(full!==undefined)dump['so_'+bk]=JSON.stringify(full);
+      }
+    }catch(_){}
     const b=new Blob([JSON.stringify(dump,null,2)],{type:'application/json'});
     const a=document.createElement('a');
     a.href=URL.createObjectURL(b);
