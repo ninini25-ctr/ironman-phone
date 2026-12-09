@@ -6541,22 +6541,36 @@ function availableCandidates(){
 }
 /* ---------- 世界状态（事件按公元年推导，时间跳跃后自动生效） ---------- */
 function flags(){
-  const s=store.state()||{};const e=WORLD.eras.find(x=>x.id===s.era)||WORLD.eras[2];
-  const year=s.customYear||e.year;
-  const ultronAfter=(s.ultronPhase||(e.flags.ultron?'after':'before'))==='after';
+  const s=store.state()||{};
+  const curY = Number(s.customYear || s.curYear || s.gameYear || 2008);
+  // 根据年份自动校正时代：优先匹配不晚于当前年份的最近时代；若小于2007则取最早的时代T1
+  let e = null;
+  if (curY < 2007) {
+    e = { id: 'T0', name: `${curY} · 前置年代`, year: curY, flags: {} };
+  } else {
+    const passed = (WORLD.eras || []).filter(item => item.year <= curY);
+    e = passed.length ? passed[passed.length - 1] : (WORLD.eras.find(x => x.id === s.era) || WORLD.eras[0]);
+  }
+  const year = curY;
+  const ultronAfter=(s.ultronPhase||(e.flags && e.flags.ultron?'after':'before'))==='after';
   return {
     era:e,year,tonyAge:year-WORLD.tonyBirthYear,
-    avengers1:!!(year>=2012||e.flags.avengers1||s.forceAvengers1),
+    avengers1:!!(year>=2012||(e.flags && e.flags.avengers1)||s.forceAvengers1),
     ultronAfter,
-    civilWar:!!(year>=2016||e.flags.civilWar),
-    snap:!!(year>=2018||e.flags.snap),
+    civilWar:!!(year>=2016||(e.flags && e.flags.civilWar)),
+    snap:!!(year>=2018||(e.flags && e.flags.snap)),
     pepperExists:s.pepperExists!==false,
     visionExists:ultronAfter,fridayExists:ultronAfter,
-    groupUnlocked:!!(year>=2012||e.flags.avengers1||s.forceAvengers1),
+    groupUnlocked:!!(year>=2012||(e.flags && e.flags.avengers1)||s.forceAvengers1),
   };
 }
 function tonyAgeAt(year){return year-WORLD.tonyBirthYear;}
-function eraName(){const f=flags();return f.era.name+(store.state()?.customYear?'（自定义 '+f.year+'）':'');}
+function eraName(){
+  const f=flags();
+  const s=store.state()||{};
+  if(s.customYear && s.customYear < 2007) return `${s.customYear} · 前置年代`;
+  return f.era.name+(s.customYear && s.customYear !== f.era.year ? '（自定义 '+f.year+'）' : '');
+}
 function castText(name,sceneYear){
   const c=WORLD.cast[name];
   if(c)return `【角色卡 · ${name} / ${c.en}】身份：${c.role}\n语气：${c.voice}\n禁忌：${c.taboo}`;
@@ -15056,21 +15070,57 @@ rawMsgs.forEach(rawMsg => {
     const self=this,f=flags();
     const targetPeer = self.cur;
     if (!targetPeer) return;
-    const hour=new Date().getHours();
-    const period=hour<6?'凌晨':hour<11?'上午':hour<14?'中午':hour<18?'下午':hour<23?'晚间':'深夜';
-    const timeStr=realClockText();
+    
+    // 修复 1：严格从系统虚拟时钟提取小时与时分，杜绝读取现实深夜时间
+    const wClock = worldClock();
+    const hour = wClock.hh;
+    const period = hour<6?'凌晨':hour<11?'上午':hour<14?'中午':hour<18?'下午':hour<23?'晚间':'深夜';
+    const timeStr = `${String(wClock.hh).padStart(2,'0')}:${String(wClock.min).padStart(2,'0')}`;
+    
+    const p = store.profile() || {};
+    const myName = p.name || '我';
     const c=(store.contacts().find(x=>x.name===targetPeer)||{affinity:0});
     const aff=c.affinity||0;
     const rel=relationOf(targetPeer);
     const relTxt=rel?`${rel.label||'自定义'}（${rel.note||''}）`:'未设定';
-    const recent=(store.chats()[targetPeer]||[]).slice(-6).map(m=>(m.role==='me'?'我：':'TA：')+m.content).join('\n');
-    const d=modal(`<div class="loader" style="padding:20px"><div class="spin"></div>正在为「${esc(targetPeer)}」想三个话题…</div>`);
-    const sys=buildSystem('chat',`你是话题建议助手。根据当前与【${targetPeer}】的人物关系、时间段、具体时间，生成 3 个不同方向的开场话题，帮玩家打开对话。\n【当前情境】\n- 联系人：${targetPeer}\n- 好感度：${aff}/200\n- 关系：${relTxt}\n- 时间：${period}（${timeStr}）\n- 世界线：${eraName()}\n${recent?'- 最近对话：\n'+recent:''}\n【输出要求】\n3 个话题，每个不超过 30 字。\n格式：\nA. 话题1\nB. 话题2\nC. 话题3`);
-    const r=await ai([{role:'user',content:'请生成 3 个开场话题。'}],sys,()=>{
-      return `A. 昨晚梦见 4 号工作台炸了，你说这算预感吗？\nB. 刚才那个会议，你怎么看？\nC. 还没睡？`;
-    },'social');
-    d.querySelector('.loader').innerHTML=`<div class="card"><h3 style="color:var(--cyan);margin:0 0 10px">💡 三个开场话题</h3>
-      <div class="hint" style="margin-bottom:10px">联系人：${esc(targetPeer)} · ${period} ${timeStr} · 好感 ${aff}/200</div>
+    const recent=(store.chats()[targetPeer]||[]).slice(-6).map(m=>(m.role==='me'?(myName+'：'):(targetPeer+'：'))+m.content).join('\n');
+    
+    const d=modal(`<div class="loader" style="padding:20px"><div class="spin"></div>正在为你想 3 个发给「${esc(targetPeer)}」的开场话题…</div>`);
+    
+    // 修复 2：绝对锁定说话人为主语玩家，禁止 AI 模仿对方口吻，并强制结合真实时段
+    const sys = `你现在是玩家本人【${myName}】的专属嘴替与灵感助手。
+【任务目标】：为【${myName}】构思 3 条准备**由【${myName}】发给对面联系人【${targetPeer}】**的开场短信，帮助玩家主动打开话匣子。
+
+【🚨 最高绝对铁律 · 违背视为彻底失败】：
+1. **说话人必须是玩家【${myName}】本人**！每一句话都是【${myName}】发送给【${targetPeer}】的消息！
+2. **绝对严禁以【${targetPeer}】的口吻说话**！绝对严禁生成对方会说的话（例如贾维斯的管家腔、或对方面对玩家的称呼）！
+3. 每条必须是以“我”的视角询问或调侃【${targetPeer}】（例如称呼对方“Mr. Stark / 贾维斯 / 托尼 / 你”）。
+4. **必须严格吻合当前时刻【${period}（${timeStr}）】的实际状态**：如果是上午/中午/下午，绝对严禁出现“深夜”、“睡了吗”、“这么晚还在加班”等词汇！下午就要聊白天的测试、午后咖啡或手头事务！
+
+【当前真实情境】：
+- 说话人（发送方）：【${myName}】（玩家本人）
+- 对话对象（接收方）：【${targetPeer}】
+- 双方好感度：${aff}/200 · 关系：${relTxt}
+- 系统当前真实时间点：${period} ${timeStr}（${wClock.y}年${wClock.m}月${wClock.d}日）
+${recent ? '- 两人最近前文对话：\n' + recent : ''}
+
+【输出格式】：
+严格输出 3 行，每行一个完整句子（每句 15~35 字），不要引号，不要解释说明：
+A. [玩家对 ${targetPeer} 说的第一句话]
+B. [玩家对 ${targetPeer} 说的第二句话]
+C. [玩家对 ${targetPeer} 说的第三句话]`;
+
+    let r = '';
+    try {
+      r = await callAI([{role:'user',content:`请为玩家【${myName}】生成 3 条在当前【${period} ${timeStr}】发送给【${targetPeer}】的开场台词。必须是【${myName}】的口吻！`}], sys, 'summary');
+    } catch(err) {
+      r = hour >= 23 || hour < 6
+        ? `A. 这么晚了，你那边的数据还没跑完？\nB. 还在忙？别忘了休息。\nC. 突然想起一件事，明天再说也可以。`
+        : `A. 刚才那个参数测试，有了新的进展吗？\nB. 下午好，手头那份报告你看了吗？\nC. 忙着呢？有空时对一下今天的进度。`;
+    }
+
+    d.querySelector('.loader').innerHTML=`<div class="card"><h3 style="color:var(--cyan);margin:0 0 10px">💡 三个开场话题（以你的口吻）</h3>
+      <div class="hint" style="margin-bottom:10px">发给：${esc(targetPeer)} · <b>${period} ${timeStr}</b> · 好感 ${aff}/200</div>
       <div id="tp_list">${String(r).split('\n').filter(l=>/^[ABC][\.、]/.test(l.trim())).map(l=>`<button class="opt" data-tp="${esc(l).replace(/"/g,'&quot;')}" style="margin-bottom:8px">${fmt(l)}</button>`).join('')}</div>
       <button class="btn ghost" data-close style="margin-top:4px">关闭</button></div>`;
     d.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{
@@ -17890,8 +17940,8 @@ function openWorldlineDateModal(onDone) {
       <div style="font-size:11px; color:var(--muted)">当前推进阶段：</div>
       <div style="font-weight:700; font-size:13px; color:var(--text); margin:2px 0 4px">${esc(curPhase ? curPhase.name : '当前阶段')}</div>
       <div style="font-size:11px; color:var(--gold)">
-        ⏳ 本阶段区间：<b>${pYear}年 ${pMStart}月 ~ ${pMEnd}月</b>
-      </div>
+  ⏳ 本阶段区间：<b>${pYear}年 ${Math.min(12, Math.max(1, pMStart))}月 ~ ${Math.min(12, Math.max(1, pMEnd))}月</b>
+</div>
     </div>
 
     <div class="card" style="padding:12px; margin-bottom:12px">
