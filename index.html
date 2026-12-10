@@ -15444,7 +15444,9 @@ C. [玩家对 ${targetPeer} 说的第三句话]`;
             const voices=hv[c.name]||[];
             const latest=voices[0];
             return `<div class="card" data-hvpeer="${esc(c.name)}" style="padding:11px 12px;margin:0;cursor:pointer;display:flex;align-items:center;gap:11px">
-                            <div class="av" style="width:40px;height:40px;font-size:15px">${esc(avatarInitial(c.name))}</div>
+              <div class="av" style="width:40px;height:40px;font-size:15px;overflow:hidden;border-radius:50%;flex-shrink:0">
+                ${AssetUtil.getAvatarInner(c.name, avatarInitial(c.name))}
+              </div>
               <div style="flex:1;min-width:0">
                 <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px">
                   <span style="font-weight:700;font-size:13.5px">${esc(c.name)}</span>
@@ -20997,7 +20999,8 @@ scope.querySelectorAll('#ft_user_pip').forEach(el => applyImg(el, userAvatarData
         card.querySelectorAll('.av').forEach(el => applyImg(el, data));
       }
     });
-
+// 心声列表卡片头像
+    scope.querySelectorAll(`[data-hvpeer="${esel}"] .av`).forEach(el => applyImg(el, data));
       // FaceTime：对方大头像只要打开 FaceTime 就显示（无论是否正在通话）
 if (
   apps.facetime &&
