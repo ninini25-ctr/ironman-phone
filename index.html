@@ -13813,15 +13813,33 @@ async function triggerWorldlineSMS(storyText, choiceText){
     });
 
     const appeared = contacts.filter(c => {
-      const names = [c.name];
-      // 别名命中：姓氏 / 名字片段
-      const parts = c.name.split(/[·\s]/).filter(x => x.length >= 1);
-      parts.forEach(x => { if(x.length >= 1) names.push(x); });
-      const cast = WORLD.cast[c.name];
-      if(cast && cast.en) names.push(cast.en);
-      return names.some(n => plot.includes(n));
-    });
-    if(!appeared.length) return;
+  // 构建该角色的多重匹配名称库（中文名、英文名、拆分名、常见称号）
+  const names = [c.name];
+  const cast = WORLD.cast[c.name];
+  if (cast && cast.en) names.push(cast.en);
+  if (c.en) names.push(c.en);
+
+  // 支持按空格或中点拆分（例如 "Tony", "Stark", "托尼", "斯塔克"）
+  c.name.split(/[·\s]/).forEach(x => { if (x.trim().length >= 1) names.push(x.trim()); });
+  if (cast && cast.en) {
+    cast.en.split(/\s+/).forEach(x => { if (x.trim().length >= 2) names.push(x.trim()); });
+  }
+
+  // 托尼·斯塔克的专属昵称映射
+  if (c.name === '托尼·斯塔克' || c.isTony) {
+    names.push('Tony', 'Stark', 'Iron Man', '钢铁侠', '斯塔克');
+  }
+
+  // 不区分大小写匹配剧情正文与选中的选项文本
+  const fullContent = (plot + ' ' + (choiceText || '')).toLowerCase();
+  return names.some(n => n && fullContent.includes(n.toLowerCase()));
+});
+
+// 如果剧情中没匹配到其他联系人，默认保底由当前主角色（托尼·斯塔克）触发主动短信
+if (!appeared.length) {
+  const tony = contacts.find(c => c.isTony || c.name === '托尼·斯塔克');
+  if (tony) appeared.push(tony);
+}
 
        // 2. 出场 / 被提及的联系人全部触发（不设人数硬拦截），仅打乱顺序错开发送
     const pickList = appeared.sort(() => Math.random() - 0.5);
@@ -15271,14 +15289,18 @@ C. [玩家对 ${targetPeer} 说的第三句话]`;
     }
 
     d.querySelector('.loader').innerHTML=`<div class="card"><h3 style="color:var(--cyan);margin:0 0 10px">💡 三个开场话题（以你的口吻）</h3>
-      <div class="hint" style="margin-bottom:10px">发给：${esc(targetPeer)} · <b>${period} ${timeStr}</b> · 好感 ${aff}/200</div>
-      <div id="tp_list">${String(r).split('\n').filter(l=>/^[ABC][\.、]/.test(l.trim())).map(l=>`<button class="opt" data-tp="${esc(l).replace(/"/g,'&quot;')}" style="margin-bottom:8px">${fmt(l)}</button>`).join('')}</div>
-      <button class="btn ghost" data-close style="margin-top:4px">关闭</button></div>`;
-    d.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{
-      const txt=b.dataset.tp.replace(/^[ABC][\.、]\s*/,'').trim();
-      const inp=v.querySelector('#m_in');inp.value=txt;inp.focus();d.remove();
-      toast('话题已填入输入框，可直接发送');
-    });
+  <div class="hint" style="margin-bottom:10px">发给：${esc(targetPeer)} · <b>${period} ${timeStr}</b> · 好感 ${aff}/200</div>
+  <div id="tp_list">${String(r).split('\n').filter(l=>/^[ABC][\.、]/.test(l.trim())).map(l=>`<button class="opt" data-tp="${esc(l).replace(/"/g,'&quot;')}" style="margin-bottom:8px">${fmt(l)}</button>`).join('')}</div>
+  <button class="btn ghost" id="tp_close_btn" data-close style="margin-top:4px">关闭</button></div>`;
+
+// 修复：为新生成的关闭按钮与选项按钮重新绑定点击事件
+d.querySelectorAll('[data-close]').forEach(b => { b.onclick = () => d.remove(); });
+d.querySelectorAll('[data-tp]').forEach(b=>b.onclick=()=>{
+  const txt=b.dataset.tp.replace(/^[ABC][\.、]\s*/,'').trim();
+  const inp=v.querySelector('#m_in');if(inp){inp.value=txt;inp.focus();}
+  d.remove();
+  toast('话题已填入输入框，可直接发送');
+});
   },
 
   openTransferModal(v, mode) {
