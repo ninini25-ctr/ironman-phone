@@ -13156,8 +13156,13 @@ host.querySelector('#s_file_inp').onchange = (e) => {
 /* ============================================================
    版本检测与更新说明（纯本地常量；可配置远端端点）
    ============================================================ */
-const APP_VERSION = { current:'v9.9', released:'2026-12-08' };
+const APP_VERSION = { current:'v10.0', released:'2026-12-10' };
 const UPDATE_NOTES = [
+{ version:'v10.0', date:'2026-12-10', items:[
+{tag:'新增',text:'全自动 OTA 热更新守护：新增页面活跃周期轮询（每10分钟自动探活）与后台切回前台即时核验，检测到新固件自动在顶栏推送更新胶囊，一键无损热覆盖。'},
+ {tag:'新增',text:'约饭 → 报纸 / 社媒 真实抓拍联动：在约饭设置页新增「狗仔抓拍概率」滑杆（0~100% 可自定义），约会结束后若在公共场所用餐，按该概率触发——55% 概率登上《号角日报》独家头版、45% 概率引爆推特市民爆料，涉及托尼时公关部还会在数秒后发来质询邮件，形成报纸 → 推特 → 邮件的真实抓拍回响。狗仔抓拍会严格匹配约饭时设定的虚拟时间（清晨/午后/黄昏/深夜/具体时分）；若玩家具备公众知名度身份（如董事会顾问、战地记者、超能力者），报道将直呼其名与其真实社会身份。'},
+  {tag:'新增',text:'方舟臻选赠礼 → 角色环境实体化：新增 getRecentGiftsFor 跨 App 礼物索引，FaceTime 接通开场白与双人日记托尼代笔处会自然提及你最近送出的礼物（如黑胶、咖啡豆、初版书籍），工坊自研美食会被标注为「玩家亲手做的」，让赠礼真正形成有回响的闭环。'}
+]},
   { version:'v9.9', date:'2026-12-08', items:[
     {tag:'修复',text:'根治「人设存档静默消失 / 切周目后显示第1幕 / 导出文件从 12MB 缩到 8MB」：state、wl_slots、profileSlots 等 60+ 大容量键的权威数据只写 IndexedDB，localStorage 仅保留带 _idbOnly 标记的轻量元信息镜像；彻底移除会清空 history 的紧急瘦身逻辑，并为剧情槽 / 人设档加防缩水门禁，禁止用空数据覆盖已有完整存档。'},
     {tag:'修复',text:'根治「导入失败：超过额度」：导入改为逐键智能分流，大档直接写 IndexedDB，小键写 localStorage 失败后再兜底 IDB；导入结果按 IDB / 镜像 / 失败分项提示，不再因单个键超配额中断整次导入。'},
@@ -13289,18 +13294,164 @@ function showUpdateModal(){
   const n=d.querySelector('#upd_no');
   if(n) n.onclick=()=>{ d.remove(); toast('已跳过，可在 设置→系统说明与诊断 中手动更新'); };
 }
-/* 开机自检入口：在 bootReactorIntro 回调中调用 */
-function checkAppVersionUpdate(){
-  const last=soGetLastVersion();
-  if(!last){ soSetLastVersion(appVersionString()); return; }   // 首次安装：静默记录，不打扰
-  if(!hasPendingUpdate()) return;                              // 版本一致，无需更新
-  let tries=0;
-  const attempt=()=>{
-    // 等待引导/ onboard 等弹窗关闭后再弹，避免叠加遮挡
-    if(document.querySelectorAll('.so-modal').length && tries<24){ tries++; setTimeout(attempt,500); return; }
-    showUpdateModal();
+/* ============================================================
+   v10.0 全自动免刷新 OTA 热更新守护引擎
+   - 支持前后台切换即时自检 (visibilitychange)
+   - 支持心跳定时探活 (每 10 分钟)
+   - 支持直接从线上 HTML 探测远端版本，无需额外依赖独立版本端点
+   ============================================================ */
+let _autoUpdateTimer = null;
+let _isCheckingRemoteVersion = false;
+
+// 动态探查线上实际最新版本号（无需后台接口，直接抓取当前网页最新头部）
+async function probeRemoteLatestVersion() {
+  if (_isCheckingRemoteVersion) return null;
+  _isCheckingRemoteVersion = true;
+  try {
+    // 1. 若配置了独立端点，优先走独立端点
+    if (VERSION_ENDPOINT && /^https?:$/.test(location.protocol)) {
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      const tm = setTimeout(() => { if (ctl) ctl.abort(); }, 4000);
+      const res = await fetch(VERSION_ENDPOINT, { cache: 'no-store', signal: ctl ? ctl.signal : undefined });
+      clearTimeout(tm);
+      if (res.ok) {
+        const d = await res.json();
+        if (d && d.version) return d.version;
+      }
+    }
+
+    // 2. 核心大招：直接向当前同源页面发送 Range 请求探测 HTML 里的最新版本声明！
+    if (/^https?:$/.test(location.protocol)) {
+      const ctl = typeof AbortController === 'function' ? new AbortController() : null;
+      const tm = setTimeout(() => { if (ctl) ctl.abort(); }, 5000);
+      // 加时间戳防止任何 CDN 和浏览器协商缓存
+      const testUrl = location.pathname + '?_ota=' + Date.now();
+      const res = await fetch(testUrl, {
+        method: 'GET',
+        cache: 'no-store',
+        headers: { 'Cache-Control': 'no-cache', 'Pragma': 'no-cache' },
+        signal: ctl ? ctl.signal : undefined
+      });
+      clearTimeout(tm);
+      if (res.ok) {
+        const text = await res.text();
+        const m = text.match(/APP_VERSION\s*=\s*\{\s*current:\s*['"]([^'"]+)['"]/);
+        if (m && m[1]) return m[1].trim();
+      }
+    }
+  } catch (e) {
+    // 离线环境静默忽略
+  } finally {
+    _isCheckingRemoteVersion = false;
+  }
+  return null;
+}
+
+// 检查并静默通知新版本
+async function checkAppVersionUpdate(options = {}) {
+  const isSilent = !!options.silent;
+  const currentLocal = appVersionString();
+  const lastRecorded = soGetLastVersion();
+
+  // 初次启动静默记录
+  if (!lastRecorded) {
+    soSetLastVersion(currentLocal);
+  }
+
+  // 探测线上是否存在比本地代码更新的发布版本
+  const remoteVer = await probeRemoteLatestVersion();
+  let hasNew = false;
+  let targetVer = currentLocal;
+
+  if (remoteVer && compareAppVersion(remoteVer, currentLocal) > 0) {
+    hasNew = true;
+    targetVer = remoteVer;
+  } else if (hasPendingUpdate()) {
+    hasNew = true;
+    targetVer = currentLocal;
+  }
+
+  if (!hasNew) return;
+
+  // 发现新版本：若前台正在输入或有全屏弹窗，展示右上角微型呼吸更新胶囊；否则弹出正式通告卡
+  if (isSilent) {
+    showLiveUpdateBadge(targetVer);
+  } else {
+    let tries = 0;
+    const attempt = () => {
+      if (document.querySelectorAll('.so-modal').length && tries < 24) {
+        tries++;
+        setTimeout(attempt, 500);
+        return;
+      }
+      showUpdateModal();
+    };
+    setTimeout(attempt, 1400);
+  }
+}
+
+// 右上角无打扰呼吸更新小胶囊（点击即可一键无感热更新）
+function showLiveUpdateBadge(newVer) {
+  if (document.querySelector('#ota_live_badge')) return;
+  const b = document.createElement('div');
+  b.id = 'ota_live_badge';
+  b.style.cssText = `
+    position: fixed;
+    top: calc(48px + env(safe-area-inset-top, 0px));
+    right: 14px;
+    z-index: 9999;
+    background: linear-gradient(135deg, var(--gold, #f5b942), #d98a1e);
+    color: #1a1204;
+    font-family: var(--font-mono);
+    font-size: 11px;
+    font-weight: 800;
+    padding: 6px 12px;
+    border-radius: 20px;
+    box-shadow: 0 4px 18px rgba(245,185,66,.45), 0 0 0 1px rgba(255,255,255,.4);
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    animation: otaBadgePulse 2s infinite ease-in-out;
+  `;
+  b.innerHTML = `
+    <style>
+      @keyframes otaBadgePulse { 0%,100%{transform:scale(1);} 50%{transform:scale(1.05);box-shadow:0 6px 24px rgba(245,185,66,.65);} }
+    </style>
+    <span>⬆</span> <span>固件就绪 ${esc(newVer)} · 点击即刻升级</span>
+  `;
+  b.onclick = () => {
+    b.remove();
+    performHotUpdate();
   };
-  setTimeout(attempt, 1400);
+  document.body.appendChild(b);
+}
+
+// 自动探活守护轮询挂载器（页面切出再切回即探、每 10 分钟探活）
+function setupAutoUpdateDaemon() {
+  if (window.__otaDaemonInitialized) return;
+  window.__otaDaemonInitialized = true;
+
+  // 1. 每 10 分钟后台定时探活一次
+  if (_autoUpdateTimer) clearInterval(_autoUpdateTimer);
+  _autoUpdateTimer = setInterval(() => {
+    if (!document.hidden && navigator.onLine) {
+      checkAppVersionUpdate({ silent: true });
+    }
+  }, 10 * 60 * 1000);
+
+  // 2. 当用户从后台或其他应用切回浏览器标签页时，瞬间探活！
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && navigator.onLine) {
+      // 延迟 1.5 秒等网络完全恢复后发起探测
+      setTimeout(() => checkAppVersionUpdate({ silent: true }), 1500);
+    }
+  });
+
+  // 3. 网络重新恢复在线时立即检测
+  window.addEventListener('online', () => {
+    setTimeout(() => checkAppVersionUpdate({ silent: true }), 1000);
+  });
 }
 /* ============================================================
    ✏ 重新编辑人设 · 独立弹窗 · 绝不清空任何 App 内容
@@ -24600,7 +24751,25 @@ ${tips?'【编辑部线报】\n'+tips:''}
 
   onBack(){if(this.cur){this.cur=null;Promise.resolve(this.render($('#appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));return true;}return false;}
 };
-
+// v10.0 · 获取最近送给某角色的礼物列表
+function getRecentGiftsFor(name) {
+  try {
+    const inv = emInventory();
+    const goods = emAllGoods();
+    const list = inv.filter(x => x.to === name && x.from === 'me').slice(0, 3);
+    return list.map(it => {
+      const g = goods.find(x => x.id === it.goodId);
+      if (!g) return null;
+      return { name: g.name, ico: g.ico, msg: it.msg || '', time: it.time, isCraft: g.isCraft };
+    }).filter(Boolean);
+  } catch(e) { return []; }
+}
+function giftReminderPrompt(name) {
+  const gifts = getRecentGiftsFor(name);
+  if (!gifts.length) return '';
+  return `\n【玩家近期送你的礼物（请在合适时自然提及，表达真实在意）】：\n` 
+    + gifts.map(g => `· ${g.ico||'🎁'} ${g.name}${g.isCraft?'（玩家亲手做的）':''}${g.msg?'，附言："'+g.msg+'"':''}`).join('\n');
+}
 /* ============================================================
    FaceTime 视频通话
    ============================================================ */
@@ -24691,7 +24860,7 @@ async startCall(v){
   
   let line = '';
   try {
-    const sys=buildSystem('chat',`你现在扮演【${who}】。${castText(who)}\n你刚刚接通了玩家打来的 FaceTime 视频电话，请以极其地道自然的人设说出开场第一句话（20字以内）。纯中文口语，严禁任何括号、神态动作描写。`);
+    const sys=buildSystem('chat',`你现在扮演【${who}】。${castText(who)}\n你刚刚接通了玩家打来的 FaceTime 视频电话，请以极其地道自然的人设说出开场第一句话（20字以内）。纯中文口语，严禁任何括号、神态动作描写。${giftReminderPrompt(who)}`);
     line = await ai([{role:'user',content:'（视频通话刚接通，请说第一句话）'}],sys,()=>localReply(who,''),'social');
   } catch(err) {
     line = localReply(who, '') || '喂，听得到吗？';
@@ -27640,6 +27809,7 @@ async genTheirs(v,myText,silent){
 真实生活质感：机油味、冷却液低鸣、全息屏光斑、被调过的空调温度、冷掉的咖啡等。
 ${contextPrompt}
 严禁任何粗俗脏话，不得剧透当前公元年（${f.year} 年）之后的历史。
+${giftReminderPrompt('托尼·斯塔克')}
 不得重复最近写过的字句：${recent||'（无）'}。文末留下标志性的未尽之言。`);
 
   const r=cleanSlur(await ai([{role:'user',content:`请写今天托尼·斯塔克的这一面日记，心情是【${moodLabel}】，字数 250~500 字。`}],sys,
@@ -31167,6 +31337,21 @@ apps.dating = {
           </div>
         </div>
 
+<!-- v10.0 狗仔抓拍开关 -->
+<div class="card" style="padding:10px 12px;margin-bottom:10px;border-radius:12px">
+  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+    <div style="display:flex;align-items:center;gap:6px">
+      <span style="font-size:15px">📸</span>
+      <div>
+        <div style="font-size:12.5px;font-weight:700;color:var(--text)">狗仔抓拍概率</div>
+        <div style="font-size:10px;color:var(--muted)">公共场所约会结束后，有几率被偷拍上报纸或推特</div>
+      </div>
+    </div>
+    <b id="dt_pap_val" style="color:var(--gold);font-family:var(--font-mono);font-size:13px">${store.get('dt_paparazzi_chance',30)}%</b>
+  </div>
+  <input type="range" id="dt_pap_slider" min="0" max="100" step="5" value="${store.get('dt_paparazzi_chance',30)}" style="width:100%;accent-color:var(--gold)">
+</div>
+
         ${session ? `
           <div class="card" style="border-color: var(--gold); padding: 11px; margin-bottom: 10px">
             <div style="display:flex; justify-content:space-between; align-items:center">
@@ -31307,6 +31492,13 @@ apps.dating = {
       dtSetAutoMsg(e.target.checked);
       toast(e.target.checked ? '已开启约饭后角色主动发短信' : '已关闭约饭后主动消息');
     };
+
+const papSlider = v.querySelector('#dt_pap_slider');
+if (papSlider) papSlider.oninput = e => {
+  const val = +e.target.value;
+  store.set('dt_paparazzi_chance', val);
+  const lab = v.querySelector('#dt_pap_val'); if (lab) lab.textContent = val + '%';
+};
 
     v.querySelectorAll('[data-city-k]').forEach(card => {
       card.onclick = () => {
@@ -32314,6 +32506,171 @@ D. ...`, { independentScene: true, sceneTime: s.sceneTime });
           }
 
           toast(`✅ 约会记录已归档保存（共 ${nextHist.length} 场）`);
+// v10.1 · 狗仔抓拍联动：公共场所按概率触发报纸/推特爆料 + 公关部质询（智能时间+真实公众身份识别）
+try {
+  const papChance = Math.max(0, Math.min(100, +store.get('dt_paparazzi_chance', 30)));
+  const isPublic = !/家|居所|木屋|豪宅|大厦|复联基地/.test(session.place || '') 
+    && !/地下|车库|实验室|阁楼|主卧|放映厅/.test(session.spot || '');
+
+  if (isPublic && Math.random() * 100 < papChance) {
+    setTimeout(async () => {
+      try {
+        const peerName = (session.people || [])[0] || '托尼·斯塔克';
+        const isTony = (session.people || []).includes('托尼·斯塔克');
+        const f2 = flags();
+        const p = store.profile() || {};
+        const userName = p.name || '你';
+        const userTitle = p.identity || '独立顾问';
+
+        // 1. 深度研判玩家的公众知名度特征
+        const isHighProfile = /(复仇者|顾问|董事会|记者|CEO|特工|神盾局|变种人|英雄|法务|投资|高管|博士|教授|科学家|名流)/i.test((p.identity||'') + (p.originType||'') + (p.background||''));
+        
+        let identityLabelForMedia = '';
+        if (isHighProfile) {
+          // 具备公众知名度：明牌曝光真实职务与姓名，严禁使用“神秘同伴”！
+          identityLabelForMedia = `【知名公众人物】：${userName}（公众身份：${userTitle}）。媒体完全知晓其身份，绝严禁称其为“神秘人/神秘同伴”，必须直呼其职务或姓名！`;
+        } else {
+          // 普通人：可称同伴，但不轻浮
+          identityLabelForMedia = `【非公众人物】：${userName}（同行便装同伴）。`;
+        }
+
+        // 2. 严格提取约饭当时的真实时间坐标（绝不准死板写“昨晚”！）
+        const w = worldClock();
+        const hour = w.hh;
+        const timePeriod = hour < 6 ? '今日凌晨' : hour < 10 ? '清晨时分' : hour < 13 ? '今日上午' : hour < 17 ? '今日午后' : hour < 20 ? '傍晚黄昏' : '今夜/昨夜';
+        const exactTimeStr = `${String(w.hh).padStart(2,'0')}:${String(w.min).padStart(2,'0')}`;
+        const timingDescription = `${timePeriod}（约 ${exactTimeStr} 许）`;
+
+        const platformDice = Math.random();
+
+        if (platformDice < 0.55) {
+          // 55% 概率登上《号角日报》深度抓拍
+          const sys = buildSystem('news', `你是《号角日报》资深狗仔记者。
+当前发生了一起现场抓拍事件：
+【时间点】：${timingDescription}（严禁违背此时间，严禁在白天约会时写成昨晚！）
+【地点】：${session.place} · ${session.spot}
+【同行核心】：托尼·斯塔克与【${userName}】
+${identityLabelForMedia}
+
+请以号角日报一贯夸张、标题党、质疑特权、挖苦斯塔克的口吻撰写抓拍快讯。
+格式严格必须为两段，中间用 ||| 隔开：
+大号耸动标题 ||| 80~120字详细报道导语`);
+
+          const r = await ai([{ role: 'user', content: `请撰写关于在【${session.place}】抓拍的号角日报快讯。` }], sys, () => {
+            if (isHighProfile) {
+              return `【独家目击】斯塔克与${userTitle} ${userName} 现身${session.place}！ ||| ${timingDescription}，本报镜头在${session.spot}精准捕捉到托尼·斯塔克与${userTitle} ${userName} 一同现身。军工巨头的战甲是否违规停靠？本报将持续追问！`;
+            } else {
+              return `【街头突发】斯塔克现身${session.place}！红金装甲停在后巷？ ||| ${timingDescription}，市民目击托尼·斯塔克出现在${session.spot}。公关部对此一如既往拒绝置评。`;
+            }
+          }, 'social');
+
+          const parts = String(r || '').split('|||').map(x => x.trim());
+          if (parts.length >= 2) {
+            const arr = store.get('news', []);
+            arr.unshift({
+              id: 'n_pap_' + Date.now(),
+              source: 'bugle',
+              date: worldDate(),
+              year: f2.year,
+              kicker: 'BUGLE EXCLUSIVE // 现场抓拍',
+              title: parts[0].replace(/[*"“”]/g, ''),
+              subtitle: `目击时间：${timingDescription}　发生地：${session.place}`,
+              lead: parts[1].replace(/[*"“”]/g, ''),
+              body: parts[1] + `\n\n现场多位围观市民表示，现场停留了近半小时。号角日报法律事务组已向市应急管理局发函询问是否符合公共防务豁免条例。`,
+              ednote: '编者按：斯塔克工业公关部今日第十四次回应“不予置评”。'
+            });
+            store.set('news', arr);
+            notifyBanner('📰 号角日报 · 独家抓拍', parts[0], () => openApp('news'));
+          }
+
+        } else {
+          // 45% 概率推特市民实况热搜爆料
+          const sys = buildSystem('social', `你是纽约街头路人。
+【时间点】：刚刚/就在 ${timingDescription}
+【地点】：${session.place} · ${session.spot}
+【目击对象】：托尼·斯塔克 与 【${userName}】（${isHighProfile ? '公众身份：' + userTitle : '同行伙伴'}）
+${identityLabelForMedia}
+
+请发一条 60~100 字的吃瓜推特。有现场感、惊叹、带话题标签，时间必须准确吻合 ${timePeriod}，严禁胡乱写“昨晚”！`);
+
+          const r = await ai([{ role: 'user', content: '发推特爆料。' }], sys, () => {
+            return isHighProfile
+              ? `天呐就在${timePeriod}！在${session.spot}偶遇托尼·斯塔克和${userTitle} ${userName}！两人状态看起来超级放松，战甲真的就停在旁边！#StarkSpotted #${session.place.split('·')[0].trim()}`
+              : `刚才（${exactTimeStr}左右）在${session.spot}碰见斯塔克了！本人气场绝了，这算不算公车私用啊哈哈哈哈！#StarkSpotted`;
+          }, 'social');
+
+          const tweetText = cleanSlur(r || '').replace(/[*"“”]/g, '').trim();
+          if (tweetText) {
+            const ps = store.posts();
+            ps.twitter = ps.twitter || [];
+            ps.twitter.unshift({
+              name: isHighProfile ? '曼哈顿观察者' : '路过的纽约人',
+              handle: '@nyc_live_' + Math.floor(Math.random() * 8999 + 1000),
+              text: tweetText,
+              likes: Math.floor(Math.random() * 9500) + 1200,
+              comments: [
+                { user: 'Sarah Jenkins (@sarah_j, 英语)', text: isHighProfile ? `天，那位是${userTitle} ${userName}吧？两人居然一起去这家店！` : '坐标确定吗？我现在跑过去还来得及吗！' },
+                { user: 'Lucas Weber (@lucas_de, 德语)', text: '斯塔克那身定制外套太好认了，媒体马上要炸锅了。' }
+              ],
+              time: nowTime()
+            });
+            store.setPosts(ps);
+            notifyBanner('𝕏 推特热议', tweetText.slice(0, 42) + '…', () => openApp('twitter'));
+          }
+        }
+
+        // 3. 斯塔克工业公关部紧随其后的质询函邮件（高知名度下直呼其名其职）
+        if (isTony) {
+          setTimeout(() => {
+            const l = mailAll();
+            const mailSubject = isHighProfile 
+              ? `【紧急公关联络】关于您与斯塔克先生在 ${session.place} 的舆情备忘`
+              : `【常规舆情报备】关于斯塔克先生在 ${session.place} 的媒体抓拍`;
+
+            const mailBody = `尊敬的 ${userName} ${isHighProfile ? `（${userTitle}）` : ''}：
+
+公关部简报中心监测到：在 ${timingDescription}，您与斯塔克先生于【${session.place}（${session.spot}）】的行程已遭外部长焦镜头捕捉并引发全网扩散。
+
+鉴于您${isHighProfile ? '作为【' + userTitle + '】的公众关注度，相关媒体（包括号角日报及社交网络）已对本次同行性质展开多方揣测。' : '与斯塔克先生同行的事实，外部正试图刺探您的背景信息。'}
+
+公关部已启动二级应急预案：
+1. 本部对外一律统一下发“私人朋友行程，纯属私事，不予置评”的标准辞令；
+2. 若有记者在您的住处或工作场所附近围堵，请勿单独接受任何未授权的采访；
+3. 如需调配安保车辆或要求网络平台对涉及您个人肖像的画面进行降温处理，请随时回复此邮件告知。
+
+祝好，
+斯塔克工业全球公关部
+Crisis Communication Dept.`;
+
+            l.unshift({
+              id: 'm_pap_' + Date.now(),
+              owner: 'user',
+              box: 'in',
+              from: '斯塔克工业公关部 <pr@starkindustries.com>',
+              to: 'you@starkmail.com',
+              subject: mailSubject,
+              body: mailBody,
+              tag: '媒体',
+              unread: true,
+              star: true,
+              time: nowTime(),
+              quote: ''
+            });
+            mailSave(l);
+            notifyBanner('✉️ 公关部 · 紧急信函', mailSubject, () => {
+              openApp('mail');
+              apps.mail.cur = l[0].id;
+              safeRender('mail', $('#appBody'));
+            });
+          }, 4500);
+        }
+
+      } catch (err) {
+        console.warn('[paparazzi-error]', err);
+      }
+    }, 2200);
+  }
+} catch (e) {}
           self._view = 'setup';
           self.render(v);
           } finally { saving = false; }
@@ -35896,6 +36253,7 @@ setTimeout(() => {
     bootReactorIntro(() => {
    applyCustomWallpaper();
    try{ checkAppVersionUpdate(); }catch(e){}   // 版本自检：发现新版弹窗确认，支持热更新
+try{ setupAutoUpdateDaemon(); }catch(e){}   // ✅ 启动自动免刷新 OTA 探活守护
       if(((store.state()||{}).affinity||0) >= 151 && !store.get('bootFxSeen',[]).includes('t5')){
         setTimeout(() => bootAnimation(AFF_TIERS[4]), 320);
       }
