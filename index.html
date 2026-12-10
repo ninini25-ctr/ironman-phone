@@ -13113,9 +13113,46 @@ host.querySelector('#s_file_inp').onchange = (e) => {
         d.querySelector('#s_restore_go').onclick = () => {
           const picked = Array.prototype.slice.call(d.querySelectorAll('[data-restore-q]:checked')).map(el => el.dataset.restoreQ);
           if (!picked.length) { toast('请至少选择一个剧本'); return; }
-          store.set('theaterHiddenQuests', hidden.filter(id => !picked.includes(id)));
+          // v10.5：恢复时据实重建源数据 + 据实报数。
+          // ① 内置/里程碑剧本源码常量常驻，只需移出隐藏名单；
+          // ② 动态剧本 v10.4+ 以 _removed 标记保留，清除标记即可；
+          // ③ 老存量玩家（v10.4 前移除）源数据已被 delete，尝试从剧场存档快照就地重建；
+          //    仍失败则保留在隐藏名单并如实提示，不再谎报「已恢复」。
+          const dyn = store.get('dynamicMilestoneQuests', {}) || {};
+          const unlocked = store.get('theaterUnlocked', []) || [];
+          let dynChanged = false, unlockedChanged = false;
+          const restored = [], failed = [];
+          picked.forEach(id => {
+            const sid = String(id);
+            const isDynamic = sid.startsWith('custom_quest_') || sid.startsWith('ms_dyn_');
+            if (isDynamic) {
+              if (!dyn[sid]) {
+                // 老存档源数据已销毁：从进行中/自动/手动槽的同 qid 快照重建
+                const sess = [TH.readLive(), TH.readAuto()].concat(TH.readManual())
+                  .find(s => s && String(s.qid) === sid && (s.title || s.story || s.options));
+                if (sess) {
+                  dyn[sid] = {
+                    id: sid, title: sess.title || '未命名剧场',
+                    desc: sess.sceneBrief || '（由存档快照重建）',
+                    scene: sess.story || '', options: sess.options || [],
+                    ending: sess.ending || '', peers: Array.isArray(sess.peers) ? sess.peers : ['托尼·斯塔克'],
+                    sceneTime: sess.sceneTime || null, sceneBrief: sess.sceneBrief || ''
+                  };
+                  dynChanged = true;
+                }
+              }
+              if (dyn[sid] && dyn[sid]._removed) { delete dyn[sid]._removed; dynChanged = true; }
+              if (!unlocked.includes(sid)) { unlocked.push(sid); unlockedChanged = true; }
+            }
+            (dyn[sid] || !isDynamic) ? restored.push(id) : failed.push(id);
+          });
+          if (dynChanged) store.set('dynamicMilestoneQuests', dyn);
+          if (unlockedChanged) store.set('theaterUnlocked', unlocked);
+          // 仅移出真正恢复成功的 id，失败的保留供下次重试
+          store.set('theaterHiddenQuests', hidden.filter(id => !restored.some(x => String(x) === String(id))));
           d.remove();
-          toast(`已恢复 ${picked.length} 个剧本`);
+          if (failed.length) toast(`已恢复 ${restored.length} 个；${failed.length} 个源数据已丢失，仍保留待恢复`);
+          else toast(`已恢复 ${restored.length} 个剧本`);
           self.render(v);
         };
       };
@@ -22380,8 +22417,8 @@ function allTheaterQuests(){
   const unlocked = store.get('theaterUnlocked', []);
   const hidden = store.get('theaterHiddenQuests', []) || [];
 
-  // 自定义剧本(custom_quest_)无条件放行，好感里程碑剧本(ms_dyn_)按已解锁放行
-  const validDyn = dynList.filter(q => q.id && (q.id.startsWith('custom_quest_') || unlocked.includes(q.id)));
+  // 自定义剧本(custom_quest_)无条件放行，好感里程碑剧本(ms_dyn_)按已解锁放行；_removed 仅隐藏不销毁
+  const validDyn = dynList.filter(q => q.id && !q._removed && (q.id.startsWith('custom_quest_') || unlocked.includes(q.id)));
   // 主界面「移除剧本」只做隐藏过滤，不删除内置数据；可在设置中恢复
   return [...base, ...extra.filter(q => unlocked.includes(q.id)), ...validDyn]
     .filter(q => !hidden.some(h => String(h) === String(q.id)));
@@ -23666,7 +23703,7 @@ apps.mail={title:'邮件',account:'user',folder:'in',cur:null,search:'',
         <div class="mail-row ${m.unread&&m.box==='in'?'unread':''}" data-id="${m.id}" style="display:flex;align-items:center;gap:10px">
           <input type="checkbox" data-mail-chk="${m.id}" ${self._selectedMails.has(m.id)?'checked':''} style="accent-color:var(--cyan);width:16px;height:16px;flex-shrink:0;cursor:pointer" onclick="event.stopPropagation()">
           <div style="flex:1;min-width:0;cursor:pointer">
-            <div class="sub">${m.star?'⭐ ':''}${esc(m.subject)}</div>
+            <div class="sub" title="${esc(m.subject)}">${m.star?'⭐ ':''}${esc(String(m.subject||'').replace(/\s+/g,' ').slice(0,90))}${String(m.subject||'').length>90?'…':''}</div>
             <div class="fr">${esc(m.from)} → ${esc(m.to)}</div>
             <div class="prev">${esc((m.body||'').replace(/\n/g,' ').slice(0,60))}</div>
           </div>
@@ -25811,7 +25848,7 @@ apps.terminal={title:'斯塔克终端',lines:[],hist:[],hi:-1,grp:'系统',_tmBu
    小剧场（剧本 + 选项 + 回顾）
    ============================================================ */
 const THEATER_QUESTS=[
-  {id:'q1',title:'实验室里的第四个杯子',eras:['T1','T2','T3','T4','T5','T6','T7','T8','T9'],desc:'桌上多了一只没人承认是自己放的咖啡杯。',
+  {id:'q1',title:'实验室里的第四个杯子',eras:['T0','T1','T2','T3','T4','T5','T6','T7','T8','T9','T10'],desc:'桌上多了一只没人承认是自己放的咖啡杯。',
    scene:'凌晨两点，实验室只有全息蓝光。台面上有四只杯子，三只咬痕朝同一个方向，第四只是干净的、还带着包装纸。托尼没抬头，手指在空气里划掉一行参数。',
    options:['把第四只杯子推到他手边，什么都不说','问「这是给谁的」','自己拿起来用，坐到备用位','把包装纸叠成一个很小的方块'],
    ending:'他终于抬眼，看了杯子半秒，又低回去。*"Don\'t make it a thing."*（别搞得跟什么大事似的。）\n\n但第四只杯子第二天还在原位，旁边多了一块你叠的纸方块被压平、又重新折好的痕迹。'},
@@ -26371,7 +26408,8 @@ apps.theater = {
     if (!hidden.includes(qid)) { hidden.push(qid); store.set('theaterHiddenQuests', hidden); }
     if (isCustom) {
       const dyn = store.get('dynamicMilestoneQuests', {}) || {};
-      delete dyn[qid]; store.set('dynamicMilestoneQuests', dyn);
+      // v10.4：源数据只标记移除、不销毁，使「恢复已移除剧本」能够真正还原
+      if (dyn[qid]) { dyn[qid] = Object.assign({}, dyn[qid], { _removed: true }); store.set('dynamicMilestoneQuests', dyn); }
       store.set('theaterUnlocked', (store.get('theaterUnlocked', []) || []).filter(x => x !== qid));
       store.set('theaterDone', (store.get('theaterDone', []) || []).filter(x => x !== qid));
       // v9.7：剧本库与进行中会话彻底解耦 —— 删自定义剧本绝不连带清 LIVE（原反模式已移除）
@@ -35150,7 +35188,7 @@ ${avNoPlayerRule()}`);
 /* ============================================================
    V2 · 好感里程碑专属小剧场（复用 apps.theater 的 renderQuest 渲染）
    ============================================================ */
-const ALL_ERA_IDS=['T1','T2','T3','T4','T5','T6','T7','T8','T9'];
+const ALL_ERA_IDS=['T0','T1','T2','T3','T4','T5','T6','T7','T8','T9','T10'];
 const MILESTONE_QUESTS=[
   {id:'ms_partner',title:'备用位上的第二把椅子',eras:ALL_ERA_IDS,milestone:true,
    desc:'技术搭档 · 他开始记住你说过的参数。',
@@ -35214,8 +35252,11 @@ apps.briefing={title:'今日简报',render(v){
   $('#actBtn').onclick=()=>{BriefData.markAll();toast('已全部标记为已处理');self.render(v);};
   /* 进简报即标记今日世界事件已读，清除桌面红点 */
   BriefData.markEventsSeen();
+  // v10.0：存量存档里新闻 title / 事件 detail / 邮件 subject 可能是整篇文章，
+  // 列表视图统一限长，避免整屏被单条长文本撑成「纯文本墙」；完整内容仍在各自 App 内可读。
+  const clipLine=(s,n)=>{const t=String(s??'').replace(/\s+/g,' ').trim();return t.length>n?t.slice(0,n)+'…':t;};
   const item=(icon,title,sub,go,extra)=>`<div class="br-item ${extra||''}" data-go="${go}">
-      <div class="bi">${icon}</div><div class="bt"><b>${esc(title)}</b><span>${esc(sub)}</span></div><div class="bg">›</div></div>`;
+      <div class="bi">${icon}</div><div class="bt"><b title="${esc(title)}">${esc(clipLine(title,60))}</b><span title="${esc(sub)}">${esc(clipLine(sub,90))}</span></div><div class="bg">›</div></div>`;
   const happened=[
     ...ev.slice(0,8).map(e=>item(e.icon,e.title,e.detail+' · '+esc(e.time),e.target||'briefing',
       e.type==='milestone'?'gold':'')),
