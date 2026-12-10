@@ -3305,6 +3305,33 @@ function sanitizeSmsBubble(raw, allowVoiceTag = true) {
   return s ? [s] : [];
 }
 /* ============================================================
+   v10.6 短信双消息合并修复：
+   AI 偶尔漏写消息分隔符 ||，把「中文1 英文2 中文2」整段塞进第一条的 ||| 译文里，
+   渲染层再把译文整块贴进同一气泡 → 两条消息挤在一个框。
+   本函数把这种「译文里夹带整句英文」拆成两条独立消息；正常译文（含少量英文人名）
+   与纯英文消息返回 null，交由调用方按原样处理，绝不误伤。
+   ============================================================ */
+/* @pure:wlRepairMergedTrans */
+function wlRepairMergedTrans(content, translation){
+  const en=String(content==null?'':content).trim();
+  const zh=String(translation==null?'':translation).trim();
+  if(!en||!zh) return null;
+  // 英文长句：≥4 个英文单词且长度≥18，前后都必须有中文，才认定为「被挤进译文的第二条消息」
+  const re=/[A-Za-z][A-Za-z0-9\s,.'!?"“”—’\-:;()]{10,}/g;
+  let m;
+  while((m=re.exec(zh))!==null){
+    const seg=m[0].trim();
+    const words=(seg.match(/[A-Za-z]{2,}/g)||[]).length;
+    if(words<4||seg.length<18) continue;
+    const before=zh.slice(0,m.index).trim();
+    const after=zh.slice(m.index+m[0].length).trim();
+    if(!/[\u4e00-\u9fa5]/.test(before)||!/[\u4e00-\u9fa5]/.test(after)) continue;
+    return [{content:en,translation:before},{content:seg,translation:after}];
+  }
+  return null;
+}
+/* @endpure */
+/* ============================================================
    全局社交角色归一化中心 (Canonical Identity Resolver)
    彻底解决“一人多号”、中英分裂、加粗星号混杂、以及英文无头像问题
    ============================================================ */
@@ -7866,8 +7893,12 @@ function ageCmpHTML(ta,sa,ca){
 }
 function ageBoxInner(e,yr,sa,ca){
   const ta=tonyAgeAt(yr);
+  // v10.6：时间点标签改以「实际年份 yr 与时代 e.year 是否一致」判定，
+  // 不再依赖全局 obState.custom（它仅在引导流程被赋值；老玩家直接进「重新编辑人设」时仍是初始化的 null，
+  // 于是把 2006 自定义存档错误回退显示成 WORLD.eras[2] 的「2010 · 倒计时」）。
+  const custom=!!yr&&Number(yr)!==Number(e&&e.year);
   return `<table>
-        <tr><td>所选时间点</td><td>${esc(obState.custom?yr+' 年（自定义）':e.name)}</td></tr>
+        <tr><td>所选时间点</td><td>${esc(custom?yr+' 年（自定义）':((e&&e.name)||''))}</td></tr>
         <tr><td>该时间点托尼年龄</td><td>${ta} 岁（1970 年生）</td></tr>
         <tr><td>你的开局年龄 / 当前年龄</td><td>${sa||'—'} / ${ca||'—'}</td></tr></table>
         <div class="cmp">${ageCmpHTML(ta,sa,ca)}</div>`;
@@ -14032,8 +14063,25 @@ try {
       }
       return true;
     });
-    if (cleanedList.length !== currentList.length) {
-      allChats[self.cur] = cleanedList;
+    // v10.6：修复存量存档中「译文里混入第二条英文消息」的合并气泡。
+    // 拆成两条独立消息并回写，老玩家无需删聊天即可恢复；_transFixed 标记保证幂等。
+    const splitList = [];
+    let didSplit = false;
+    cleanedList.forEach(m => {
+      const fixed = (m && m.role === 'them' && !m._transFixed && m.translation)
+        ? wlRepairMergedTrans(m.content, m.translation) : null;
+      if (fixed && fixed.length === 2) {
+        didSplit = true;
+        splitList.push({ ...m, content: fixed[0].content, translation: fixed[0].translation, _transFixed: true });
+        splitList.push({
+          role: 'them', who: m.who || self.cur, content: fixed[1].content,
+          translation: fixed[1].translation, time: m.time,
+          timestamp: (m.timestamp || Date.now()) + 1, _transFixed: true
+        });
+      } else splitList.push(m);
+    });
+    if (didSplit || cleanedList.length !== currentList.length) {
+      allChats[self.cur] = didSplit ? splitList : cleanedList;
       store.setChats(allChats);
     }
   }
