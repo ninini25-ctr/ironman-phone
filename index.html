@@ -77,6 +77,27 @@
     if (!document.hidden) checkSWOnReturn();
   });
 })();
+
+/* ===== 全机型底部安全区校准（原生 APK 注入 --nav-h / --kbd-h）=====
+   原生层 InsetsBridge 会实时注入真实导航栏 & 键盘高度；这里在输入框聚焦、
+   窗口 resize、页面可见时主动请求再校准一次，覆盖各厂商 insets 回调顺序差异，
+   保证三键导航 / 手势导航 / 键盘弹起时所有输入框都不被系统 UI 遮挡。 */
+(function(){
+  if (window.__soInsetsHook) return; window.__soInsetsHook = true;
+  const refresh = () => { try { if (window.AndroidInsets) window.AndroidInsets.refresh(); } catch (_) {} };
+  // 任意输入框/文本域聚焦时校准（键盘即将弹出）
+  document.addEventListener('focusin', (e) => {
+    const t = e.target;
+    if (t && (t.tagName === 'INPUT' || t.tagName === 'TEXTAREA' || t.isContentEditable)) {
+      refresh();
+      setTimeout(refresh, 120);   // 键盘动画完成后再取一次真实高度
+      setTimeout(refresh, 350);
+    }
+  }, true);
+  window.addEventListener('resize', refresh, { passive: true });
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) refresh(); });
+  window.addEventListener('load', () => { refresh(); setTimeout(refresh, 300); });
+})();
 </script>
 <style>
 :root{
@@ -84,7 +105,12 @@
   --text:#eaf4ff; --muted:#7c8da0;
   --cyan:#35d0ff; --cyanGlow:rgba(53,208,255,.5);
   --red:#e23636; --gold:#f5b942; --green:#4fd08a;
-  --safe:env(safe-area-inset-bottom,16px);
+  /* 底部安全区：--nav-h / --kbd-h 由原生 APK 实时注入（真实导航栏 & 键盘高度，px）。
+     原生用 adjustNothing + edge-to-edge：窗口不缩放，完全由这里的 --safe 驱动避让，
+     因此 --safe 需同时计入导航栏与键盘（键盘收起时 --kbd-h=0）。
+     纯网页/浏览器无注入时回落到 env()，全机型不被系统栏/键盘遮挡。 */
+  --nav-h:0px; --kbd-h:0px;
+  --safe:max(env(safe-area-inset-bottom,0px), calc(var(--nav-h,0px) + var(--kbd-h,0px)), 16px);
   --font-ui:"PingFang SC","Hiragino Sans GB","Microsoft YaHei","Noto Sans SC",-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif;
   --font-serif:"Songti SC","STSong","Noto Serif SC","Source Han Serif SC",Georgia,serif;
     --font-en:"Iowan Old Style","Palatino Linotype","Book Antiqua","EB Garamond",Georgia,"Times New Roman",serif;
@@ -131,7 +157,7 @@ body.theme-light{
 html,body{margin:0;height:100%;}
 body{display:flex;align-items:center;justify-content:center;background:#02040a;font-family:var(--font-body);color:var(--text);overflow:hidden;font-size:var(--font-size-base, 14px);}
 body.theme-light{background:#dfe6ef;}
-.device{position:relative;width:100%;max-width:430px;height:100vh;height:100dvh;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;margin:0 auto;font-size:var(--font-size-base, 14px);}
+.device{position:relative;width:100%;max-width:430px;height:100vh;height:100%;background:var(--bg);display:flex;flex-direction:column;overflow:hidden;margin:0 auto;font-size:var(--font-size-base, 14px);}
 /* 强制气泡、卡片、世界线等关键区域直接挂钩根字号变量，杜绝写死像素导致滑杆失效
    （v2：层级细化见文末「全站字号缩放层」，此处兜底与全局默认 14px 对齐） */
 .bub, .story, .card, .post .tx, .mail-detail, .opt, .field input, .field textarea {
@@ -164,7 +190,7 @@ body.fullscreen {
   margin: 0 !important;
   width: 100vw !important;
   height: 100vh !important;
-  height: 100dvh !important;
+  height: 100% !important;
   overflow: hidden !important;
 }
 
@@ -172,9 +198,9 @@ body.fullscreen .device {
   width: 100vw !important;
   max-width: 100vw !important;
   height: 100vh !important;
-  height: 100dvh !important;
+  height: 100% !important;
   max-height: 100vh !important;
-  max-height: 100dvh !important;
+  max-height: 100% !important;
   border-radius: 0 !important;
   border: none !important;
   box-shadow: none !important;
@@ -186,8 +212,8 @@ body.fullscreen .device {
 @media(min-width: 500px) {
   body.fullscreen .device {
     width: 100vw !important;
-    height: 100dvh !important;
-    max-height: 100dvh !important;
+    height: 100% !important;
+    max-height: 100% !important;
     border-radius: 0 !important;
     box-shadow: none !important;
     margin: 0 !important;
@@ -209,7 +235,7 @@ body.fullscreen .screen {
 }
 
 body.fullscreen .composer {
-  padding-bottom: calc(12px + env(safe-area-inset-bottom, 16px)) !important;
+  padding-bottom: calc(12px + var(--safe)) !important;
 }
 body.fullscreen .device::before{content:none;}
 /* 全屏模式：外观条保持在内容流中，不得推入顶部安全区（否则与系统状态栏重叠、文字被裁切） */
