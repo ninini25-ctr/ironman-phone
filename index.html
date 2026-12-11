@@ -197,11 +197,11 @@ body.fullscreen .device {
 body.fullscreen .statusbar {
   height: calc(44px + env(safe-area-inset-top, 0px)) !important;
   padding-top: env(safe-area-inset-top, 0px) !important;
-  background: linear-gradient(180deg, rgba(7,9,13,.88) 0%, transparent 100%) !important;
+  background: linear-gradient(180deg, #07090d 0%, rgba(7,9,13,.96) 62%, rgba(7,9,13,0) 100%) !important;
 }
 
 body.theme-light.fullscreen .statusbar {
-  background: linear-gradient(180deg, rgba(255,255,255,.9) 0%, transparent 100%) !important;
+  background: linear-gradient(180deg, #fff 0%, rgba(255,255,255,.97) 62%, rgba(255,255,255,0) 100%) !important;
 }
 
 body.fullscreen .screen {
@@ -212,14 +212,25 @@ body.fullscreen .composer {
   padding-bottom: calc(12px + env(safe-area-inset-bottom, 16px)) !important;
 }
 body.fullscreen .device::before{content:none;}
-/* 全屏模式下隐藏桌面顶部的外观条移到安全区内 */
-body.fullscreen #deskSkinBar{padding-top:env(safe-area-inset-top,0px);}
+/* 全屏模式：外观条保持在内容流中，不得推入顶部安全区（否则与系统状态栏重叠、文字被裁切） */
+body.fullscreen #deskSkinBar{padding-top:0;}
+body.fullscreen #home{padding-top:0;}
 /* 顶部状态栏：平顺内嵌式微顶栏，彻底去除突兀下垂的刘海盒子 */
 .statusbar{position:absolute;top:0;left:0;right:0;min-height:42px;height:calc(42px + env(safe-area-inset-top,0px));
   padding-top:env(safe-area-inset-top,0px);display:flex;justify-content:space-between;align-items:center;padding-left:14px;padding-right:14px;font-size:12px;font-weight:600;z-index:40;font-variant-numeric:tabular-nums;color:var(--text);letter-spacing:.3px;background:linear-gradient(180deg,rgba(7,9,13,.75) 0%,transparent 100%);pointer-events:none;}
 .statusbar *{pointer-events:auto;}
 .statusbar #clock{flex:0 0 auto;font-weight:700;}
-.statusbar .sb-r{flex:0 0 auto;display:flex;align-items:center;gap:6px;}
+.statusbar{gap:10px;min-width:0;overflow:hidden;white-space:nowrap;}
+.statusbar .sb-r{flex:0 1 auto;display:flex;align-items:center;gap:5px;min-width:0;overflow:hidden;}
+.statusbar .sb-r>.dot{display:none;} /* 顶栏拥挤时隐藏装饰圆点，为主控让位 */
+.statusbar #clock{flex-shrink:0;}
+/* 窄屏/浅色主题下进一步压缩右侧控件间距，避免"试飞·近海+Aa+100%"挤成一团 */
+@media(max-width:420px){
+  .statusbar{padding-left:11px;padding-right:11px;gap:6px;}
+  .statusbar .sb-r{gap:4px;}
+  .sb-tony{max-width:60px;font-size:9px;}
+  .statusbar.theme-light,.statusbar[data-theme="light"]{letter-spacing:0;}
+}
 .statusbar .dot{color:var(--cyan);font-size:9px;}
 body.theme-light .brand{box-shadow:0 3px 14px rgba(14,127,184,.18);}
 .screen{position:absolute;inset:0;display:none;flex-direction:column;padding-top:calc(46px + env(safe-area-inset-top,0px));}
@@ -568,8 +579,37 @@ body.theme-light{--tm-term-bg:#0b1620;--tm-term-line:#1d3547;--tm-term-ink:#c4ef
 
 /* 开屏弹窗 */
 .onboard-layer{position:fixed;inset:0;z-index:900;background:rgba(3,6,11,.94);backdrop-filter:blur(12px);display:flex;align-items:center;justify-content:center;padding:14px;overflow-y:auto;}
-.ob-card{width:100%;max-width:410px;max-height:94vh;overflow-y:auto;background:linear-gradient(170deg,#101822,#0a0f16);border:1px solid #24405a;border-radius:22px;padding:20px;box-shadow:0 0 60px rgba(53,208,255,.16);}
+/* ===== 开局说明弹窗：统一白底 + 高对比彩色文字（根治看不清）=====
+   卡片内重定义整套变量为「白底深字」，并显式设 color 兜住所有无 CSS 定义的类
+   （gd-stage / gd-mini / gd-zone / gd-step / gd-order / gd-two 等原先靠继承深字压深底）。 */
+.ob-card{width:100%;max-width:410px;max-height:94vh;overflow-y:auto;
+  background:#ffffff;border:1px solid #c7d5e6;border-radius:22px;padding:20px;
+  box-shadow:0 18px 60px rgba(12,38,72,.34);color:#15233a;
+  --text:#15233a;--muted:#465b74;--gold:#b45309;--cyan:#0a6ba5;--red:#c0392b;--green:#1e7d4f;
+  --line:rgba(28,64,110,.20);--panel2:rgba(20,80,140,.07);}
 .ob-card::-webkit-scrollbar{width:0;}
+/* 三色层次：章节标题=深橙金，强调词=深青蓝/红，正文=深墨蓝，全部在白底上高对比 */
+.ob-card b,.ob-card strong{color:#0a6ba5;}
+.ob-card .ob-sec>.lb,.ob-card .gd-sec h3{color:#b45309;}
+.ob-card .ob-head h2{color:#0a6ba5;}
+.ob-card .ob-head p{color:#5b6b82;}
+.ob-card .gd-note{color:#16345c;background:#edf5fd;border-color:#8fc0ea;}
+.ob-card .gd-note b,.ob-card .gd-note strong{color:#c0392b;}
+.ob-card .gd-hint,.ob-card .gd-item{color:#334765;}
+.ob-card .gd-hint b{color:#1d5fbf;}
+.ob-card .gd-item b{color:#0a6ba5;}
+.ob-card .agebox td{color:#334765;}
+.ob-card .agebox td:last-child{color:#0a6ba5;}
+.ob-card .agebox .cmp{color:#b45309;}
+.ob-card .hint{color:#465b74;}
+.ob-card .hint b{color:#b45309;}
+.ob-card .chip{background:#eef5fc;color:#0a6ba5;border-color:#a9cbe8;}
+.ob-card .chip.active{border-color:#0a6ba5;box-shadow:0 0 0 2px rgba(10,107,165,.18);}
+.ob-card .tag{background:#dbeefc;color:#0a6ba5;}
+.ob-card .btn.ghost{background:#eef2f7;border-color:#c7d5e6;color:#15233a;}
+/* 真实界面预览保持原深色主题外观，不被白底变量污染 */
+.ob-card .gd-shot-canvas{--text:#eaf4ff;--muted:#9fb4c6;--gold:#e2b063;--cyan:#5fd6ff;
+  --line:rgba(150,185,210,.30);--panel2:rgba(120,160,190,.10);color:#eaf4ff;}
 .ob-head{text-align:center;margin-bottom:14px;}
 .ob-head .rr{width:52px;height:52px;border-radius:50%;margin:0 auto 8px;background:radial-gradient(circle,#eafcff,var(--cyan) 36%,#0a3b55 72%,#06141c);box-shadow:0 0 26px var(--cyanGlow);}
 .ob-head h2{font-family:var(--font-en);font-style:italic;letter-spacing:2px;font-size:18px;color:var(--cyan);margin:0;}
@@ -622,6 +662,30 @@ body.theme-light .skinbar{background:rgba(255,255,255,.72);}
 .gd-list{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;}
 .gd-item{background:var(--panel2);border:1px solid var(--line);border-radius:10px;padding:8px 10px;font-size:10.5px;line-height:1.55;color:var(--muted);}
 .gd-item b{display:block;color:var(--cyan);font-size:11.5px;margin-bottom:2px;font-family:var(--font-serif);}
+/* ===== 补齐原本无 CSS 定义的说明类：白底 + 高对比显眼色（此前靠继承深字压深底看不清）===== */
+.ob-card .gd-stage{color:#16345c;background:#f6faff;border:1px solid #cfe0f2;border-radius:8px;padding:7px 10px;margin-bottom:8px;font-size:12px;line-height:1.7;font-weight:600;}
+.ob-card .gd-two{display:grid;grid-template-columns:1fr;gap:12px;}
+.ob-card .gd-mini{margin:0 0 8px;font-size:13px;color:#b45309;font-family:var(--font-serif);font-weight:700;letter-spacing:.5px;}
+.ob-card .gd-shot-note{font-size:11.5px;line-height:1.75;color:#334765;margin:0 0 8px;}
+.ob-card .gd-shot-note b{color:#c0392b;}
+.ob-card .gd-shot-cap{font-size:10.5px;color:#5b6b82;text-align:center;margin:6px 0 0;line-height:1.6;}
+.ob-card .gd-shot-status{display:flex;justify-content:space-between;color:#cfe0f2;font-size:10px;padding:5px 9px;background:rgba(10,20,32,.9);}
+.ob-card .gd-shot-status em{font-style:normal;color:#7fd4ff;}
+.ob-card .gd-shot-appbar{display:flex;align-items:center;gap:8px;padding:8px 10px;background:rgba(14,26,40,.95);color:#eaf4ff;border-bottom:1px solid rgba(120,170,205,.25);}
+.ob-card .gd-shot-appbar h4{margin:0;flex:1;font-size:12px;font-weight:600;}
+.ob-card .gd-shot-appbar .bk,.ob-card .gd-shot-appbar .ac{color:#7fd4ff;}
+.ob-card .gd-shot-badge{position:absolute;right:8px;bottom:8px;font-size:9px;color:#fff;background:rgba(10,107,165,.86);padding:3px 8px;border-radius:8px;}
+.ob-card .gd-shot-viewport{position:relative;height:360px;overflow:hidden;background:rgba(10,20,32,.9);}
+.ob-card .gd-shot-canvas{height:100%;overflow-y:auto;}
+.ob-card .gd-shot-body{color:#eaf4ff;}
+.ob-card .gd-zone{background:#f6faff;border:1px solid #cfe0f2;border-radius:9px;padding:7px 10px;margin-bottom:6px;font-size:11.5px;line-height:1.65;}
+.ob-card .gd-zone b{display:block;color:#b45309;font-size:11.5px;margin-bottom:2px;}
+.ob-card .gd-zone span{color:#2b3f57;}
+.ob-card .gd-order{display:flex;flex-direction:column;gap:6px;}
+.ob-card .gd-step{display:flex;align-items:flex-start;gap:9px;font-size:11.5px;line-height:1.65;color:#2b3f57;}
+.ob-card .gd-step i{flex:0 0 20px;height:20px;display:flex;align-items:center;justify-content:center;background:#0a6ba5;color:#fff;border-radius:50%;font-size:10px;font-style:normal;font-weight:700;}
+.ob-card .gd-step span{flex:1;}
+.ob-card .hint{font-size:11.5px;line-height:1.7;}
 .gd-note{background:rgba(53,208,255,.07);border:1px solid var(--line);border-radius:12px;padding:11px 13px;font-size:12px;line-height:1.85;color:var(--text);}
 .gd-foot{display:flex;align-items:center;gap:8px;margin-top:6px;}
 .gd-foot .btn{flex:1;}
