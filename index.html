@@ -13093,6 +13093,7 @@ host.querySelector('#s_file_inp').onchange = (e) => {
             <button class="btn ghost sm" id="s_re_guide">📖 重温开局操作说明</button>
             <button class="btn ghost sm" id="s_to_parallel">🪞 打开周目平行对比</button>
             <button class="btn ghost sm" id="s_restore_quests">🎭 恢复已移除剧本 (${(store.get('theaterHiddenQuests', []) || []).length})</button>
+            <button class="btn ghost sm" id="s_regrant_ms">🏅 补发好感里程碑奖励</button>
           </div>
         </div>
 
@@ -13316,6 +13317,13 @@ host.querySelector('#s_file_inp').onchange = (e) => {
         };
       };
 
+      // v10.3：手动补发好感里程碑奖励（老存档自愈入口；开机 bootCheck 也会自动执行一次）
+      const regrantBtn = host.querySelector('#s_regrant_ms');
+      if (regrantBtn) regrantBtn.onclick = () => {
+        const n = Milestones.retroGrant();
+        if (!n) toast('当前好感已达档位的里程碑奖励均已发放，无需补发');
+      };
+
       const logBox = host.querySelector('#s_diag_log_box');
       const errs = window.__SO_ERRLOG__ || [];
       logBox.innerHTML = errs.length ? errs.slice().reverse().map(e => `
@@ -13352,8 +13360,12 @@ host.querySelector('#s_file_inp').onchange = (e) => {
 /* ============================================================
    版本检测与更新说明（纯本地常量；可配置远端端点）
    ============================================================ */
-const APP_VERSION = { current:'v10.2', released:'2026-12-12' };
+const APP_VERSION = { current:'v10.3', released:'2026-12-12' };
 const UPDATE_NOTES = [
+{ version:'v10.3', date:'2026-12-12', items:[
+{tag:'修复',text:'根治「老玩家好感度里程碑小剧场不触发 / 小剧场界面无里程碑剧场 / 手动调整好感度也不触发」：三处叠加缺陷——①内置静态里程碑剧本（备用位上的第二把椅子 等 5 部）从未有任何代码写入解锁名单，永远不显示；②开机校验只补好感档位标记而不补发奖励，老玩家高好感被静默标为「已完成」却从未获得剧场/信件/物品；③跨档判定误把档位标记当成「奖励已发放」，手动调好感跨档时被直接跳过。'},
+{tag:'新增',text:'里程碑补发自愈机制：档位标记与奖励发放彻底解耦——开机自动检测好感已达但奖励未发放的档位（「补发好感里程碑奖励」也可在 设置 → 系统说明与诊断 手动触发）：静态里程碑剧场立即解锁（本地数据秒生效），动态专属剧场后台错峰补发（AI 优先生成个性化长信与千字剧场，断网时降级为按档位定制的本地兜底并不弹横幅），同档实验室物品一并补上；全程幂等，已发放过的档位不会重复补发。'}
+]},
 { version:'v10.2', date:'2026-12-12', items:[
 {tag:'新增',text:'约饭界面全面重做：「时间与背景」与「场景配置」合并为同一栏目单栏流式配置（不再分栏切换），全部区块采用毛玻璃半透明卡片并按内容分柔和晚霞色系（时间·冰蓝 / 城市·柔紫 / 场所·薄荷 / 伙伴·桃粉 / 字数·杏金 / 偏好·长春花），城市卡片循环同族五色。'},
 {tag:'优化',text:'开场入口语义收敛：时间卡内按钮由「锁定时间点并开场」改为「锁定新约会时间」——仅确认并锁定本场时间（已锁定再点即解锁，改动任何时间设置自动解锁并提示），正式开场唯一入口为页面底部「开始这场约会」，杜绝双开场歧义；锁定后按钮转为金色锁定态，toast 提示完整时间坐标与开场指引。'},
@@ -22798,6 +22810,18 @@ const MILESTONE_THEMES = {
   }
 };
 
+/* v10.3：好感档位 → 内置静态里程碑剧本映射（备用位上的第二把椅子 等 5 部）
+   之前无任何代码把这些 id 写入 theaterUnlocked，导致静态里程碑剧本永不显示 */
+function msStaticQuestIdFor(tierKey){
+  const map={ t2:'ms_partner', t3:'ms_friend', t4:'ms_trust', t5:'ms_softspot', t6:'ms_vow' };
+  const id=map[tierKey];
+  if(!id)return null;
+  try{
+    if(typeof MILESTONE_QUESTS!=='undefined'&&Array.isArray(MILESTONE_QUESTS)&&MILESTONE_QUESTS.some(q=>q&&q.id===id))return id;
+  }catch(e){}
+  return null;
+}
+
 const Milestones = {
   done() { return store.get('affMilestones', []); },
 
@@ -22807,12 +22831,15 @@ const Milestones = {
     if (a === b || b <= a) return; // 仅在跨入更高好感阶梯时触发
 
     const done = this.done();
+    const granted = this.grantedKeys(); // v10.3：以奖励是否实际发放为准，而非档位标记
     for (let i = a + 1; i <= b; i++) {
       const t = AFF_TIERS[i];
-      if (done.includes(t.key)) continue;
-      done.push(t.key);
-store.set('affMilestones', done);
-if (opts.silent) continue;
+      if (granted.includes(t.key)) continue; // 奖励已实际发放过才跳过
+      if (!done.includes(t.key)) {
+        done.push(t.key);
+        store.set('affMilestones', done);
+      }
+      if (opts.silent) continue;
 
 // 核心修复：严禁 await 阻塞世界线主线程！放到后台稍后执行
 setTimeout(() => {
@@ -22821,7 +22848,17 @@ setTimeout(() => {
     }
   },
 
-  async grantDynamic(tier) {
+  // v10.3：奖励是否已实际发放 = 动态专属剧场已注册且已解锁（affMilestones 标记可能被 bootCheck 静默补全而奖励从未发放）
+  grantedKeys() {
+    try {
+      const unlocked = store.get('theaterUnlocked', []) || [];
+      const dynMap = store.get('dynamicMilestoneQuests', {}) || {};
+      return AFF_TIERS.filter(t => unlocked.includes('ms_dyn_' + t.key) && dynMap['ms_dyn_' + t.key]).map(t => t.key);
+    } catch (e) { return []; }
+  },
+
+  async grantDynamic(tier, opts) {
+    opts = opts || {};
     const meta = MILESTONE_THEMES[tier.key];
     if (!meta) return;
 
@@ -22856,29 +22893,40 @@ ${meta.promptFocus}
         { role: 'user', content: `请以托尼·斯塔克的身份，撰写这封好感突破【${tier.name}】的私人长信。主题：“${meta.subject}”。务必结合过往真实经历，字数必须达到 900 字以上。` }
       ], mailSys, 'story');
     } catch (e) {
-      // 本地高质量 1000 字兜底文本，防止无网络时空白
-      mailBody = this.getFallbackMail(tier.key, userName, flags().pepperExists);
+      // 补发模式：AI 失败时跳过兜底信，避免多档内容雷同的长信刷屏；正常触发仍用本地高质量兜底
+      if (!opts.retro) mailBody = this.getFallbackMail(tier.key, userName, flags().pepperExists);
     }
 
     // 存入邮件系统
-    const curMails = mailAll();
-    const mailId = 'm_ms_' + Date.now();
-    curMails.unshift({
-      id: mailId,
-      owner: 'user',
-      box: 'in',
-      from: '托尼·斯塔克 <tony@starkindustries.com>',
-      to: 'you@starkmail.com',
-      subject: meta.subject,
-      body: mailBody,
-      tag: '私人',
-      unread: true,
-      star: true,
-      time: nowTime(),
-      quote: '',
-      milestone: tier.key
-    });
-    mailSave(curMails);
+    if (mailBody) {
+      const curMails = mailAll();
+      const mailId = 'm_ms_' + Date.now();
+      curMails.unshift({
+        id: mailId,
+        owner: 'user',
+        box: 'in',
+        from: '托尼·斯塔克 <tony@starkindustries.com>',
+        to: 'you@starkmail.com',
+        subject: meta.subject,
+        body: mailBody,
+        tag: '私人',
+        unread: true,
+        star: true,
+        time: nowTime(),
+        quote: '',
+        milestone: tier.key
+      });
+      mailSave(curMails);
+      if (!opts.quiet) {
+        notifyBanner(`好感里程碑 · ${tier.name}`, `托尼发来了一封深夜长信，并有新的专属小剧场解锁`, () => {
+          openApp('mail');
+          apps.mail.account = 'user';
+          apps.mail.folder = 'in';
+          apps.mail.cur = mailId;
+          safeRender('mail', $('#appBody'));
+        });
+      }
+    }
 
     // 2. 生成专属小剧场开端（Act 1 场景，硬性要求不少于 1000 字）
     let questScene = '';
@@ -22934,11 +22982,13 @@ ${meta.promptFocus}
     dynQuests[questId] = dynamicQuest;
     store.set('dynamicMilestoneQuests', dynQuests);
 
-    const uQuests = store.get('theaterUnlocked', []);
-    if (!uQuests.includes(questId)) {
-      uQuests.push(questId);
-      store.set('theaterUnlocked', uQuests);
-    }
+    const uQuests = store.get('theaterUnlocked', []) || [];
+    const uBefore = uQuests.length;
+    if (!uQuests.includes(questId)) uQuests.push(questId);
+    // v10.3：同档内置静态里程碑剧本（备用位上的第二把椅子 等）一并解锁
+    const staticQuestId = msStaticQuestIdFor(tier.key);
+    if (staticQuestId && !uQuests.includes(staticQuestId)) uQuests.push(staticQuestId);
+    if (uQuests.length !== uBefore) store.set('theaterUnlocked', uQuests);
 
     // 3. 生成符合经历的专属实验室物品
     const itemObj = {
@@ -22948,24 +22998,16 @@ ${meta.promptFocus}
     };
     addLabItem(itemObj);
 
-    // 4. 事件引擎记录与全站横幅
+    // 4. 事件引擎记录（v10.3：补发模式加标注；横幅已在邮件写入时按需弹出）
     EventEngine.record({
       type: 'milestone',
       icon: tier.emoji,
       title: `好感里程碑 · ${tier.name}`,
-      detail: `已解锁千字私人长信、专属小剧场与【${itemObj.name}】`,
-      target: 'mail'
+      detail: (opts.retro ? '【老档补发】' : '') + (mailBody ? '已解锁千字私人长信、专属小剧场' : '已解锁专属小剧场') + `与【${itemObj.name}】`,
+      target: mailBody ? 'mail' : 'theater'
     });
 
-    notifyBanner(`好感里程碑 · ${tier.name}`, `托尼发来了一封深夜长信，并有新的专属小剧场解锁`, () => {
-      openApp('mail');
-      apps.mail.account = 'user';
-      apps.mail.folder = 'in';
-      apps.mail.cur = mailId;
-      safeRender('mail', $('#appBody'));
-    });
-
-    if (tier.min >= 151) bootAnimation(tier);
+    if (!opts.quiet && tier.min >= 151) bootAnimation(tier);
     try { renderGrid(); } catch (e) {showErr('E-DESK-001');}
   },
 
@@ -23000,10 +23042,17 @@ ${adminRef}
 T.S.`;
   },
 
-  // 1000字以上的高品质小剧场开端兜底（确保叙事深度与沉浸感）
+  // 1000字以上的高品质小剧场开端兜底（确保叙事深度与沉浸感；v10.3 起按档位定制开场导语，避免多档补发内容雷同）
   getFallbackQuestScene(tierKey, userName, pepperExists) {
     const adminDesk = pepperExists ? '佩珀半小时前把整栋大厦的非核心能源彻底切断以示抗议' : '斯塔克工业的整栋大厦已经在深夜管制中陷入死寂';
-    return `斯塔克大厦地下八层，私人机械工坊。
+    const tierLead = {
+      t2: '备用位上那把椅子的高度，在没人下过指令的情况下被调低了两指。物流单据上的申请人一栏是空的。\n\n',
+      t3: '咖啡机被换成了不带计时器的型号——因为你说过计时器的滴答声吵。没人承认下过这个订单。\n\n',
+      t4: '第二个抽屉今晚没有上锁。里面那排贴着手写标签的备用件，多了一枚没有标签的。\n\n',
+      t5: '他把墨镜摘了下来，放在你这一侧的台面上。那个蓝色的东西又多了一张新标签，字迹比平时用力。\n\n',
+      t6: '湖边没有信号塔。所有工具都摆在别人一伸手就能拿到的高度：备用电池、没写抬头的文件、一枚旧反应堆残芯。\n\n'
+    }[tierKey] || '';
+    return `${tierLead}斯塔克大厦地下八层，私人机械工坊。
 
 这里的空气永远带着一种近乎刻薄的冰冷。那是冷却氟化物、高标号航空煤油、以及电弧击穿空气后残留的淡臭氧味混合在一起的气息。墙壁四周没有开大灯，只有中央工作台上方垂悬着一盏冷白色的泛光聚光灯，像是一把精准的手术刀，将整个地下世界剖成光亮与极暗两个极端。
 
@@ -23046,6 +23095,39 @@ ${adminDesk}，整座曼哈顿的喧嚣隔着厚达两米的吸音复合铅板�
       }
     }
     if (changed) store.set('affMilestones', done);
+    // v10.3：老玩家补发 —— 档位标记与奖励发放解耦后，开机检测并补发缺失的里程碑奖励
+    try { this.retroGrant(); } catch (e) { console.warn('Milestone retroGrant error:', e); }
+  },
+
+  /* v10.3 老玩家补发：好感已达的档位若奖励从未发放（动态专属剧场未注册/未解锁），
+     ①静态里程碑剧本立即解锁（本地数据，秒生效）→ 小剧场界面马上可见；
+     ②动态专属剧场后台错峰补发（AI 优先生成个性化内容，失败用本地兜底，不弹横幅不打扰）。
+     幂等：已发放过的档位不会重复补发。 */
+  retroGrant() {
+    const s = store.state(); if (!s) return 0;
+    const aff = s.affinity || 0, idx = tierIndex(aff);
+    const unlocked = store.get('theaterUnlocked', []) || [];
+    const granted = new Set(this.grantedKeys());
+    const need = [];
+    let uBefore = unlocked.length;
+    for (let i = 1; i <= idx; i++) {
+      const t = AFF_TIERS[i];
+      if (!MILESTONE_THEMES[t.key]) continue; // t1 无奖励定义
+      if (!granted.has(t.key)) need.push(t);
+      // 已达档位的静态里程碑剧本同步解锁
+      const sid = msStaticQuestIdFor(t.key);
+      if (sid && !unlocked.includes(sid)) unlocked.push(sid);
+    }
+    if (unlocked.length !== uBefore) store.set('theaterUnlocked', unlocked);
+    if (!need.length) return 0;
+    // 错峰串行补发，避免与开机流程争抢 AI 通道
+    need.forEach((t, k) => {
+      setTimeout(() => {
+        this.grantDynamic(t, { retro: true, quiet: true }).catch(err => console.warn('Milestone retrogrant error:', err));
+      }, 2500 + k * 4500);
+    });
+    toast(`检测到 ${need.length} 档好感里程碑奖励未发放（老存档），正在补发专属小剧场与信件…`);
+    return need.length;
   }
 };
 
