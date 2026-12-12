@@ -2478,6 +2478,7 @@ body.theme-light .tony-handwriting {
 .tm-actions .btn{min-height:44px}
 .tm-lock{flex:1;background:linear-gradient(135deg,var(--cyan),#8be6ff);color:#06121a;font-weight:700;font-size:var(--fs-sm);padding:10px 14px;border-radius:11px;border:1px solid var(--cyan);min-height:44px;cursor:pointer}
 .tm-lock:disabled{opacity:.45;cursor:not-allowed}
+.tm-lock.is-locked{background:linear-gradient(135deg,var(--gold),#ffd75e);border-color:var(--gold)}
 .tm-hint{font-size:10px;color:var(--muted);margin-top:6px;line-height:1.5}
 .tm-card :is(button,input,textarea):focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 .tm-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
@@ -6814,10 +6815,23 @@ function buildSystem(scope,extra,opts){
     } else {
     head += `\n【反 OOC 总纲】所有在场角色严格按照各自的电影性格与时代认知出演：\n`;
     // 获取通讯录中所有角色名字（含自定义）去重合并
-    const allRoleNames = Array.from(new Set([
+    let allRoleNames = Array.from(new Set([
       ...Object.keys(WORLD.cast),
       ...store.contacts().map(c => c.name)
     ]));
+
+    // —— 时间线角色名单过滤（主线世界线专用）：只注入当前锚点 / 阶段允许名单内的角色卡，
+    //    从源头杜绝 2008 锚点出现雷神等跨时代角色 ——
+    if (scope === 'worldline' && !opts.independentScene) {
+      const wlRoster = wlActiveRosterSafe();
+      if (wlRoster) {
+        const droppedNames = allRoleNames.filter(k => !wlRosterAllowsName(k, wlRoster));
+        allRoleNames = allRoleNames.filter(k => wlRosterAllowsName(k, wlRoster));
+        if (droppedNames.length) {
+          head += `·（时间线角色名单：以下角色不属于当前时间点，本次不注入角色卡且严禁出场——${droppedNames.map(k => wlRoleDisplay(k)).join('、')}）\n`;
+        }
+      }
+    }
 
     head += allRoleNames
       .filter(k => f.pepperExists || !/小辣椒|佩珀|Pepper/i.test(k))
@@ -13338,8 +13352,19 @@ host.querySelector('#s_file_inp').onchange = (e) => {
 /* ============================================================
    版本检测与更新说明（纯本地常量；可配置远端端点）
    ============================================================ */
-const APP_VERSION = { current:'v10.0', released:'2026-12-10' };
+const APP_VERSION = { current:'v10.2', released:'2026-12-12' };
 const UPDATE_NOTES = [
+{ version:'v10.2', date:'2026-12-12', items:[
+{tag:'新增',text:'约饭界面全面重做：「时间与背景」与「场景配置」合并为同一栏目单栏流式配置（不再分栏切换），全部区块采用毛玻璃半透明卡片并按内容分柔和晚霞色系（时间·冰蓝 / 城市·柔紫 / 场所·薄荷 / 伙伴·桃粉 / 字数·杏金 / 偏好·长春花），城市卡片循环同族五色。'},
+{tag:'优化',text:'开场入口语义收敛：时间卡内按钮由「锁定时间点并开场」改为「锁定新约会时间」——仅确认并锁定本场时间（已锁定再点即解锁，改动任何时间设置自动解锁并提示），正式开场唯一入口为页面底部「开始这场约会」，杜绝双开场歧义；锁定后按钮转为金色锁定态，toast 提示完整时间坐标与开场指引。'},
+{tag:'新增',text:'约饭支持设定具体日期（月 + 日）：选定后剧情自动贴合对应季节氛围（春樱 / 夏夜 / 秋桂 / 冬雪的着装、光线、餐点与气味全部应季）；命中节日（内置中西节日 + 你在「日历」里自定义的节日，情人节、圣诞、春节、感恩节等）会触发专属节日剧情与限定互动；约会页顶栏同步显示季节与节日徽标。'},
+{tag:'新增',text:'约饭新增「输出字数区间」选择器：🍬 小品 300~600 / 📖 标准 800~1200 / 🕯️ 长篇沉浸 1500~2500 三档预设 + 自定义最短~最长区间，首幕与后续每幕生成均严格按生效区间控制篇幅。'}
+]},
+{ version:'v10.1', date:'2026-12-12', items:[
+{tag:'修复',text:'解决世界线跨时代角色穿帮（如 2008 锚点出现雷神）：新增「时间线角色名单约束系统」，9 个宏阶段与全部事件锚点各自拥有独立的「严禁出现 / 允许出现」角色名单预设（！可在阶段管理中自行修改：删除/增加）——2007/2008 严禁雷神、美队、黑寡妇等一切未登场角色，2015 锚点细化贾维斯→星期五/幻视/奥创的交接，烁灭五年与 1970/2012 时空劫持锚点单独收窄名单。'},
+ {tag:'新增',text:'三重过滤防线：①世界线生成时反 OOC 角色卡只注入当前锚点/阶段白名单内的角色（源头切断）；②系统提示词注入双名单铁律与认知铁律（严禁名单外角色登场或表现出未来认知）；③生成结果硬校验——检测到违禁角色自动带纠偏指令重写一次，仍违规则机械净化并提示。名单随锚点存档持久化，读档恢复不丢失；已退场但可回忆提及的角色（如 2015 后的贾维斯）不注入角色卡、允许以回忆口吻带过。'},
+{tag:'新增',text:'锚点管理器名单可视化编辑：阶段设定中的「允许/严禁出场角色」改为标签盒子（自动换行 + 限高滚动，绝不超出输入框），点 × 即删、预填对应年份的时间线预设；「👥 全屏编辑角色名单」打开全屏大窗——角色库三态切换（允许→严禁→不设）、搜索过滤、自定义角色、一键恢复预设；单个锚点的编辑窗亦可设定锚点专属名单（非空优先于阶段名单）。玩家名单实时接入世界线生成的过滤与检测。'}
+]},
 { version:'v10.0', date:'2026-12-10', items:[
 {tag:'新增',text:'全自动 OTA 热更新守护：新增页面活跃周期轮询（每10分钟自动探活）与后台切回前台即时核验，检测到新固件自动在顶栏推送更新胶囊，一键无损热覆盖。'},
  {tag:'新增',text:'约饭 → 报纸 / 社媒 真实抓拍联动：在约饭设置页新增「狗仔抓拍概率」滑杆（0~100% 可自定义），约会结束后若在公共场所用餐，按该概率触发——55% 概率登上《号角日报》独家头版、45% 概率引爆推特市民爆料，涉及托尼时公关部还会在数秒后发来质询邮件，形成报纸 → 推特 → 邮件的真实抓拍回响。狗仔抓拍会严格匹配约饭时设定的虚拟时间（清晨/午后/黄昏/深夜/具体时分）；若玩家具备公众知名度身份（如董事会顾问、战地记者、超能力者），报道将直呼其名与其真实社会身份。'},
@@ -17188,6 +17213,532 @@ const MCU_DETAILED_ANCHORS = {
 };
 
 /* ============================================================
+   世界线时间角色约束系统 (Time-Compliant Role Roster System V1)
+   · 修复目标：2008 锚点出现雷神等跨时代角色的穿帮问题。
+   · 每个宏阶段（年份）与每个事件锚点均拥有独立角色名单预设：
+       allowed —— 允许在该时间点出场的角色（白名单，角色卡只注入名单内角色）
+       banned  —— 严禁在该时间点登场的角色（黑名单，含中英别名检测）
+   · 锚点级名单优先于阶段级名单；未特别配置的锚点继承所属阶段名单。
+   · 名单策略：已退场/阵亡但可被回忆提及的角色（如 2015 后的贾维斯、
+     2008 后的奥巴代亚、烁灭后的幻视）不入黑名单、也不入白名单——
+     角色卡不注入（不能实际登场），但允许剧情以回忆口吻一笔带过。
+   · 世界线生成 / 推进时三重过滤：
+     1) 反 OOC 角色卡注入只保留名单内角色（源头过滤）；
+     2) 系统提示词注入「严禁出现 / 允许出现」双名单铁律；
+     3) 生成结果后校验：正文出现违禁角色 → 自动带纠偏指令重试一次，
+        仍违规则机械替换违禁称呼并提示玩家，杜绝跨时代穿帮。
+   ============================================================ */
+// 角色展示名（用于名单文案与提示）
+const WL_ROLE_DISPLAY = {
+  '托尼·斯塔克':'托尼·斯塔克（Tony Stark / 钢铁侠）',
+  '小辣椒':'小辣椒（Pepper Potts）',
+  '罗迪':'罗迪（Rhodes / 战争机器）',
+  '哈皮':'哈皮（Happy Hogan）',
+  '贾维斯':'贾维斯（J.A.R.V.I.S.）',
+  '星期五':'星期五（F.R.I.D.A.Y.）',
+  '幻视':'幻视（Vision）',
+  '史蒂夫·罗杰斯':'美国队长（史蒂夫·罗杰斯 / Steve Rogers）',
+  '托尔':'雷神（托尔 / Thor）',
+  '洛基':'洛基（Loki）',
+  '布鲁斯·班纳':'布鲁斯·班纳（Bruce Banner / 浩克）',
+  '娜塔莎·罗曼诺夫':'黑寡妇（娜塔莎·罗曼诺夫 / Natasha）',
+  '克林特·巴顿':'鹰眼（克林特·巴顿 / Clint）',
+  '彼得·帕克':'蜘蛛侠（彼得·帕克 / Peter Parker）',
+  '尼克·弗瑞':'尼克·弗瑞（Nick Fury）',
+  '玛丽亚·希尔':'玛丽亚·希尔（Maria Hill）',
+  '旺达·马克西莫夫':'绯红女巫（旺达 / Wanda）',
+  '奥创':'奥创（Ultron）',
+  '山姆·威尔逊':'猎鹰（山姆·威尔逊 / Sam Wilson）',
+  '巴基·巴恩斯':'冬兵（巴基·巴恩斯 / Bucky）',
+  '幻影猫':'黑豹（特查拉 / T\'Challa）',
+  '斯蒂芬·斯特兰奇':'奇异博士（斯特兰奇 / Strange）',
+  '彼得·奎尔':'星爵（彼得·奎尔 / Quill）',
+  '卡罗尔·丹弗斯':'惊奇队长（卡罗尔 / Danvers）',
+  '斯科特·朗':'蚁人（斯科特·朗 / Lang）',
+  '霍普·范·戴恩':'黄蜂女（霍普 / Hope）',
+  '梅·帕克':'梅·帕克（May Parker）',
+  '瓦尔基里':'瓦尔基里（Valkyrie）',
+  '古一':'古一（The Ancient One）',
+  '尼布拉':'尼布拉（Nebula）',
+  '卡莫拉':'卡莫拉（Gamora）',
+  'J·乔纳·詹姆森':'J·乔纳·詹姆森（号角日报主编）',
+  '伊森':'伊森医生（Yinsen）',
+  '奥巴代亚':'奥巴代亚（Obadiah Stane / 铁霸王）',
+  '霍华德·斯塔克':'霍华德·斯塔克（Howard Stark）',
+  '玛利亚·斯塔克':'玛利亚·斯塔克（Maria Stark）',
+  '哈雷':'哈雷（Harley Keener）',
+  '伊万·万科':'伊万·万科（Whiplash）',
+  '贾斯汀·汉默':'贾斯汀·汉默（Justin Hammer）',
+  '奥德里奇·基里安':'奥德里奇·基里安（Aldrich Killian）'
+};
+
+// 违禁角色文本检测模式（保守匹配：规避「星期五=星期几」「雷神之锤=锤子」等误伤）
+const WL_ROLE_DETECT = {
+  '托尔': [/\bthor\b/i, /托尔/, /雷神(?!之锤)/],
+  '洛基': [/\bloki\b/i, /洛基/],
+  '史蒂夫·罗杰斯': [/史蒂夫·罗杰斯/, /斯蒂夫·罗杰斯/, /美国队长/, /\bsteve rogers\b/i, /\bcaptain america\b/i, /史蒂夫/],
+  '布鲁斯·班纳': [/布鲁斯·班纳/, /班纳/, /\bbruce banner\b/i, /\bhulk\b/i, /浩克/, /布鲁斯/],
+  '娜塔莎·罗曼诺夫': [/娜塔莎/, /罗曼诺夫/, /\bnatasha\b/i, /黑寡妇/, /\bblack widow\b/i],
+  '克林特·巴顿': [/克林特·巴顿/, /巴顿/, /鹰眼/, /\bclint barton\b/i, /\bhawkeye\b/i, /克林特/],
+  '彼得·帕克': [/彼得·帕克/, /蜘蛛侠/, /\bpeter parker\b/i, /\bspider-?man\b/i],
+  '尼克·弗瑞': [/尼克·弗瑞/, /弗瑞/, /\bnick fury\b/i],
+  '玛丽亚·希尔': [/玛丽亚·希尔/, /\bmaria hill\b/i],
+  '旺达·马克西莫夫': [/旺达/, /马克西莫夫/, /\bwanda\b/i, /绯红女巫/],
+  '幻视': [/幻视/],
+  '星期五': [/【星期五[】:：]/, /星期五(?:报告|回答|说道|提醒|接入|在线|系统|的声音|女士)/, /\bf\.?r\.?i\.?d\.?a\.?y\b/i],
+  '奥创': [/奥创/, /\bultron\b/i],
+  '贾维斯': [/贾维斯/, /\bj\.?a\.?r\.?v\.?i\.?s\b/i],
+  '山姆·威尔逊': [/山姆·威尔逊/, /\bsam wilson\b/i, /猎鹰(?!座|火箭)/],
+  '巴基·巴恩斯': [/巴基/, /冬兵/, /\bbucky\b/i],
+  '幻影猫': [/幻影猫/, /特查拉/, /\bt[\'’]?challa\b/i, /黑豹(?!党)/],
+  '斯蒂芬·斯特兰奇': [/斯特兰奇/, /奇异博士/, /\bdoctor strange\b/i, /至尊法师/],
+  '彼得·奎尔': [/彼得·奎尔/, /星爵/, /\bpeter quill\b/i],
+  '卡罗尔·丹弗斯': [/卡罗尔·丹弗斯/, /丹弗斯/, /\bcarol danvers\b/i, /惊奇队长/],
+  '斯科特·朗': [/斯科特·朗/, /蚁人/, /\bscott lang\b/i],
+  '霍普·范·戴恩': [/霍普·范·戴恩/, /黄蜂女/, /\bhope van dyne\b/i],
+  '梅·帕克': [/梅·帕克/, /梅姨/, /\bmay parker\b/i],
+  '瓦尔基里': [/瓦尔基里/, /\bvalkyrie\b/i],
+  '古一': [/古一/],
+  '尼布拉': [/尼布拉/, /\bnebula\b/i],
+  '卡莫拉': [/卡莫拉/, /\bgamora\b/i]
+};
+
+/* 阶段级名单（按宏阶段年份）+ 锚点级覆盖（按锚点 id）。
+   覆盖语义：strict=true 时 allowed 整体替换；否则 addAllowed/removeAllowed 增删；
+   addBanned/removeBanned 对黑名单增删。允许名单与黑名单自动互斥。 */
+const WL_ROLE_ROSTER = {
+  phases: {
+    2007: {
+      note: '2007 · 战火年代（IM1 前夕）：只有斯塔克身边人与公司相关人物在场',
+      allowed: ['托尼·斯塔克','罗迪','小辣椒','哈皮','贾维斯','伊森','奥巴代亚','J·乔纳·詹姆森'],
+      banned: ['托尔','洛基','史蒂夫·罗杰斯','布鲁斯·班纳','娜塔莎·罗曼诺夫','克林特·巴顿','彼得·帕克','尼克·弗瑞','玛丽亚·希尔','旺达·马克西莫夫','幻视','星期五','奥创','山姆·威尔逊','巴基·巴恩斯','幻影猫','斯蒂芬·斯特兰奇','彼得·奎尔','卡罗尔·丹弗斯','斯科特·朗','霍普·范·戴恩','梅·帕克','瓦尔基里','古一','尼布拉','卡莫拉']
+    },
+    2008: {
+      note: '2008 · 铁壳初啼（IM1）：尼克·弗瑞仅限片尾彩蛋式短暂现身',
+      allowed: ['托尼·斯塔克','罗迪','小辣椒','哈皮','贾维斯','伊森','奥巴代亚','尼克·弗瑞','J·乔纳·詹姆森'],
+      banned: ['托尔','洛基','史蒂夫·罗杰斯','布鲁斯·班纳','娜塔莎·罗曼诺夫','克林特·巴顿','彼得·帕克','玛丽亚·希尔','旺达·马克西莫夫','幻视','星期五','奥创','山姆·威尔逊','巴基·巴恩斯','幻影猫','斯蒂芬·斯特兰奇','彼得·奎尔','卡罗尔·丹弗斯','斯科特·朗','霍普·范·戴恩','梅·帕克','瓦尔基里','古一','尼布拉','卡莫拉']
+    },
+    2010: {
+      note: '2010 · 倒计时（IM2）：娜塔莎以「娜塔莉」身份潜入，弗瑞介入钯毒危机',
+      allowed: ['托尼·斯塔克','罗迪','小辣椒','哈皮','贾维斯','娜塔莎·罗曼诺夫','尼克·弗瑞','伊万·万科','贾斯汀·汉默','J·乔纳·詹姆森'],
+      banned: ['托尔','洛基','史蒂夫·罗杰斯','克林特·巴顿','布鲁斯·班纳','彼得·帕克','玛丽亚·希尔','旺达·马克西莫夫','幻视','星期五','奥创','山姆·威尔逊','巴基·巴恩斯','幻影猫','斯蒂芬·斯特兰奇','彼得·奎尔','卡罗尔·丹弗斯','斯科特·朗','霍普·范·戴恩','梅·帕克','瓦尔基里','古一','尼布拉','卡莫拉']
+    },
+    2012: {
+      note: '2012 · 纽约集结（复联1）：初代复联全员与洛基在场',
+      allowed: ['托尼·斯塔克','罗迪','小辣椒','哈皮','贾维斯','史蒂夫·罗杰斯','托尔','洛基','布鲁斯·班纳','娜塔莎·罗曼诺夫','克林特·巴顿','尼克·弗瑞','玛丽亚·希尔','J·乔纳·詹姆森'],
+      banned: ['彼得·帕克','旺达·马克西莫夫','幻视','星期五','奥创','山姆·威尔逊','巴基·巴恩斯','幻影猫','斯蒂芬·斯特兰奇','彼得·奎尔','卡罗尔·丹弗斯','斯科特·朗','霍普·范·戴恩','梅·帕克','瓦尔基里','古一','尼布拉','卡莫拉']
+    },
+    2013: {
+      note: '2013 · 卸甲绝境（IM3）：托尔不在地球、复联各自休整，班纳仅片尾彩蛋',
+      allowed: ['托尼·斯塔克','罗迪','小辣椒','哈皮','贾维斯','布鲁斯·班纳','哈雷','奥德里奇·基里安','J·乔纳·詹姆森'],
+      banned: ['托尔','洛基','史蒂夫·罗杰斯','娜塔莎·罗曼诺夫','克林特·巴顿','彼得·帕克','旺达·马克西莫夫','幻视','星期五','奥创','山姆·威尔逊','巴基·巴恩斯','幻影猫','斯蒂芬·斯特兰奇','彼得·奎尔','卡罗尔·丹弗斯','斯科特·朗','霍普·范·戴恩','梅·帕克','瓦尔基里','古一','尼布拉','卡莫拉']
+    },
+    2015: {
+      note: '2015 · 奥创纪元（复联2）：贾维斯→星期五 / 幻视的交接期，锚点级再细化',
+      allowed: ['托尼·斯塔克','罗迪','小辣椒','哈皮','贾维斯','星期五','幻视','奥创','旺达·马克西莫夫','史蒂夫·罗杰斯','托尔','娜塔莎·罗曼诺夫','克林特·巴顿','布鲁斯·班纳','尼克·弗瑞','玛丽亚·希尔','山姆·威尔逊','J·乔纳·詹姆森'],
+      banned: ['洛基','彼得·帕克','巴基·巴恩斯','幻影猫','斯蒂芬·斯特兰奇','彼得·奎尔','卡罗尔·丹弗斯','斯科特·朗','霍普·范·戴恩','梅·帕克','瓦尔基里','古一','尼布拉','卡莫拉']
+    },
+    2016: {
+      note: '2016 · 分裂（美队3内战）：托尔不在地球、班纳失踪；彼得/斯科特/特查拉首次卷入',
+      allowed: ['托尼·斯塔克','罗迪','小辣椒','哈皮','星期五','幻视','旺达·马克西莫夫','史蒂夫·罗杰斯','娜塔莎·罗曼诺夫','克林特·巴顿','山姆·威尔逊','巴基·巴恩斯','幻影猫','彼得·帕克','斯科特·朗','梅·帕克','J·乔纳·詹姆森'],
+      banned: ['托尔','洛基','布鲁斯·班纳','奥创','斯蒂芬·斯特兰奇','彼得·奎尔','卡罗尔·丹弗斯','霍普·范·戴恩','瓦尔基里','古一','尼布拉','卡莫拉','尼克·弗瑞','玛丽亚·希尔']
+    },
+    2018: {
+      note: '2018 · 灰烬（复联3）：奇异博士/银河护卫队/蜘蛛侠卷入；克林特与斯科特居家监禁',
+      allowed: ['托尼·斯塔克','小辣椒','罗迪','哈皮','星期五','史蒂夫·罗杰斯','托尔','娜塔莎·罗曼诺夫','山姆·威尔逊','巴基·巴恩斯','幻影猫','旺达·马克西莫夫','幻视','布鲁斯·班纳','斯蒂芬·斯特兰奇','彼得·帕克','彼得·奎尔','卡莫拉','尼布拉','卡罗尔·丹弗斯','J·乔纳·詹姆森'],
+      banned: ['克林特·巴顿','斯科特·朗','霍普·范·戴恩','瓦尔基里']
+    },
+    2023: {
+      note: '2023 · 终局之战（复联4）：烁灭归位 + 时空劫持（1970/2012 锚点级再约束）',
+      allowed: ['托尼·斯塔克','小辣椒','罗迪','哈皮','星期五','史蒂夫·罗杰斯','托尔','娜塔莎·罗曼诺夫','克林特·巴顿','布鲁斯·班纳','山姆·威尔逊','巴基·巴恩斯','旺达·马克西莫夫','幻影猫','彼得·帕克','斯蒂芬·斯特兰奇','斯科特·朗','霍普·范·戴恩','卡罗尔·丹弗斯','瓦尔基里','彼得·奎尔','卡莫拉','尼布拉','尼克·弗瑞','玛丽亚·希尔','梅·帕克','J·乔纳·詹姆森','古一','洛基','贾维斯'],
+      banned: []
+    }
+  },
+  anchors: {
+    // —— 2015 奥创纪元：贾维斯→星期五/幻视/奥创的登场先后按锚点细化 ——
+    'anc_2015_0': { addBanned: ['星期五','幻视','奥创'] },
+    'anc_2015_1': { addBanned: ['星期五','幻视','奥创'] },
+    'anc_2015_2': { addBanned: ['星期五','幻视'], removeAllowed: ['贾维斯'] },
+    'anc_2015_3': { addBanned: ['星期五','幻视'], removeAllowed: ['贾维斯'] },
+    'anc_2015_4': { addBanned: ['星期五','幻视'], removeAllowed: ['贾维斯'] },
+    'anc_2015_5': { addBanned: ['幻视'], removeAllowed: ['贾维斯'] },
+    'anc_2015_6': { removeAllowed: ['贾维斯'] },
+    'anc_2015_7': { removeAllowed: ['贾维斯','奥创'] },
+    // —— 2018 烁灭五年：化灰/阵亡角色不得出场（斯科特仅第3回合归来）——
+    'anc_2018_7': { strict: true, allowed: ['托尼·斯塔克','小辣椒','罗迪','哈皮','星期五','史蒂夫·罗杰斯','娜塔莎·罗曼诺夫','克林特·巴顿','布鲁斯·班纳','卡罗尔·丹弗斯','尼布拉','斯科特·朗'], addBanned: ['彼得·帕克','斯蒂芬·斯特兰奇','彼得·奎尔','卡莫拉','山姆·威尔逊','巴基·巴恩斯','旺达·马克西莫夫','幻影猫','幻视','托尔','洛基','古一'] },
+    // —— 2023 烁灭五年（终局版）：同 2018 烁灭锚点 ——
+    'anc_2023_1': { strict: true, allowed: ['托尼·斯塔克','小辣椒','罗迪','哈皮','星期五','史蒂夫·罗杰斯','娜塔莎·罗曼诺夫','克林特·巴顿','布鲁斯·班纳','卡罗尔·丹弗斯','尼布拉','斯科特·朗'], addBanned: ['彼得·帕克','斯蒂芬·斯特兰奇','彼得·奎尔','卡莫拉','山姆·威尔逊','巴基·巴恩斯','旺达·马克西莫夫','幻影猫','幻视','托尔','洛基','古一','瓦尔基里','梅·帕克','霍普·范·戴恩'] },
+    // —— 2023 时空劫持 · 重返 2012 纽约：只有 2012 年斯塔克大厦相关角色在场 ——
+    'anc_2023_5': { strict: true, allowed: ['托尼·斯塔克','史蒂夫·罗杰斯','洛基','布鲁斯·班纳','贾维斯','哈皮','小辣椒','星期五'], addBanned: ['彼得·帕克','旺达·马克西莫夫','斯蒂芬·斯特兰奇','斯科特·朗','霍普·范·戴恩','卡罗尔·丹弗斯','瓦尔基里','山姆·威尔逊','巴基·巴恩斯','克林特·巴顿','幻影猫','梅·帕克','尼布拉','卡莫拉','彼得·奎尔','娜塔莎·罗曼诺夫','托尔','尼克·弗瑞','玛丽亚·希尔','古一'] },
+    // —— 2023 时空劫持 · 1970 兵营：只有年轻的霍华德夫妇与潜入的托尼/美队 ——
+    'anc_2023_6': { strict: true, allowed: ['托尼·斯塔克','史蒂夫·罗杰斯','霍华德·斯塔克','玛利亚·斯塔克','星期五','贾维斯'], addBanned: ['娜塔莎·罗曼诺夫','克林特·巴顿','布鲁斯·班纳','托尔','洛基','彼得·帕克','幻影猫','斯蒂芬·斯特兰奇','山姆·威尔逊','巴基·巴恩斯','斯科特·朗','霍普·范·戴恩','旺达·马克西莫夫','小辣椒','罗迪','哈皮','彼得·奎尔','卡罗尔·丹弗斯','瓦尔基里','卡莫拉','尼布拉','尼克·弗瑞','玛丽亚·希尔','梅·帕克','古一'] }
+  }
+};
+
+// 年份 → 宏阶段年份归并（覆盖 2000~2006 自定义前置阶段与阶段间隙年份）
+function wlPhaseYearOf(y){
+  const n = Number(y);
+  if (!n || isNaN(n)) return 2008;
+  if (n <= 2007) return 2007;
+  if (n <= 2009) return 2008;
+  if (n <= 2011) return 2010;
+  if (n === 2012) return 2012;
+  if (n <= 2014) return 2013;
+  if (n === 2015) return 2015;
+  if (n <= 2017) return 2016;
+  if (n <= 2022) return 2018;
+  return 2023;
+}
+
+// 阶段名单（按年份，未命中时归并到最近阶段）
+function wlPhaseRoster(year){
+  const r = WL_ROLE_ROSTER.phases[wlPhaseYearOf(year)];
+  return r ? { allowed: (r.allowed || []).slice(), banned: (r.banned || []).slice() } : null;
+}
+
+// 把锚点级覆盖配置应用到阶段名单上（允许名单与黑名单自动互斥）
+function wlApplyAnchorOverride(base, ov){
+  if (!ov) return base;
+  const b = base || { allowed: [], banned: [] };
+  let allowed = b.allowed.slice(), banned = b.banned.slice();
+  if (ov.strict) {
+    allowed = (ov.allowed || []).slice();
+  } else {
+    if (Array.isArray(ov.addAllowed)) allowed = allowed.concat(ov.addAllowed);
+    if (Array.isArray(ov.removeAllowed)) allowed = allowed.filter(n => ov.removeAllowed.indexOf(n) < 0);
+  }
+  if (Array.isArray(ov.addBanned)) banned = banned.concat(ov.addBanned);
+  if (Array.isArray(ov.removeBanned)) banned = banned.filter(n => ov.removeBanned.indexOf(n) < 0);
+  allowed = Array.from(new Set(allowed)).filter(n => banned.indexOf(n) < 0);
+  banned = Array.from(new Set(banned));
+  return { allowed, banned };
+}
+
+// 锚点最终生效名单（优先级从高到低）：
+// ① 玩家锚点级覆盖 anchor.rosterOverride（锚点大编辑器 → 全屏名单窗，非空数组整体替换）
+// ② 玩家阶段级名单 anchor.allowedChars / bannedChars（锚点管理 → 阶段设定，任一非空即统一替换该阶段名单）
+// ③ 预设链：锚点自带 roster > 锚点 id 覆盖配置 > 阶段预设名单
+function wlEffectiveRoster(anchor){
+  try {
+    if (!anchor) return null;
+    let allowed = null, banned = null;
+    // ① 玩家锚点级覆盖（最高优先级）
+    const ov = anchor.rosterOverride;
+    if (ov && typeof ov === 'object') {
+      if (Array.isArray(ov.allowed) && ov.allowed.length) allowed = ov.allowed.slice();
+      if (Array.isArray(ov.banned) && ov.banned.length) banned = ov.banned.slice();
+    }
+    const phasePreset = wlPhaseRoster(anchor.phaseYear) || { allowed: [], banned: [] };
+    // ② 玩家阶段级名单：任一字段非空即整体替换（未填的字段沿用阶段预设）
+    const pA = String(anchor.allowedChars || '').trim();
+    const pB = String(anchor.bannedChars || '').trim();
+    if (pA || pB) {
+      if (allowed === null) allowed = pA ? wlParseRoleChars(pA) : phasePreset.allowed.slice();
+      if (banned === null) banned = pB ? wlParseRoleChars(pB) : phasePreset.banned.slice();
+    }
+    // ③ 预设链兜底
+    if (allowed === null || banned === null) {
+      let preset = null;
+      if (anchor.roster && Array.isArray(anchor.roster.banned)) {
+        preset = { allowed: (anchor.roster.allowed || []).slice(), banned: (anchor.roster.banned || []).slice() };
+      } else if (anchor.id && WL_ROLE_ROSTER.anchors[anchor.id]) {
+        preset = wlApplyAnchorOverride(wlPhaseRoster(anchor.phaseYear || 2008), WL_ROLE_ROSTER.anchors[anchor.id]);
+      } else {
+        preset = phasePreset;
+      }
+      if (allowed === null) allowed = preset.allowed.slice();
+      if (banned === null) banned = preset.banned.slice();
+    }
+    allowed = Array.from(new Set(allowed)).filter(n => banned.indexOf(n) < 0);
+    banned = Array.from(new Set(banned));
+    return { allowed: allowed, banned: banned };
+  } catch (e) { return null; }
+}
+
+// 为每个锚点生成独立名单预设（initOrGetAnchors 时写入，随存档持久化）
+function wlBuildAnchorRoster(year, anchorIdx){
+  return wlApplyAnchorOverride(wlPhaseRoster(year), (WL_ROLE_ROSTER.anchors || {})[('anc_' + year + '_' + anchorIdx)]);
+}
+
+// 只读获取主线世界线当前生效名单（不写 store，供 buildSystem 等无副作用调用）
+function wlActiveRosterSafe(){
+  try {
+    const s = store.state() || {};
+    let anchors = (Array.isArray(s.wl_anchors) && s.wl_anchors.length) ? s.wl_anchors : (store.get('wl_anchors', []) || []);
+    if (Array.isArray(anchors) && anchors.length) {
+      let cur = null;
+      const pid = wlPinnedId();
+      if (pid) cur = anchors.find(a => a && a.id === pid && !a.done) || null;
+      if (!cur) cur = anchors.find(a => a && !a.done) || anchors[anchors.length - 1] || null;
+      if (cur) return wlEffectiveRoster(cur);
+    }
+    const f = (typeof flags === 'function') ? flags() : null;
+    return wlPhaseRoster(f && f.year);
+  } catch (e) { return null; }
+}
+
+// 角色展示名
+function wlRoleDisplay(n){
+  if (WL_ROLE_DISPLAY[n]) return WL_ROLE_DISPLAY[n];
+  const c = (typeof WORLD !== 'undefined' && WORLD.cast) ? WORLD.cast[n] : null;
+  return c ? (n + '（' + c.en + '）') : String(n);
+}
+
+// 名单判定：内置原著角色走白名单制，玩家自定义联系人走黑名单制
+function wlRosterAllowsName(name, roster){
+  if (!roster) return true;
+  const key = String(name || '').trim();
+  if (!key) return false;
+  // 托尼·斯塔克是世界线核心灵魂，任何名单下都保留角色卡（人设另有 persona 深度注入）
+  if (wlCanonicalRoleName(key) === '托尼·斯塔克') return true;
+  const banned = roster.banned || [];
+  const allowed = roster.allowed || [];
+  const isKnown = Object.prototype.hasOwnProperty.call(WL_ROLE_DISPLAY, key)
+    || Object.prototype.hasOwnProperty.call(WL_ROLE_DETECT, key)
+    || ((typeof WORLD !== 'undefined' && WORLD.cast) && Object.prototype.hasOwnProperty.call(WORLD.cast, key));
+  if (banned.indexOf(key) >= 0) return false;
+  if (allowed.indexOf(key) >= 0) return true;
+  return !isKnown; // 内置角色不在允许名单 → 不注入；自定义联系人默认放行
+}
+
+// 双名单铁律文本：注入世界线系统提示词
+function wlRosterPromptBlock(roster, anchor){
+  if (!roster) return '';
+  const bannedNames = (roster.banned || []).map(wlRoleDisplay);
+  const allowedNames = (roster.allowed || []).map(wlRoleDisplay);
+  const phaseTxt = anchor && anchor.phaseTitle ? anchor.phaseTitle : '';
+  const anchorTxt = anchor && anchor.title ? '当前锚点「' + anchor.title + '」' : '';
+  return '\n【时间线角色名单约束 · ' + phaseTxt + (anchorTxt ? ' · ' + anchorTxt : '') + ' · 最高优先级铁律】\n' +
+'1. 【严禁出现的角色】以下角色在当前时间点尚未登场、已经离场或根本不认识托尼，绝对严禁其登场、出场、说话、发消息、打电话，或出现在现场、梦境与新闻画面中（至多以「未知传闻」一笔带过）：' + (bannedNames.join('、') || '（无）') + '。\n' +
+'   同时严禁他们的别名、代号、头衔、专属武器与战甲（如雷神之锤、振金盾牌、蛛丝、掌心炮以外的外星科技）出现在当前场景。\n' +
+'2. 【允许出场的角色】超出此名单的原著角色一律不得出现：' + (allowedNames.join('、') || '（无）') + '。\n' +
+'3. 【认知铁律】所有在场角色只具备当前时间点应有的认知与关系，不得知道、谈论、暗示未来才会发生的事件、科技、组织与人物。\n' +
+'4. 若剧情需要配角，只能使用符合当前年代的无名普通人（军官、医生、秘书、记者等）或上述允许名单内的角色。';
+}
+
+// 扫描文本中出现的违禁角色（保守匹配，规避「星期五=星期几」等误伤）
+function wlFindRosterViolations(text, roster){
+  const out = [];
+  if (!text || !roster || !Array.isArray(roster.banned)) return out;
+  const txt = String(text);
+  roster.banned.forEach(name => {
+    const pats = WL_ROLE_DETECT[name];
+    if (!Array.isArray(pats)) return;
+    for (let i = 0; i < pats.length; i++) {
+      try { if (pats[i].test(txt)) { out.push({ name: name, display: wlRoleDisplay(name) }); break; } } catch (e) {}
+    }
+  });
+  return out;
+}
+
+// 兜底机械净化：把违禁称呼替换为中性描述（仅在纠偏重试仍失败时使用）
+function wlSanitizeRosterViolations(text, roster){
+  let txt = String(text);
+  if (!roster || !Array.isArray(roster.banned)) return txt;
+  roster.banned.forEach(name => {
+    const pats = WL_ROLE_DETECT[name];
+    if (!Array.isArray(pats)) return;
+    pats.forEach(re => {
+      try {
+        const flags = re.flags.indexOf('g') >= 0 ? re.flags : re.flags + 'g';
+        txt = txt.replace(new RegExp(re.source, flags), function(m){ return /^[\x00-\x7F]+$/.test(m) ? 'the stranger' : '不速之客'; });
+      } catch (e) {}
+    });
+  });
+  return txt;
+}
+
+// 纠偏重试用的补充指令
+function wlRosterCorrectionRule(violations){
+  const names = violations.map(v => v.display).join('、');
+  return '\n【⚠️ 时间线角色名单纠偏 · 必须执行】上一版正文出现了当前时间点不存在的角色：' + names + '。重写时必须把他们完全删除，用符合当前年代的角色或无名配角替代；正文其余情节、情绪与节奏保持连贯自然，格式仍按原要求输出。';
+}
+
+/* ============================================================
+   名单可视化编辑（锚点管理器 · 玩家自定义增删）
+   · chip 标签盒子：flex-wrap 自动换行 + 限高滚动，绝不超出输入框
+   · 全屏大窗编辑器：角色库三态切换（允许 → 严禁 → 不设）、搜索、
+     自定义角色、一键恢复预设；阶段模式与锚点模式共用
+   ============================================================ */
+// 任意输入名 → 标准角色名（中英别名归一；未知名字原样保留视为自定义角色）
+function wlCanonicalRoleName(raw){
+  const key = String(raw || '').trim();
+  if (!key) return '';
+  if (Object.prototype.hasOwnProperty.call(WL_ROLE_DISPLAY, key)) return key;
+  if (typeof WORLD !== 'undefined' && WORLD.cast && Object.prototype.hasOwnProperty.call(WORLD.cast, key)) return key;
+  const clean = k => String(k || '').replace(/[\s·．._'"`´*#]/g, '').toLowerCase();
+  const ck = clean(key);
+  if (typeof CANONICAL_MCU_IDENTITIES !== 'undefined' && Array.isArray(CANONICAL_MCU_IDENTITIES)) {
+    for (const it of CANONICAL_MCU_IDENTITIES) {
+      if (clean(it.name) === ck || (it.aliases || []).some(a => clean(a) === ck)) return it.name;
+    }
+  }
+  return key;
+}
+
+// 逗号/顿号/换行分隔的角色字符串 → 规范名字数组
+function wlParseRoleChars(str){
+  const out = [];
+  String(str || '').split(/[,，、;；\n]/).map(s => s.trim()).filter(Boolean).forEach(n => {
+    const c = wlCanonicalRoleName(n);
+    if (c && out.indexOf(c) < 0) out.push(c);
+  });
+  return out;
+}
+
+// 全局一次性注入名单 chip 样式（多处视图共用）
+function wlEnsureRosterCss(){
+  if (document.getElementById('wl_roster_css')) return;
+  const st = document.createElement('style');
+  st.id = 'wl_roster_css';
+  st.textContent =
+    '.wl-chip-box{display:flex;flex-wrap:wrap;gap:4px;align-content:flex-start;background:var(--panel2,#171f2a);border:1px solid var(--line,#1e2a38);border-radius:12px;padding:6px 8px;min-height:40px;overflow-y:auto;cursor:default;box-sizing:border-box;width:100%}' +
+    '.wl-chip{display:inline-flex;align-items:center;gap:3px;font-size:10.5px;padding:2px 8px;border-radius:10px;border:1px solid var(--line,#1e2a38);line-height:1.55;word-break:break-word;max-width:100%;cursor:pointer;color:var(--text,#eaf4ff);user-select:none}' +
+    '.wl-chip.ok{color:var(--cyan,#35d0ff);border-color:rgba(53,208,255,.45);background:rgba(53,208,255,.08)}' +
+    '.wl-chip.ban{color:var(--red,#e23636);border-color:rgba(226,54,54,.45);background:rgba(226,54,54,.08)}' +
+    '.wl-chip b.x{cursor:pointer;font-weight:700;margin-left:3px;opacity:.75;font-style:normal}' +
+    '.wl-chip b.x:hover{opacity:1;color:var(--red,#e23636)}';
+  document.head.appendChild(st);
+}
+
+// 可视化 chip（withX = 带删除 ×）
+function wlRosterChipHtml(name, cls, withX){
+  return '<span class="wl-chip ' + (cls || '') + '" title="' + esc(wlRoleDisplay(name)) + '">' + esc(name) +
+    (withX ? '<b class="x" data-x="' + esc(name) + '">×</b>' : '') + '</span>';
+}
+
+// 全屏角色名单大窗编辑器（阶段模式 / 锚点模式共用）
+// opts: { title, year, allowed:[], banned:[], onSave(allowedArr, bannedArr) }
+function openRosterFullscreenEditor(opts){
+  opts = opts || {};
+  wlEnsureRosterCss();
+  const title = opts.title || '当前设定';
+  const year = Number(opts.year) || 0;
+  const preset = wlPhaseRoster(year) || { allowed: [], banned: [] };
+  let work = {
+    allowed: (Array.isArray(opts.allowed) ? opts.allowed : []).slice(),
+    banned: (Array.isArray(opts.banned) ? opts.banned : []).slice()
+  };
+  // 角色库：内置展示名 + 世界书 cast + 通讯录 + 当前名单里的自定义名
+  const pool = [];
+  const pushPool = n => { if (n && pool.indexOf(n) < 0) pool.push(n); };
+  Object.keys(WL_ROLE_DISPLAY).forEach(pushPool);
+  try { Object.keys(WORLD.cast).forEach(pushPool); } catch (e) {}
+  try { (store.contacts() || []).forEach(c => pushPool(c && c.name)); } catch (e) {}
+  work.allowed.forEach(pushPool);
+  work.banned.forEach(pushPool);
+
+  const fm = fullModal(`
+    <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px">
+      <h2 style="font-size:16px;margin:0;font-family:var(--font-serif);color:var(--text);display:flex;align-items:center;gap:6px">
+        <span>👥</span><span>时间线角色名单 · 全屏编辑</span>
+      </h2>
+      <button class="btn sm ghost" data-close style="padding:2px 10px;font-size:11px">关闭</button>
+    </div>
+    <div class="hint" style="font-size:11px;color:var(--muted);margin-bottom:10px;line-height:1.7">
+      📌 ${esc(title)}${year ? ' · ' + year + ' 年' : ''}<br>
+      👥 <b style="color:var(--cyan)">允许出现</b>＝白名单：只有名单内角色会注入角色卡并允许登场；<br>
+      🚫 <b style="color:var(--red)">严禁出现</b>＝黑名单：名单内角色不得登场，生成后仍会被自动检测过滤。
+    </div>
+    <div class="card" style="padding:10px;margin-bottom:10px">
+      <div class="row" style="gap:8px;flex-wrap:wrap">
+        <div class="field" style="flex:1;min-width:180px">
+          <label style="font-size:11px;font-weight:700">🔍 搜索角色库</label>
+          <input class="inp" id="wlre_search" placeholder="输入中 / 英文名过滤">
+        </div>
+        <div class="field" style="flex:1;min-width:180px">
+          <label style="font-size:11px;font-weight:700">➕ 自定义角色（加入允许名单）</label>
+          <div style="display:flex;gap:6px">
+            <input class="inp" id="wlre_custom" placeholder="任意原创 / 联系人名">
+            <button class="btn sm ghost" id="wlre_add" style="flex:0 0 64px">加入</button>
+          </div>
+        </div>
+      </div>
+    </div>
+    <div id="wlre_body" style="flex:1;min-height:0;overflow-y:auto;padding-right:2px"></div>
+    <div style="display:flex;gap:8px;margin-top:10px;flex-wrap:wrap">
+      <button class="btn ghost sm" id="wlre_reset" style="flex:1;min-width:120px">↺ 恢复${year ? ' ' + year + ' 年' : ''}预设名单</button>
+      <button class="btn ghost sm" data-close style="flex:1;min-width:90px">取消</button>
+      <button class="btn gold sm" id="wlre_save" style="flex:1.4;min-width:150px;font-weight:700">✓ 保存名单</button>
+    </div>
+  `);
+
+  const body = fm.querySelector('#wlre_body');
+  let searchKw = '';
+
+  const render = () => {
+    const kw = searchKw.trim().toLowerCase();
+    const lib = pool.filter(n => !kw ||
+      String(n).toLowerCase().indexOf(kw) >= 0 ||
+      String(wlRoleDisplay(n)).toLowerCase().indexOf(kw) >= 0);
+    body.innerHTML = `
+    <div class="row" style="gap:8px;margin-bottom:10px;flex-wrap:wrap">
+      <div class="card" style="flex:1;min-width:250px;padding:10px;border-left:3px solid var(--cyan);margin:0">
+        <div style="font-size:12px;font-weight:700;color:var(--cyan);margin-bottom:6px">👥 允许出现（${work.allowed.length}）· 点 × 移除</div>
+        <div class="wl-chip-box" style="max-height:118px">${work.allowed.length
+          ? work.allowed.map(n => wlRosterChipHtml(n, 'ok', true)).join('')
+          : '<span style="font-size:11px;color:var(--muted);align-self:center">（空 · 白名单不生效，内置角色默认放行）</span>'}</div>
+      </div>
+      <div class="card" style="flex:1;min-width:250px;padding:10px;border-left:3px solid var(--red);margin:0">
+        <div style="font-size:12px;font-weight:700;color:var(--red);margin-bottom:6px">🚫 严禁出现（${work.banned.length}）· 点 × 移除</div>
+        <div class="wl-chip-box" style="max-height:118px">${work.banned.length
+          ? work.banned.map(n => wlRosterChipHtml(n, 'ban', true)).join('')
+          : '<span style="font-size:11px;color:var(--muted);align-self:center">（空 · 不做硬性禁令）</span>'}</div>
+      </div>
+    </div>
+    <div class="card" style="padding:10px">
+      <div style="font-size:12px;font-weight:700;color:var(--text);margin-bottom:6px">📚 全角色库（${lib.length}）· 点击切换：允许 → 严禁 → 不设</div>
+      <div class="wl-chip-box" style="max-height:38vh">${lib.map(n => {
+        const st = work.allowed.indexOf(n) >= 0 ? 'ok' : (work.banned.indexOf(n) >= 0 ? 'ban' : '');
+        return '<span class="wl-chip ' + st + '" data-lib="' + esc(n) + '" title="' + esc(wlRoleDisplay(n)) + '">' + esc(n) + '</span>';
+      }).join('')}</div>
+    </div>`;
+    body.querySelectorAll('[data-x]').forEach(x => {
+      x.onclick = e => {
+        e.stopPropagation();
+        const n = x.dataset.x;
+        work.allowed = work.allowed.filter(v => v !== n);
+        work.banned = work.banned.filter(v => v !== n);
+        render();
+      };
+    });
+    body.querySelectorAll('[data-lib]').forEach(c => {
+      c.onclick = () => {
+        const n = c.dataset.lib;
+        if (work.allowed.indexOf(n) >= 0) { work.allowed = work.allowed.filter(v => v !== n); work.banned.push(n); }
+        else if (work.banned.indexOf(n) >= 0) { work.banned = work.banned.filter(v => v !== n); }
+        else { work.allowed.push(n); }
+        render();
+      };
+    });
+  };
+
+  fm.querySelector('#wlre_search').oninput = e => { searchKw = e.target.value; render(); };
+  fm.querySelector('#wlre_add').onclick = () => {
+    const inp = fm.querySelector('#wlre_custom');
+    const n = wlCanonicalRoleName(inp.value.trim());
+    if (!n) return toast('请输入角色名');
+    pushPool(n);
+    work.banned = work.banned.filter(v => v !== n);
+    if (work.allowed.indexOf(n) < 0) work.allowed.push(n);
+    inp.value = '';
+    render();
+  };
+  fm.querySelector('#wlre_reset').onclick = () => {
+    work = { allowed: preset.allowed.slice(), banned: preset.banned.slice() };
+    render();
+    toast('已恢复预设名单（尚未保存）');
+  };
+  fm.querySelector('#wlre_save').onclick = () => {
+    if (opts.onSave) opts.onSave(work.allowed.slice(), work.banned.slice());
+    fm.remove();
+    toast('✅ 角色名单已保存');
+  };
+  render();
+  return fm;
+}
+
+/* ============================================================
    蜘蛛侠式双层节奏控制 & 弹性 2~5 回合锚点推进引擎
    - MIN_BEAT_TURNS = 2（最少演满 2 回合收束）
    - MAX_BEAT_TURNS = 5（最多 5 个选项回合，第 5 回合玩家做出的选择必顺延触发下一锚点）
@@ -17271,6 +17822,13 @@ function mergeAnchorSnapById(base, snap) {
       phaseYear: o.phaseYear !== undefined ? o.phaseYear : a.phaseYear,
       curTurns: typeof o.curTurns === 'number' ? o.curTurns : a.curTurns,
       maxTurns: typeof o.maxTurns === 'number' ? o.maxTurns : a.maxTurns,
+      // 保留锚点级角色名单预设与玩家编辑名单（读档恢复时不丢失时间角色约束）
+      roster: (o.roster !== undefined) ? o.roster : a.roster,
+      rosterOverride: (o.rosterOverride !== undefined) ? o.rosterOverride : a.rosterOverride,
+      allowedChars: (o.allowedChars !== undefined) ? o.allowedChars : a.allowedChars,
+      bannedChars: (o.bannedChars !== undefined) ? o.bannedChars : a.bannedChars,
+      mustEvents: (o.mustEvents !== undefined) ? o.mustEvents : a.mustEvents,
+      pacing: (o.pacing !== undefined) ? o.pacing : a.pacing,
       done: typeof o.done === 'boolean' ? o.done : a.done
     };
   });
@@ -17350,6 +17908,8 @@ async function initOrGetAnchors() {
         title: a.title,
         desc: a.desc,
         isBlip: !!a.isBlip,
+        // 每个锚点独立的角色名单预设（严禁出现 / 允许出现），随存档持久化
+        roster: wlBuildAnchorRoster(stage.year, aIdx),
         curTurns: isDone ? (a.turns || 3) : 1,
         minTurns: MIN_BEAT_TURNS,
         maxTurns: Math.min(MAX_BEAT_TURNS, Math.max(MIN_BEAT_TURNS, a.turns || 4)),
@@ -17453,6 +18013,8 @@ function buildEventAnchorPrompt() {
 
   const justSwitchedAnchor = !!(s._justFinishedAnchorTitle);
   const trans = wlTransitionRule(s);
+  // 当前锚点生效的时间角色名单（严禁出现 / 允许出现）
+  const roleRoster = wlEffectiveRoster(cur);
 
   let turnPacingRule = '';
   // 核心防鬼打墙规则：若玩家选择就地深入余波，禁止AI复述前情或强行切出下一事件
@@ -17491,7 +18053,7 @@ ${mcuMovieFramework}
 【执行铁律】：
 1. 剧情推演必须严格遵循上述原著电影框架与宿命走向，大事件与核心冲突绝不偏移！
 2. 玩家的抉择与行动可以改变具体相处细节、对话台词、情感距离与局部事件的发展，但必须自然收束回大框架的主干节点！
-
+${roleRoster ? wlRosterPromptBlock(roleRoster, cur) : ''}
 【世界线结构化进度元数据（常数级记忆 · 严禁违背）】
 · 当前宏阶段：${cur.phaseTitle}（${cur.phaseDesc || ''}）
 · 阶段节奏参考：${cur.pacing || '按事件节拍自然推进。'}
@@ -17738,6 +18300,11 @@ function openAnchorManagerModal(onRefresh) {
   let editingPhaseTarget = null;
   let modalEl = null;
 
+  // 角色名单草稿（阶段设定 · 可视化增删，保存阶段时写入 allowedChars / bannedChars）
+  let rosterDraft = { allowed: [], banned: [] };
+  let rosterDraftKey = '';
+  wlEnsureRosterCss();
+
   const expandedPhases = new Set();
   phases.forEach((p) => {
     if (p.anchors && p.anchors.some(a => a.id === curAnchorId)) {
@@ -17830,6 +18397,12 @@ function openAnchorManagerModal(onRefresh) {
         const doneCount = anchorList.filter(a => a.done).length;
         const totalCount = anchorList.length;
         const hasCurrent = anchorList.some(a => a.id === curAnchorId);
+        // 阶段角色名单概览（在「✏ 设定」中可视化编辑）
+        let prRoster = null;
+        try {
+          const a0 = anchorList.find(a => a) || null;
+          prRoster = a0 ? wlEffectiveRoster(a0) : wlPhaseRoster(p.year);
+        } catch (e) { prRoster = null; }
 
         return `
         <div class="p-panel" data-phase-idx="${pIdx}">
@@ -17845,6 +18418,10 @@ function openAnchorManagerModal(onRefresh) {
                 </span>
               </div>
             </div>
+            ${prRoster ? `
+            <div style="font-size:10px;color:var(--muted);margin-top:4px;line-height:1.5" title="时间线角色名单：允许 / 严禁出场的角色数">
+              👥 允许 <b style="color:var(--cyan)">${prRoster.allowed.length}</b> 人 · 🚫 严禁 <b style="color:var(--red)">${prRoster.banned.length}</b> 人 · <span style="color:var(--cyan)">在「✏ 设定」中可视化编辑</span>
+            </div>` : ''}
             <div class="p-ops">
               <button class="p-btn-sm" data-edit-phase="${pIdx}" title="编辑阶段大纲与设置">✏ 设定</button>
               <button class="p-btn-sm" data-phase-move="up" data-p-idx="${pIdx}" ${pIdx===0?'disabled style="opacity:.3"':''} title="上移此大阶段">▲</button>
@@ -17947,6 +18524,15 @@ function openAnchorManagerModal(onRefresh) {
         }
         if (!targetAnchor) return;
 
+        // 锚点级角色名单（玩家覆盖，优先于所属阶段名单）
+        const effRoster = wlEffectiveRoster(targetAnchor);
+        const hasOverride = !!(targetAnchor.rosterOverride &&
+          ((targetAnchor.rosterOverride.allowed || []).length + (targetAnchor.rosterOverride.banned || []).length > 0));
+        const rosterPreviewHtml = (effRoster && ((effRoster.allowed || []).length || (effRoster.banned || []).length))
+          ? (effRoster.allowed || []).map(n => wlRosterChipHtml(n, 'ok', false)).join('') +
+            (effRoster.banned || []).map(n => wlRosterChipHtml(n, 'ban', false)).join('')
+          : '<span style="font-size:11px;color:var(--muted);align-self:center">（沿用所属阶段名单）</span>';
+
         const editModal = modal(`
           <h2 style="color:var(--cyan);font-size:16px;margin-top:0">✏ 编辑事件锚点剧情</h2>
           <div class="card">
@@ -17958,12 +18544,60 @@ function openAnchorManagerModal(onRefresh) {
               <label style="font-size:12px;font-weight:700;color:var(--text)">阶段/事件详细剧情设定（支持长文编写，AI 将严格按此生成）</label>
               <textarea class="inp" id="big_anc_desc" rows="10" style="font-family:var(--font-serif);font-size:13px;line-height:1.8;min-height:200px">${esc(targetAnchor.desc || '')}</textarea>
             </div>
+            <div class="field" style="margin-bottom:12px">
+              <label style="font-size:12px;font-weight:700;color:var(--text)">👥 锚点专属角色名单（可选 · 非空优先于所属阶段名单）</label>
+              <div class="wl-chip-box" id="big_anc_roster_box" style="max-height:84px">${rosterPreviewHtml}</div>
+              <div style="display:flex;gap:6px;margin-top:6px;flex-wrap:wrap">
+                <button class="btn sm ghost" id="big_anc_roster_edit" style="flex:1;min-width:150px;font-size:11px;color:var(--cyan);border-color:rgba(53,208,255,.4)">👥 全屏编辑锚点名单</button>
+                ${hasOverride ? '<button class="btn sm ghost" id="big_anc_roster_clear" style="flex:0 0 118px;font-size:11px;color:var(--red);border-color:rgba(226,54,54,.4)">✕ 清除锚点覆盖</button>' : ''}
+              </div>
+              <div class="hint" id="big_anc_roster_cnt" style="font-size:10px;margin-top:4px">当前生效：👥 允许 ${effRoster ? effRoster.allowed.length : 0} · 🚫 严禁 ${effRoster ? effRoster.banned.length : 0}（含阶段名单${hasOverride ? ' · 已启用锚点覆盖' : ''}）</div>
+            </div>
             <div class="row">
               <button class="btn gold sm" id="big_anc_save">✓ 确认修改</button>
               <button class="btn ghost sm" data-close>取消</button>
             </div>
           </div>
         `);
+
+        const roEditBtn = editModal.querySelector('#big_anc_roster_edit');
+        if (roEditBtn) roEditBtn.onclick = () => {
+          const curOv = targetAnchor.rosterOverride || {};
+          const baseAllowed = (curOv.allowed && curOv.allowed.length) ? curOv.allowed : ((effRoster && effRoster.allowed) || []);
+          const baseBanned = (curOv.banned && curOv.banned.length) ? curOv.banned : ((effRoster && effRoster.banned) || []);
+          openRosterFullscreenEditor({
+            title: '锚点「' + String(targetAnchor.title || '').slice(0, 18) + '」（' + String(targetAnchor.phaseTitle || '') + '）',
+            year: targetAnchor.phaseYear,
+            allowed: baseAllowed,
+            banned: baseBanned,
+            onSave: (a, b) => {
+              targetAnchor.rosterOverride = { allowed: a, banned: b };
+              syncPhasesNow();
+              refreshModalView();
+              // 同步刷新小窗里的预览与计数
+              const nr = wlEffectiveRoster(targetAnchor);
+              const box = editModal.querySelector('#big_anc_roster_box');
+              const cnt = editModal.querySelector('#big_anc_roster_cnt');
+              if (box) box.innerHTML = (nr && ((nr.allowed || []).length || (nr.banned || []).length))
+                ? (nr.allowed || []).map(n => wlRosterChipHtml(n, 'ok', false)).join('') + (nr.banned || []).map(n => wlRosterChipHtml(n, 'ban', false)).join('')
+                : '<span style="font-size:11px;color:var(--muted);align-self:center">（沿用所属阶段名单）</span>';
+              if (cnt) cnt.textContent = '当前生效：👥 允许 ' + (nr ? nr.allowed.length : 0) + ' · 🚫 严禁 ' + (nr ? nr.banned.length : 0) + '（含阶段名单 · 已启用锚点覆盖）';
+            }
+          });
+        };
+        const roClearBtn = editModal.querySelector('#big_anc_roster_clear');
+        if (roClearBtn) roClearBtn.onclick = () => {
+          delete targetAnchor.rosterOverride;
+          syncPhasesNow();
+          refreshModalView();
+          const nr = wlEffectiveRoster(targetAnchor);
+          const box = editModal.querySelector('#big_anc_roster_box');
+          if (box) box.innerHTML = (nr && ((nr.allowed || []).length || (nr.banned || []).length))
+            ? (nr.allowed || []).map(n => wlRosterChipHtml(n, 'ok', false)).join('') + (nr.banned || []).map(n => wlRosterChipHtml(n, 'ban', false)).join('')
+            : '<span style="font-size:11px;color:var(--muted);align-self:center">（沿用所属阶段名单）</span>';
+          roClearBtn.remove();
+          toast('已清除锚点名单覆盖，恢复按所属阶段名单执行');
+        };
 
         editModal.querySelector('#big_anc_save').onclick = () => {
           const nTitle = editModal.querySelector('#big_anc_title').value.trim();
@@ -18162,6 +18796,18 @@ function openAnchorManagerModal(onRefresh) {
       ? targetData.anchors.map(a => a.title).join('\n')
       : '开场·相遇\n冲突升级\n转折点\n高潮对决\n收束';
 
+    // 名单草稿：切换编辑对象时初始化一次——玩家编辑过则沿用其值，否则预填该年份的时间线预设
+    const draftKey = isEditMode ? ('obj:' + (targetData.id || '') + ':' + (targetData.name || '')) : 'new';
+    if (rosterDraftKey !== draftKey) {
+      rosterDraftKey = draftKey;
+      if (String(targetData.allowedChars || '').trim() || String(targetData.bannedChars || '').trim()) {
+        rosterDraft = { allowed: wlParseRoleChars(targetData.allowedChars), banned: wlParseRoleChars(targetData.bannedChars) };
+      } else {
+        const preset = wlPhaseRoster(targetData.year || flags().year) || { allowed: [], banned: [] };
+        rosterDraft = { allowed: preset.allowed.slice(), banned: preset.banned.slice() };
+      }
+    }
+
     return `
       <div style="max-height: 62vh; overflow-y: auto; padding: 2px 4px 10px">
         <div class="field" style="margin-bottom:10px">
@@ -18187,15 +18833,27 @@ function openAnchorManagerModal(onRefresh) {
           <textarea class="inp" id="ef_desc" rows="3" placeholder="这个阶段讲的是什么故事……">${esc(targetData.desc)}</textarea>
         </div>
 
-        <div class="row" style="gap:8px;margin-bottom:10px">
-          <div class="field" style="flex:1">
-            <label style="font-size:11.5px;font-weight:700;color:var(--cyan)">👥 允许出场角色</label>
-            <input class="inp" id="ef_allowed" value="${esc(targetData.allowedChars || '')}" placeholder="如：托尼、罗迪、哈皮（留空不限）">
+        <div class="row" style="gap:8px;margin-bottom:6px;flex-wrap:wrap">
+          <div class="field" style="flex:1;min-width:220px;margin-bottom:0">
+            <label style="font-size:11.5px;font-weight:700;color:var(--cyan)">👥 允许出场角色（${rosterDraft.allowed.length}）· 点 × 删除</label>
+            <div class="wl-chip-box" id="ef_allowed_box" style="max-height:104px">
+              ${rosterDraft.allowed.length ? rosterDraft.allowed.map(n => wlRosterChipHtml(n, 'ok', true)).join('')
+                : '<span style="font-size:11px;color:var(--muted);align-self:center">（空 · 白名单不生效，内置角色默认放行）</span>'}
+            </div>
           </div>
-          <div class="field" style="flex:1">
-            <label style="font-size:11.5px;font-weight:700;color:var(--red)">🚫 严禁出场角色</label>
-            <input class="inp" id="ef_banned" value="${esc(targetData.bannedChars || '')}" placeholder="如：小辣椒、奥创（本阶段不登场）">
+          <div class="field" style="flex:1;min-width:220px;margin-bottom:0">
+            <label style="font-size:11.5px;font-weight:700;color:var(--red)">🚫 严禁出场角色（${rosterDraft.banned.length}）· 点 × 删除</label>
+            <div class="wl-chip-box" id="ef_banned_box" style="max-height:104px">
+              ${rosterDraft.banned.length ? rosterDraft.banned.map(n => wlRosterChipHtml(n, 'ban', true)).join('')
+                : '<span style="font-size:11px;color:var(--muted);align-self:center">（空 · 不做硬性禁令）</span>'}
+            </div>
           </div>
+        </div>
+        <div style="display:flex;gap:8px;margin-bottom:6px;flex-wrap:wrap">
+          <button class="btn sm ghost" id="ef_roster_fs" style="flex:1;min-width:220px;border-color:rgba(53,208,255,.4);color:var(--cyan);font-size:11px;font-weight:700">👥 全屏编辑角色名单（增删 / 自定义 / 恢复预设）</button>
+        </div>
+        <div class="hint" style="font-size:10px;color:var(--muted);margin-bottom:10px;line-height:1.6">
+          💡 名单已预填该年份的时间线预设，可自由增删；保存阶段后，本阶段所有锚点统一按此名单执行（烁灭五年、时空劫持等锚点专属预设会被覆盖，如需保留请在单个锚点的编辑窗里单独设定锚点名单）。
         </div>
 
         <div class="field" style="margin-bottom:10px">
@@ -18221,7 +18879,32 @@ function openAnchorManagerModal(onRefresh) {
   };
 
   const bindEditPhaseEvents = (host) => {
-    host.querySelector('#ef_cancel').onclick = () => { currentView = 'list'; refreshModalView(); };
+    host.querySelector('#ef_cancel').onclick = () => { currentView = 'list'; rosterDraftKey = ''; refreshModalView(); };
+
+    // —— 可视化角色名单：chip 点 × 删除 + 全屏大窗编辑入口 ——
+    host.querySelectorAll('#ef_allowed_box .x, #ef_banned_box .x').forEach(x => {
+      x.onclick = e => {
+        e.stopPropagation();
+        const n = x.dataset.x;
+        rosterDraft.allowed = rosterDraft.allowed.filter(v => v !== n);
+        rosterDraft.banned = rosterDraft.banned.filter(v => v !== n);
+        refreshModalView();
+      };
+    });
+    const fsBtn = host.querySelector('#ef_roster_fs');
+    if (fsBtn) fsBtn.onclick = () => {
+      const nm = host.querySelector('#ef_name');
+      const yr = host.querySelector('#ef_year');
+      const isEdit = typeof editingPhaseTarget === 'object' && editingPhaseTarget !== null;
+      openRosterFullscreenEditor({
+        title: '阶段「' + ((nm && nm.value.trim()) || (isEdit ? editingPhaseTarget.name : '') || '未命名') + '」',
+        year: parseInt(yr && yr.value) || (isEdit ? editingPhaseTarget.year : 0) || flags().year,
+        allowed: rosterDraft.allowed,
+        banned: rosterDraft.banned,
+        onSave: (a, b) => { rosterDraft = { allowed: a, banned: b }; refreshModalView(); }
+      });
+    };
+
     host.querySelector('#ef_submit').onclick = () => {
       const name = host.querySelector('#ef_name').value.trim();
       const desc = host.querySelector('#ef_desc').value.trim();
@@ -18230,8 +18913,9 @@ function openAnchorManagerModal(onRefresh) {
       const year = parseInt(host.querySelector('#ef_year').value) || flags().year;
       const monthStart = parseInt(host.querySelector('#ef_m_start').value) || 1;
       const monthEnd = parseInt(host.querySelector('#ef_m_end').value) || 12;
-      const allowedChars = host.querySelector('#ef_allowed').value.trim();
-      const bannedChars = host.querySelector('#ef_banned').value.trim();
+      // 可视化名单草稿 → 序列化保存（顿号分隔，解析时自动归一中英别名）
+      const allowedChars = rosterDraft.allowed.join('、');
+      const bannedChars = rosterDraft.banned.join('、');
       const mustEvents = host.querySelector('#ef_must').value.trim();
       const pacing = host.querySelector('#ef_pacing').value.trim();
       const beatsLines = host.querySelector('#ef_beats').value.split('\n').map(l => l.trim()).filter(Boolean);
@@ -18270,6 +18954,7 @@ function openAnchorManagerModal(onRefresh) {
       }
 
       toast(isEditMode ? '阶段设置已全部保存' : '已插入新阶段');
+      rosterDraftKey = '';
       currentView = 'list';
       syncPhasesNow();
       refreshModalView();
@@ -18776,6 +19461,41 @@ ${userDirectRule}
 
           if (!f.pepperExists) {
             res = res.replace(/小辣椒/g, '公关部主管').replace(/佩珀·波茨/g, '法务部代表').replace(/佩珀/g, '秘书处').replace(/Pepper/gi, 'Assistant');
+          }
+
+          // —— 时间线角色名单硬校验（V1）：当前锚点 / 阶段「严禁出现」的角色绝不允许进入正文 ——
+          //    修复：2008 锚点出现雷神等跨时代角色。三步防线：检测 → 纠偏重试 → 机械净化。
+          const rosterGuard = wlEffectiveRoster(safeAnchor);
+          if (rosterGuard && Array.isArray(rosterGuard.banned) && rosterGuard.banned.length) {
+            let rosterViolations = wlFindRosterViolations(res, rosterGuard);
+            if (rosterViolations.length && st0) {
+              st0.innerHTML = `<div class="hint" style="line-height:1.8">
+                <div class="spin" style="display:inline-block;width:14px;height:14px;border-width:2px;vertical-align:middle;margin-right:6px"></div>
+                检测到不符合当前时间锚点的角色（${rosterViolations.map(v => esc(v.display)).join('、')}），正在按名单纠偏重写…
+              </div>`;
+            }
+            if (rosterViolations.length) {
+              // 第一步：带强纠偏指令重试一次（让模型自行删除违禁角色，保证行文自然）
+              try {
+                const guardSys = sys + wlRosterCorrectionRule(rosterViolations);
+                const guardUser = userPromptContent + '\n' + wlRosterCorrectionRule(rosterViolations);
+                let retryRes = await ai([{ role: 'user', content: guardUser }], guardSys, null, 'story', null);
+                if (retryRes && typeof retryRes === 'string' && retryRes.trim()) {
+                  retryRes = retryRes.replace(/^[\s\S]{0,200}?(?:世界线|人设|档案)已(?:载入|确认|同步).*?\n+/i, '')
+                                     .replace(/请回复[“"「]?开始[”"」]?.*$/gim, '')
+                                     .trim();
+                  if (retryRes && !wlFindRosterViolations(retryRes, rosterGuard).length) {
+                    res = retryRes;
+                  }
+                }
+              } catch (e) { /* 纠偏重试失败：走兜底机械净化 */ }
+            }
+            // 第二步：仍违例 → 机械替换违禁称呼并提示玩家（最后防线）
+            rosterViolations = wlFindRosterViolations(res, rosterGuard);
+            if (rosterViolations.length) {
+              res = wlSanitizeRosterViolations(res, rosterGuard);
+              toast('⏳ 时间线角色名单已生效：' + rosterViolations.map(v => v.display).join('、') + ' 不属于当前时间点，已被过滤');
+            }
           }
 
           // 蜘蛛侠机制：检测 AI 是否在 >=3 回合时回报了【锚点完成】，记录标记供玩家点选选项时触发流转
@@ -30952,7 +31672,7 @@ function renderSceneTimePicker(draft){
     <div id="tm_echo" class="tm-echo" role="status" aria-live="polite" data-mode="${mode}"></div>
     ${draft.extraHtml||''}
     <div class="tm-actions">
-      <button type="button" id="tm_lock_btn" class="tm-lock btn">⚡ 锁定时间点并开场</button>
+      <button type="button" id="tm_lock_btn" class="tm-lock btn">${draft.locked ? '🔒 ' + (draft.lockedLabel || '时间点已锁定') : (draft.lockLabel || '⚡ 锁定时间点并开场')}</button>
       <button type="button" id="tm_follow_btn" class="btn ghost sm" data-synced="${mode==='follow'&&year===f.year&&draft.eraId===f.era.id?'true':'false'}">⟳ 重新同步主线锚点</button>
     </div>
     <div id="tm_live" class="tm-sr" aria-live="polite"></div>
@@ -30996,8 +31716,12 @@ function bindSceneTimePicker(root,draft,onChange){
     return (y>=1900&&y<=2100)?{state:'valid',value:y}:{state:'invalid'};
   };
   // 锁定后任何时间点编辑都自动解锁
+  const lockBtnLabel=()=>draft.locked?'🔒 '+(draft.lockedLabel||'时间点已锁定'):(draft.lockLabel||'⚡ 锁定时间点并开场');
   const unlockIfLocked=()=>{
-    if(draft.locked){draft.locked=false;draft.lockedAt=0;toast('时间点已解锁，可重新设定');}
+    if(draft.locked){draft.locked=false;draft.lockedAt=0;toast('时间点已解锁，可重新设定');
+      if(lockBtn)lockBtn.textContent=lockBtnLabel();
+      if(lockBtn)lockBtn.classList.remove('is-locked');
+    }
   };
   const update=()=>{
     const n=readNum();
@@ -31172,6 +31896,77 @@ function dtCustomPlaces() { return store.get('dt_custom_places', []); }
 function dtSaveCustomPlaces(list) { store.set('dt_custom_places', list); }
 function dtAutoMsgOn() { return store.get('dt_auto_msg', true) !== false; }
 function dtSetAutoMsg(b) { store.set('dt_auto_msg', !!b); }
+
+/* ============================================================
+   约饭 · 具体日期 / 季节 / 节日 / 输出字数（v10.2）
+   ============================================================ */
+const DT_SEASONS = [
+  { k:'spring', name:'春', emoji:'🌸', months:[3,4,5],  desc:'微凉转暖、细雨与新芽、樱花与青草气息，一切轻盈复苏' },
+  { k:'summer', name:'夏', emoji:'☀️', months:[6,7,8],  desc:'白昼漫长、蝉鸣与晚风、冰饮与汗湿的指尖，燥热里藏着心动' },
+  { k:'autumn', name:'秋', emoji:'🍁', months:[9,10,11], desc:'金桂飘香、落叶微凉、暖色灯光与热汤的温存，适合靠近' },
+  { k:'winter', name:'冬', emoji:'❄️', months:[12,1,2],  desc:'呵气成霜、围巾与热可可、壁炉与初雪，寒冷催生一切拥抱的理由' }
+];
+function dtSeasonOf(month){
+  const m = Number(month);
+  if (!m || m < 1 || m > 12) return null;
+  return DT_SEASONS.find(s => s.months.includes(m)) || null;
+}
+function dtDaysInMonth(month, year){
+  const m = Number(month);
+  if (!m || m < 1 || m > 12) return 31;
+  const y = Number(year) || 2023;
+  return new Date(y, m, 0).getDate();
+}
+/* 命中节日：内置公历/农历近似映射 + 玩家自定义节日（复用日历 App 数据源） */
+function dtHolidayMatch(month, day, year){
+  const m = Number(month), d = Number(day);
+  if (!m || !d) return null;
+  const md = m + '-' + d;
+  try {
+    const all = holidaysForYear(Number(year) || 2023).concat(customHolidayEntries() || []);
+    const hits = (all || []).filter(h => h && h.md === md);
+    return hits.length ? hits : null;
+  } catch (e) { return null; }
+}
+function dtHolidayLabel(h){
+  if (!h) return '';
+  return (h.emoji || '🎊') + (h.cn || h.name || h.md);
+}
+/* 生成提示词用：具体日期 + 季节氛围铁律 + 节日特殊剧情铁律 */
+function dtDatePromptBlock(session){
+  try {
+    const sd = session && session.sceneDate;
+    if (!sd || !sd.month) return '';
+    const st = session.sceneTime || {};
+    const year = Number(st.customYear) || Number(st.year) || 2023;
+    const m = Number(sd.month), d = sd.day ? Number(sd.day) : null;
+    let out = `【具体日期设定】本场时间为 ${year} 年 ${m} 月${d ? (' ' + d + ' 日') : ''}。`;
+    const sea = dtSeasonOf(m);
+    if (sea) out += `当前为${sea.emoji}${sea.name}季（${sea.months.join('、')}月）。【季节氛围铁律】环境与剧情必须贴合${sea.name}季特征：${sea.desc}；着装、光线、餐点、气味与户外/室内氛围都要符合该季节，不得出现违和的季节元素。`;
+    const hits = dtHolidayMatch(m, d, year);
+    if (hits && hits.length) {
+      const names = hits.map(dtHolidayLabel).join('、');
+      out += `\n【节日特殊剧情铁律】本场恰逢：${names}！剧情必须自然融入该节日的专属元素（节日装饰、应景话题、小礼物、节日限定互动或仪式感桥段），让这一天与普通约会明显不同；融入要自然，严禁生硬报幕式庆祝。`;
+    }
+    return out + '\n';
+  } catch (e) { return ''; }
+}
+/* 约饭输出字数区间（预设 + 自定义） */
+const DT_WORD_PRESETS = [
+  { k:'mini',  emoji:'🍬', label:'小品',   min:300,  max:600  },
+  { k:'std',   emoji:'📖', label:'标准',   min:800,  max:1200 },
+  { k:'long',  emoji:'🕯️', label:'长篇沉浸', min:1500, max:2500 }
+];
+function dtWordRange(){
+  const v = store.get('dt_words', null);
+  if (v && typeof v === 'object' && v.min && v.max) return v;
+  return { min:800, max:1200, preset:'std' };
+}
+function setDtWordRange(r){
+  const min = Math.max(100, Math.min(6000, Math.round(+r.min || 800)));
+  const max = Math.max(min + 100, Math.min(6000, Math.round(+r.max || min + 400)));
+  store.set('dt_words', { min, max, preset: r.preset || 'custom' });
+}
 
 function dtGetAllPlaces() {
   const presets = datePlacesFor();
@@ -31355,6 +32150,16 @@ apps.dating = {
       };
     }
     if (typeof s.sceneBrief !== 'string') s.sceneBrief='';
+    // v10.2：具体日期（月/日）字段清洗与向下兼容
+    if (!s.sceneDate || typeof s.sceneDate !== 'object') {
+      s.sceneDate = { month: null, day: null };
+    } else {
+      s.sceneDate = {
+        month: (Number(s.sceneDate.month) >= 1 && Number(s.sceneDate.month) <= 12) ? Number(s.sceneDate.month) : null,
+        day: (Number(s.sceneDate.day) >= 1 && Number(s.sceneDate.day) <= 31) ? Number(s.sceneDate.day) : null
+      };
+      if (!s.sceneDate.month) s.sceneDate.day = null;
+    }
     return s;
   },
 
@@ -31429,8 +32234,33 @@ apps.dating = {
     // 场景时间/背景草稿只放在实例上，不落 localStorage；返回 setup 时仍在
     if (!self._dtSceneDraft || typeof self._dtSceneDraft !== 'object') self._dtSceneDraft = defaultSceneDraft();
     const dtDraft = self._dtSceneDraft;
+    if (dtDraft.month === undefined) { dtDraft.month = null; dtDraft.day = null; }
+    // v10.2.1：锁定按钮仅确认/锁定约会时间（不再开场）；开场唯一入口是底部「开始这场约会」
+    dtDraft.lockLabel = '⚡ 锁定新约会时间';
+    dtDraft.lockedLabel = '新约会时间已锁定';
+    // v10.2：具体日期（月/日）草稿、选项与季节/节日回显
+    const dtYear = Number(dtDraft.customYear) || Number(dtDraft.year) || f.year;
+    const monthOpts = '<option value="">🌈 跟随年份 · 不指定</option>' + Array.from({ length: 12 }, (_, i) => `<option value="${i + 1}" ${dtDraft.month === i + 1 ? 'selected' : ''}>${i + 1} 月</option>`).join('');
+    const dtDim = dtDraft.month ? dtDaysInMonth(dtDraft.month, dtYear) : 31;
+    const dayOpts = dtDraft.month
+      ? '<option value="">🌫 当月 · 不限日期</option>' + Array.from({ length: dtDim }, (_, i) => `<option value="${i + 1}" ${dtDraft.day === i + 1 ? 'selected' : ''}>${i + 1} 日</option>`).join('')
+      : '<option value="">— 先选月份 —</option>';
+    const dtSea = dtSeasonOf(dtDraft.month);
+    const dtFests = dtHolidayMatch(dtDraft.month, dtDraft.day, dtYear);
+    const dateEchoHtml = !dtDraft.month
+      ? '<span class="dt-date-neutral">未指定具体日期，剧情按时期与场所氛围自然演绎</span>'
+      : `${dtSea ? `<span class="dt-date-season">${dtSea.emoji} ${dtSea.name}季</span>` : ''}<span class="dt-date-neutral">${dtDraft.month} 月${dtDraft.day ? (' ' + dtDraft.day + ' 日') : ''} · 依当月季节氛围演绎</span>${dtFests ? dtFests.map(h => `<span class="dt-date-fest">${esc(dtHolidayLabel(h))}</span>`).join('') : '<span class="dt-date-neutral">当日无特殊节日</span>'}`;
     const dtSceneHtml = renderSceneTimePicker({ ...dtDraft, extraHtml: `
-      <div class="field" style="margin-top:10px">
+      <div class="dt-date-block">
+        <div class="dt-date-head">📅 具体日期 · 季节 · 节日</div>
+        <div class="dt-date-selects">
+          <select id="dt_month" class="inp" aria-label="约会月份">${monthOpts}</select>
+          <select id="dt_day" class="inp" aria-label="约会日期" ${dtDraft.month ? '' : 'disabled'}>${dayOpts}</select>
+        </div>
+        <div id="dt_date_echo" class="dt-date-echo">${dateEchoHtml}</div>
+        <div class="hint" style="font-size:10px;color:var(--muted);line-height:1.55;margin-top:6px">💡 选定月份后剧情贴合对应季节氛围；命中节日（含你在「日历」里自定义的节日）会触发专属节日剧情与限定互动。</div>
+      </div>
+      <div class="field" style="margin-top:11px">
         <label for="dt_scene_desc" style="display:block;font-size:var(--fs-sm);font-weight:700;color:var(--text);margin-bottom:4px">📝 本场专属背景（可选，完全按你写的来）</label>
         <div class="hint" style="font-size:10px;color:var(--muted);line-height:1.55;margin-bottom:5px">整场一次性设定；剧情页的（括号）纠偏只影响那一回合。优先级：单回合纠偏 &gt; 本场背景 &gt; 场所点位 &gt; 默认文风。</div>
         <textarea id="dt_scene_desc" class="inp" rows="3" maxlength="500" style="width:100%;font-size:var(--fs-sm);line-height:1.6" placeholder="例如：2014 年的雨夜，托尼刚从实验室出来，我们在瓦坎达使馆屋顶碰面……">${esc(dtDraft.brief || '')}</textarea>
@@ -31472,19 +32302,57 @@ apps.dating = {
     if (self.spotIdx >= displaySpots.length) self.spotIdx = 0;
     const curSpot = displaySpots[self.spotIdx] || displaySpots[0] || { name: '舒适一角', emoji: '🛋️' };
     const names = activeNames().filter(n => !isAI(n));
+    const wr = dtWordRange();
 
     v.innerHTML = `
       <style>
         .dt-grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 7px; margin-top: 8px; }
-        .dt-city-card {
-          background: var(--panel, #10151c); border: 1.5px solid var(--line, #1e2a38);
+        /* ===== v10.2 毛玻璃多色系卡片 ===== */
+        .dt-glass {
+          --dga: #35d0ff;
+          position: relative; border-radius: 16px; padding: 12px; margin-bottom: 12px;
+          background: linear-gradient(135deg, color-mix(in srgb, var(--dga) 12%, transparent), color-mix(in srgb, var(--dga) 4%, transparent) 55%, rgba(14, 19, 27, .32));
+          -webkit-backdrop-filter: blur(14px) saturate(1.4); backdrop-filter: blur(14px) saturate(1.4);
+          border: 1px solid color-mix(in srgb, var(--dga) 28%, transparent);
+          box-shadow: 0 10px 28px rgba(0, 0, 0, .30), inset 0 1px 0 color-mix(in srgb, #fff 12%, transparent);
+          overflow: hidden;
+        }
+        .dt-glass::before {
+          content: ""; position: absolute; inset: 0; border-radius: inherit; pointer-events: none;
+          background: radial-gradient(130% 70% at 88% -12%, color-mix(in srgb, var(--dga) 18%, transparent), transparent 62%);
+        }
+        .dt-glass > * { position: relative; }
+        .dt-g-cyan { --dga: #4cc9f0; }
+        .dt-g-gold { --dga: #ffcf8a; }
+        .dt-g-rose { --dga: #ff9ab8; }
+        .dt-g-violet { --dga: #b39df3; }
+        .dt-g-teal { --dga: #9fb6f0; }
+        .dt-g-ice { --dga: #7fe7c3; }
+        .dt-g-amber { --dga: #ffcf8a; }
+        .dt-sec-head { display: flex; align-items: center; gap: 6px; font-size: 12.5px; font-weight: 800; color: color-mix(in srgb, var(--dga) 65%, var(--text)); margin-bottom: 9px; letter-spacing: .4px; }
+        .dt-sec-head::after { content: ""; flex: 1; height: 1px; background: linear-gradient(90deg, color-mix(in srgb, var(--dga) 55%, transparent), transparent); }
+        /* 时间与背景玻璃卡内：tm 选择器本体透明化，融入毛玻璃 */
+        .dt-time-wrap .tm-card { background: transparent; border: none; padding: 0; margin-bottom: 0; }
+        .dt-time-wrap .tm-eyebrow { display: none; }
+        .dt-time-wrap .tm-actions { position: static; margin: 11px 0 0; padding: 10px 0 0; background: none; border-radius: 0; }
+        /* 城市卡：循环色系毛玻璃 */
+        .dt-city-card { --dgc: #4cc9f0;
+          background: linear-gradient(160deg, color-mix(in srgb, var(--dgc) 14%, transparent), rgba(14, 19, 27, .34));
+          -webkit-backdrop-filter: blur(8px) saturate(1.3); backdrop-filter: blur(8px) saturate(1.3);
+          border: 1.5px solid color-mix(in srgb, var(--dgc) 24%, transparent);
           border-radius: 12px; padding: 10px 4px 8px; text-align: center;
           cursor: pointer; transition: all .16s ease; display: flex; flex-direction: column;
           align-items: center; justify-content: flex-start; min-height: 126px; position: relative;
         }
+        .dt-city-card:nth-child(5n+1) { --dgc: #4cc9f0; }
+        .dt-city-card:nth-child(5n+2) { --dgc: #ff9ab8; }
+        .dt-city-card:nth-child(5n+3) { --dgc: #b39df3; }
+        .dt-city-card:nth-child(5n+4) { --dgc: #7fe7c3; }
+        .dt-city-card:nth-child(5n+5) { --dgc: #ffcf8a; }
         .dt-city-card.on {
-          border-color: #ff6b6b; background: rgba(255, 107, 107, 0.05);
-          box-shadow: 0 0 0 1px #ff6b6b, 0 4px 14px rgba(255, 107, 107, 0.15);
+          border-color: var(--dgc);
+          background: linear-gradient(160deg, color-mix(in srgb, var(--dgc) 26%, transparent), color-mix(in srgb, var(--dgc) 7%, transparent));
+          box-shadow: 0 0 0 1px var(--dgc), 0 5px 16px color-mix(in srgb, var(--dgc) 30%, transparent);
         }
         .dt-city-ico { font-size: 24px; margin-bottom: 4px; line-height: 1; }
         .dt-city-name { font-weight: 700; font-size: 11.5px; color: var(--text); line-height: 1.25; margin-bottom: 4px; word-break: break-all; }
@@ -31492,26 +32360,49 @@ apps.dating = {
         .dt-pin-badge { position: absolute; top: 3px; right: 3px; font-size: 8px; color: var(--gold); }
         .dt-spot-chip {
           display: inline-flex; align-items: center; gap: 4px; font-size: 11px;
-          padding: 5px 9px; border-radius: 8px; background: var(--panel2);
-          border: 1px solid var(--line); color: var(--text); margin: 0 4px 6px 0; cursor: pointer;
+          padding: 5px 9px; border-radius: 8px;
+          background: color-mix(in srgb, #7fe7c3 8%, transparent);
+          -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px);
+          border: 1px solid color-mix(in srgb, #7fe7c3 20%, transparent); color: var(--text); margin: 0 4px 6px 0; cursor: pointer; transition: .15s;
         }
         .dt-spot-chip.on {
-          border-color: var(--cyan); background: rgba(53, 208, 255, 0.12); color: var(--cyan); font-weight: 700;
+          border-color: #7fe7c3; background: color-mix(in srgb, #7fe7c3 16%, transparent); color: #5ecfa8; font-weight: 700;
+          box-shadow: 0 3px 12px color-mix(in srgb, #7fe7c3 25%, transparent);
         }
         .dt-home-owner-btn {
           display: inline-flex; align-items: center; gap: 5px; font-size: 11.5px;
           padding: 6px 11px; border-radius: 10px; border: 1.5px solid var(--line);
-          background: var(--panel); color: var(--text); cursor: pointer; transition: .15s;
+          background: color-mix(in srgb, #f5b942 5%, transparent); color: var(--text); cursor: pointer; transition: .15s;
         }
         .dt-home-owner-btn.on {
-          border-color: var(--gold); background: rgba(245, 185, 66, 0.12); color: var(--gold); font-weight: 700;
+          border-color: var(--gold); background: color-mix(in srgb, var(--gold) 14%, transparent); color: var(--gold); font-weight: 700;
         }
-        .dt-seg { display:flex; gap:6px; margin-bottom:10px; }
-        .dt-seg button { flex:1; min-height:44px; border:1px solid var(--line); background:var(--panel2); color:var(--muted); border-radius:10px; font-size:12px; cursor:pointer; }
-        .dt-seg button.on { border-color:var(--cyan); background:color-mix(in srgb,var(--cyan) 14%,transparent); color:var(--cyan); font-weight:700; }
-        .dt-pane.hidden { display:none; }
         .dt-peer-pulse { animation: dtPeerPulse 1.1s ease 2; }
         @keyframes dtPeerPulse { 0%,100%{box-shadow:0 0 0 0 transparent} 50%{box-shadow:0 0 0 3px var(--gold),0 0 18px var(--gold)} }
+        /* ===== v10.2 具体日期 / 季节 / 节日 ===== */
+        .dt-date-block { margin-top: 12px; padding: 10px 11px; border-radius: 12px; border: 1px dashed color-mix(in srgb, var(--gold) 38%, transparent); background: color-mix(in srgb, var(--gold) 5%, transparent); }
+        .dt-date-head { font-size: 11.5px; font-weight: 800; color: var(--gold); margin-bottom: 8px; letter-spacing: .4px; }
+        .dt-date-selects { display: flex; gap: 8px; }
+        .dt-date-selects .inp { flex: 1; min-height: 42px; }
+        .dt-date-echo { margin-top: 8px; font-size: 11px; color: var(--muted); line-height: 1.7; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+        .dt-date-season { display: inline-flex; align-items: center; gap: 3px; padding: 3px 9px; border-radius: 9px; font-weight: 700; font-size: 10.5px; color: var(--cyan); background: color-mix(in srgb, var(--cyan) 12%, transparent); border: 1px solid color-mix(in srgb, var(--cyan) 30%, transparent); }
+        .dt-date-fest { display: inline-flex; align-items: center; gap: 3px; padding: 3px 9px; border-radius: 9px; font-weight: 700; font-size: 10.5px; color: #ff9ab8; background: color-mix(in srgb, #ff9ab8 12%, transparent); border: 1px solid color-mix(in srgb, #ff9ab8 32%, transparent); }
+        .dt-date-neutral { font-size: 10.5px; }
+        /* ===== v10.2 输出字数区间 ===== */
+        .dt-w-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 7px; }
+        .dt-w-chip { min-height: 58px; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; border: 1px solid color-mix(in srgb, var(--gold) 25%, transparent); border-radius: 12px; background: color-mix(in srgb, var(--gold) 5%, transparent); color: var(--text); cursor: pointer; transition: .15s; padding: 6px 4px; }
+        .dt-w-chip .dt-w-emoji { font-size: 16px; line-height: 1; }
+        .dt-w-chip .dt-w-name { font-size: 11.5px; font-weight: 700; }
+        .dt-w-chip small { font-size: 9px; color: var(--muted); font-family: var(--font-mono); }
+        .dt-w-chip.on { border-color: var(--gold); background: color-mix(in srgb, var(--gold) 16%, transparent); color: var(--gold); box-shadow: 0 4px 14px color-mix(in srgb, var(--gold) 22%, transparent); }
+        .dt-w-chip.on small { color: var(--gold); }
+        .dt-w-custom { display: flex; align-items: center; gap: 7px; margin-top: 9px; flex-wrap: wrap; }
+        .dt-w-lab { font-size: 11px; font-weight: 700; color: var(--gold); }
+        .dt-w-custom input { width: 76px; padding: 6px 8px; font-family: var(--font-mono); font-size: 12.5px; color: var(--gold); text-align: center; background: rgba(16, 21, 28, .42); border: 1px solid var(--line); border-radius: 9px; min-height: 40px; -webkit-backdrop-filter: blur(6px); backdrop-filter: blur(6px); }
+        .dt-w-tilde { color: var(--muted); }
+        .dt-w-unit { font-size: 10.5px; color: var(--muted); }
+        /* 启动键：暖调珊瑚金渐变（唯一开场入口，视觉层级最高） */
+        #dt_start_btn { background: linear-gradient(135deg, #ffd9a0, #ff9e6d); color: #2b1808; border: none; box-shadow: 0 8px 22px rgba(255, 158, 109, .35), inset 0 1px 0 rgba(255, 255, 255, .55); border-radius: 12px; }
         @media (prefers-reduced-motion:reduce){.dt-peer-pulse{animation:none}}
       </style>
 
@@ -31536,71 +32427,15 @@ apps.dating = {
               <button class="btn ghost sm" id="dt_live_drop" style="flex:0 0 86px;color:var(--red)">放弃本场</button>
             </div>
           </div>` : ''}
-        <!-- 场景配置 / 时间与背景 分段切换 -->
-        <div class="dt-seg" role="tablist" aria-label="约饭配置分区">
-          <button type="button" role="tab" class="${self._dtSeg !== 'time' ? 'on' : ''}" data-dt-seg="scene" aria-selected="${self._dtSeg !== 'time'}">🎬 场景配置</button>
-          <button type="button" role="tab" class="${self._dtSeg === 'time' ? 'on' : ''}" data-dt-seg="time" aria-selected="${self._dtSeg === 'time'}">⏱ 时间与背景</button>
-        </div>
-        <div class="dt-pane ${self._dtSeg === 'time' ? '' : 'hidden'}" data-dt-pane="time">
+        <!-- v10.2：时间与背景 / 场景配置合并为同一栏目 · 单栏流式 · 毛玻璃多色系 -->
+        <div class="dt-glass dt-g-cyan dt-time-wrap">
+          <div class="dt-sec-head"><span>⏱</span><span>时间与背景 · 日期</span></div>
           ${dtSceneHtml}
         </div>
-        <div class="dt-pane ${self._dtSeg === 'time' ? 'hidden' : ''}" data-dt-pane="scene">
-        <!-- 自动消息开关 -->
-        <div class="card" style="padding: 10px 12px; margin-bottom: 10px; border-radius: 12px">
-          <div style="display: flex; align-items: center; justify-content: space-between">
-            <div style="display: flex; align-items: center; gap: 6px">
-              <span style="font-size: 15px">💬</span>
-              <div>
-                <div style="font-size: 12.5px; font-weight: 700; color: var(--text)">约饭结束后自动消息</div>
-                <div style="font-size: 10px; color: var(--muted)">关闭后，约会结束时同行人不会主动发来回味短信</div>
-              </div>
-            </div>
-            <label class="switch" style="flex-shrink: 0">
-              <input type="checkbox" id="dt_auto_msg_cb" ${dtAutoMsgOn() ? 'checked' : ''}>
-              <span class="slider"></span>
-            </label>
-          </div>
-        </div>
-
-<!-- v10.0 狗仔抓拍开关 -->
-<div class="card" style="padding:10px 12px;margin-bottom:10px;border-radius:12px">
-  <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
-    <div style="display:flex;align-items:center;gap:6px">
-      <span style="font-size:15px">📸</span>
-      <div>
-        <div style="font-size:12.5px;font-weight:700;color:var(--text)">狗仔抓拍概率</div>
-        <div style="font-size:10px;color:var(--muted)">公共场所约会结束后，有几率被偷拍上报纸或推特</div>
-      </div>
-    </div>
-    <b id="dt_pap_val" style="color:var(--gold);font-family:var(--font-mono);font-size:13px">${store.get('dt_paparazzi_chance',30)}%</b>
-  </div>
-  <input type="range" id="dt_pap_slider" min="0" max="100" step="5" value="${store.get('dt_paparazzi_chance',30)}" style="width:100%;accent-color:var(--gold)">
-</div>
-
-        ${session ? `
-          <div class="card" style="border-color: var(--gold); padding: 11px; margin-bottom: 10px">
-            <div style="display:flex; justify-content:space-between; align-items:center">
-              <b style="color:var(--gold); font-size:12.5px">◉ 进行中的约会</b>
-              <span class="tag gold" style="font-size:9.5px">第 ${session.turn || 1} 回合</span>
-            </div>
-            <div class="hint" style="margin:4px 0 8px; font-size:11.5px">
-              ${esc(session.emoji || '🍷')} ${esc(session.place)} · ${esc(session.spot)}（同行：${esc((session.people || []).join('、'))}）
-            </div>
-            <div class="row">
-              <button class="btn gold sm" id="dt_resume" style="flex:1">▶ 继续这场约会</button>
-              <button class="btn ghost sm" id="dt_abandon" style="flex:0 0 76px">放弃本场</button>
-            </div>
-          </div>
-        ` : ''}
 
         <!-- 城市选择 -->
-        <div class="card" style="padding: 11px; margin-bottom: 10px">
-          <div style="display: flex; justify-content: space-between; align-items: center">
-            <div style="font-size: 12px; font-weight: 700; color: var(--text); display: flex; align-items: center; gap: 4px">
-              <span>📍</span> <span>选择城市与聚落</span>
-            </div>
-            <button class="btn ghost sm" id="dt_add_city_btn" style="padding: 2px 7px; font-size: 10.5px">＋ 新增城市</button>
-          </div>
+        <div class="dt-glass dt-g-violet">
+          <div class="dt-sec-head"><span>📍</span><span>选择城市与聚落</span><button class="btn ghost sm" id="dt_add_city_btn" style="padding:2px 7px;font-size:10.5px;margin-left:auto">＋ 新增城市</button></div>
 
           <div class="dt-grid-4">
             ${allPlaces.map(p => `
@@ -31615,16 +32450,11 @@ apps.dating = {
         </div>
 
         <!-- 场所点位与家的归属切换 -->
-        <div class="card" style="padding: 11px; margin-bottom: 10px">
-          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px">
-            <div>
-              <b style="font-size: 12.5px">${curCity.emoji || '📍'} ${esc(displayPlaceTitle)}</b>
-              <span class="hint" style="font-size: 10.5px; margin-left: 4px">(${displaySpots.length} 个点位)</span>
-            </div>
-            <div style="display: flex; gap: 4px">
-              <button class="btn ghost sm" id="dt_pin_city_btn" style="padding: 2px 6px; font-size: 10.5px">${curCity.pinned ? '取消置顶' : '📌 置顶城市'}</button>
-              ${self.cityKey !== 'home' ? `<button class="btn ghost sm" id="dt_add_spot_btn" style="padding: 2px 6px; font-size: 10.5px">＋ 在此城加点</button>` : ''}
-            </div>
+        <div class="dt-glass dt-g-ice">
+          <div class="dt-sec-head"><span>${curCity.emoji || '📍'}</span><span>${esc(displayPlaceTitle)}</span><span class="hint" style="font-size:10px;margin-left:4px;font-weight:400">(${displaySpots.length} 个点位)</span></div>
+          <div style="display: flex; justify-content: flex-end; gap: 4px; margin-bottom: 8px">
+            <button class="btn ghost sm" id="dt_pin_city_btn" style="padding: 2px 6px; font-size: 10.5px">${curCity.pinned ? '取消置顶' : '📌 置顶城市'}</button>
+            ${self.cityKey !== 'home' ? `<button class="btn ghost sm" id="dt_add_spot_btn" style="padding: 2px 6px; font-size: 10.5px">＋ 在此城加点</button>` : ''}
           </div>
 
           ${self.cityKey === 'home' ? `
@@ -31642,7 +32472,7 @@ apps.dating = {
                   </button>
                 `).join('')}
               </div>
-              ${!self.people.length ? `<div class="hint" style="font-size: 10px; color: var(--muted); margin-top: 5px">💡 提示：在下方勾选同行伙伴后，可随时切换到该伙伴的家！</div>` : ''}
+              ${!self.people.length ? `<div class="hint" style="font-size: 10px; color: var(--muted); margin-top: 5px">💡 提示：勾选同行伙伴后，可随时切换到该伙伴的家！</div>` : ''}
             </div>
           ` : ''}
 
@@ -31661,10 +32491,8 @@ apps.dating = {
         </div>
 
         <!-- 邀约伙伴 -->
-        <div class="card" id="dt_peer_card" style="padding: 11px; margin-bottom: 12px">
-          <div style="font-size: 12px; font-weight: 700; color: var(--text); margin-bottom: 6px">
-            👥 邀约同行伙伴（可多选）
-          </div>
+        <div class="dt-glass dt-g-rose" id="dt_peer_card">
+          <div class="dt-sec-head"><span>👥</span><span>邀约同行伙伴（可多选）</span></div>
           <div style="display: flex; flex-wrap: wrap; gap: 5px">
             ${names.map(n => `
               <span class="chip ${self.people.includes(n) ? 'on' : ''}" data-dt-peer="${esc(n)}">
@@ -31677,27 +32505,102 @@ apps.dating = {
           </div>
         </div>
 
+        <!-- v10.2 输出字数区间（预设 / 自定义） -->
+        <div class="dt-glass dt-g-gold" id="dt_word_card">
+          <div class="dt-sec-head"><span>✍️</span><span>输出字数区间</span></div>
+          <div class="dt-w-chips">
+            ${DT_WORD_PRESETS.map(pw => `
+              <button type="button" class="dt-w-chip ${wr.preset === pw.k ? 'on' : ''}" data-dt-word="${pw.k}">
+                <span class="dt-w-emoji">${pw.emoji}</span><span class="dt-w-name">${pw.label}</span><small>${pw.min}~${pw.max} 字</small>
+              </button>
+            `).join('')}
+          </div>
+          <div class="dt-w-custom">
+            <span class="dt-w-lab">✏️ 自定义</span>
+            <input id="dt_w_min" type="number" min="100" max="6000" step="50" inputmode="numeric" value="${wr.preset === 'custom' ? wr.min : ''}" placeholder="最短" aria-label="自定义最短字数">
+            <span class="dt-w-tilde">~</span>
+            <input id="dt_w_max" type="number" min="200" max="6000" step="50" inputmode="numeric" value="${wr.preset === 'custom' ? wr.max : ''}" placeholder="最长" aria-label="自定义最长字数">
+            <span class="dt-w-unit">字</span>
+          </div>
+          <div class="hint" style="font-size: 10.5px; margin-top: 7px">当前生效：每幕正文 <b style="color: var(--gold)">${wr.min}~${wr.max}</b> 字（可选预设或自定义区间）</div>
+        </div>
+
+        <!-- 约会偏好（自动消息 + 狗仔抓拍） -->
+        <div class="dt-glass dt-g-teal">
+          <div class="dt-sec-head"><span>⚙️</span><span>约会偏好</span></div>
+          <div style="display: flex; align-items: center; justify-content: space-between">
+            <div style="display: flex; align-items: center; gap: 6px">
+              <span style="font-size: 15px">💬</span>
+              <div>
+                <div style="font-size: 12.5px; font-weight: 700; color: var(--text)">约饭结束后自动消息</div>
+                <div style="font-size: 10px; color: var(--muted)">关闭后，约会结束时同行人不会主动发来回味短信</div>
+              </div>
+            </div>
+            <label class="switch" style="flex-shrink: 0">
+              <input type="checkbox" id="dt_auto_msg_cb" ${dtAutoMsgOn() ? 'checked' : ''}>
+              <span class="slider"></span>
+            </label>
+          </div>
+          <div style="height:1px;background:var(--line);opacity:.55;margin:10px 0"></div>
+          <div style="display:flex;align-items:center;justify-content:space-between;margin-bottom:6px">
+            <div style="display:flex;align-items:center;gap:6px">
+              <span style="font-size:15px">📸</span>
+              <div>
+                <div style="font-size:12.5px;font-weight:700;color:var(--text)">狗仔抓拍概率</div>
+                <div style="font-size:10px;color:var(--muted)">公共场所约会结束后，有几率被偷拍上报纸或推特</div>
+              </div>
+            </div>
+            <b id="dt_pap_val" style="color:var(--gold);font-family:var(--font-mono);font-size:13px">${store.get('dt_paparazzi_chance',30)}%</b>
+          </div>
+          <input type="range" id="dt_pap_slider" min="0" max="100" step="5" value="${store.get('dt_paparazzi_chance',30)}" style="width:100%;accent-color:var(--gold)">
+        </div>
+
         <!-- 启动按键 -->
         <div class="row" style="gap: 8px; margin-bottom: 12px">
           <button class="btn gold" id="dt_start_btn" style="flex: 1; font-weight: 700">▶ 开始这场约会</button>
           <button class="btn ghost sm" id="dt_hist_btn" style="flex: 0 0 85px">📜 约饭记录</button>
         </div>
-        </div>
       </div>
     `;
 
-    // 分段切换：只切 class，不整页 render，避免丢失正在输入的内容
-    const switchSeg = to => {
-      self._dtSeg = to;
-      v.querySelectorAll('[data-dt-seg]').forEach(b => {
-        const on = b.dataset.dtSeg === to;
-        b.classList.toggle('on', on);
-        b.setAttribute('aria-selected', on ? 'true' : 'false');
-      });
-      v.querySelectorAll('[data-dt-pane]').forEach(p => p.classList.toggle('hidden', p.dataset.dtPane !== to));
-    };
-    v.querySelectorAll('[data-dt-seg]').forEach(btn => { btn.onclick = () => switchSeg(btn.dataset.dtSeg); });
     bindSceneTimePicker(v, dtDraft, () => { self._dtSceneDraft = dtDraft; });
+
+    // v10.2：具体日期（月/日）选择 —— 草稿保存在实例上，重渲染不丢失
+    const dtMonthSel = v.querySelector('#dt_month');
+    const dtDaySel = v.querySelector('#dt_day');
+    if (dtMonthSel) dtMonthSel.onchange = () => {
+      dtDraft.month = Number(dtMonthSel.value) || null;
+      if (!dtDraft.month) dtDraft.day = null;
+      else if (dtDraft.day && dtDraft.day > dtDaysInMonth(dtDraft.month, Number(dtDraft.customYear) || Number(dtDraft.year) || f.year)) dtDraft.day = null;
+      self._dtSceneDraft = dtDraft;
+      self.render(v);
+    };
+    if (dtDaySel) dtDaySel.onchange = () => {
+      dtDraft.day = Number(dtDaySel.value) || null;
+      self._dtSceneDraft = dtDraft;
+      self.render(v);
+    };
+
+    // v10.2：输出字数区间（预设 + 自定义）
+    v.querySelectorAll('[data-dt-word]').forEach(chip => {
+      chip.onclick = () => {
+        const preset = DT_WORD_PRESETS.find(x => x.k === chip.dataset.dtWord);
+        if (preset) setDtWordRange({ min: preset.min, max: preset.max, preset: preset.k });
+        self.render(v);
+      };
+    });
+    const bindWordInput = (el, key) => {
+      if (!el) return;
+      el.onchange = () => {
+        const val = parseInt(el.value, 10);
+        if (!val || val < 100) { toast('字数需不小于 100'); self.render(v); return; }
+        const cur = dtWordRange();
+        setDtWordRange(key === 'min' ? { min: val, max: cur.max, preset: 'custom' } : { min: cur.min, max: val, preset: 'custom' });
+        self.render(v);
+      };
+    };
+    bindWordInput(v.querySelector('#dt_w_min'), 'min');
+    bindWordInput(v.querySelector('#dt_w_max'), 'max');
 
     // v9.8：进行中约会留痕卡交互（继续 / 放弃，放弃需二次确认且明确后果）
     const liveResume = v.querySelector('#dt_live_resume');
@@ -31848,9 +32751,11 @@ if (papSlider) papSlider.oninput = e => {
     const startDate = () => {
       if (!self.people.length) {
         toast('请至少勾选一位同行伙伴');
-        switchSeg('scene');
         const pc = v.querySelector('#dt_peer_card');
-        if (pc) { pc.classList.remove('dt-peer-pulse'); void pc.offsetWidth; pc.classList.add('dt-peer-pulse'); }
+        if (pc) {
+          pc.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          pc.classList.remove('dt-peer-pulse'); void pc.offsetWidth; pc.classList.add('dt-peer-pulse');
+        }
         return;
       }
       const finalPlaceName = self.cityKey === 'home' ? displayPlaceTitle : curCity.name;
@@ -31867,6 +32772,7 @@ if (papSlider) papSlider.oninput = e => {
         _turnStories: [],
         time: nowTime(),
         sceneTime: draftToSceneTime(dtDraft),
+        sceneDate: { month: dtDraft.month ? Number(dtDraft.month) : null, day: (dtDraft.month && dtDraft.day) ? Number(dtDraft.day) : null },
         sceneBrief: dtDraft.brief || ''
       };
       store.set('dateSession', newSession);
@@ -31876,10 +32782,25 @@ if (papSlider) papSlider.oninput = e => {
     v.querySelector('#dt_start_btn').onclick = startDate;
     const tmLock = v.querySelector('#tm_lock_btn');
     if (tmLock) tmLock.onclick = () => {
+      // 已锁定 → 点击解锁
+      if (dtDraft.locked) {
+        dtDraft.locked = false;
+        dtDraft.lockedAt = 0;
+        self._dtSceneDraft = dtDraft;
+        tmLock.textContent = '⚡ 锁定新约会时间';
+        tmLock.classList.remove('is-locked');
+        toast('已解锁，可重新设定约会时间');
+        return;
+      }
+      // 未锁定 → 确认并锁定本场约会时间（不开场，开场走底部「开始这场约会」）
       dtDraft.locked = true;
       dtDraft.lockedAt = Date.now();
       self._dtSceneDraft = dtDraft;
-      startDate();
+      tmLock.textContent = '🔒 ' + (dtDraft.lockedLabel || '新约会时间已锁定');
+      tmLock.classList.add('is-locked');
+      const lockYear = Number(dtDraft.customYear) || Number(dtDraft.year) || f.year;
+      const eff = sceneEraById(dtDraft.eraId, lockYear);
+      toast(`✅ 约会时间已锁定：${lockYear} 年 · ${tmEraShort(eff)}${dtDraft.month ? (' · ' + dtDraft.month + ' 月' + (dtDraft.day ? (dtDraft.day + ' 日') : '')) : ''}；点击底部「开始这场约会」正式开场`);
     };
 
     const resumeBtn = v.querySelector('#dt_resume');
@@ -31920,7 +32841,7 @@ if (papSlider) papSlider.oninput = e => {
               <div style="font-family:var(--font-serif);font-size:14px;font-weight:700;margin-top:2px;color:var(--text)">
                 ${esc(session.spot)}
               </div>
-              <div class="hint" style="font-size:10.5px;margin-top:1px">同行人：<b>${esc((session.people || []).join('、'))}</b>${session.sceneTime && session.sceneTime.mode === 'free' ? `<span class="tag gold" style="font-size:9.5px;margin-left:5px">独立场景 · ${Number(session.sceneTime.customYear) || session.sceneTime.year}</span>` : ''}</div>
+              <div class="hint" style="font-size:10.5px;margin-top:1px">同行人：<b>${esc((session.people || []).join('、'))}</b>${session.sceneTime && session.sceneTime.mode === 'free' ? `<span class="tag gold" style="font-size:9.5px;margin-left:5px">独立场景 · ${Number(session.sceneTime.customYear) || session.sceneTime.year}</span>` : ''}${session.sceneDate && session.sceneDate.month ? `<span class="tag" style="font-size:9.5px;margin-left:5px">${(dtSeasonOf(session.sceneDate.month) || {}).emoji || '📅'} ${session.sceneDate.month} 月${session.sceneDate.day ? (' ' + session.sceneDate.day + ' 日') : ''}</span>` : ''}${dtHolidayMatch(session.sceneDate && session.sceneDate.month, session.sceneDate && session.sceneDate.day, Number(session.sceneTime && (session.sceneTime.customYear || session.sceneTime.year)) || 2023) ? `<span class="tag gold" style="font-size:9.5px;margin-left:5px">${dtHolidayMatch(session.sceneDate.month, session.sceneDate.day, Number(session.sceneTime && (session.sceneTime.customYear || session.sceneTime.year)) || 2023).map(dtHolidayLabel).join('、')}</span>` : ''}</div>
             </div>
             <div style="font-size:22px;flex-shrink:0">${session.emoji || '🍷'}</div>
           </div>
@@ -32137,11 +33058,12 @@ if (papSlider) papSlider.oninput = e => {
           const sys = buildSystem('scene', `这是一场在【${session.place} · ${session.spot}】的约会聚餐/相处场景。
 同行人物：${(session.people || []).join('、')}。
 本场专属背景：${session.sceneBrief || '（未指定，按场所点位自然演绎）'}。
-【文风与节奏要求】：
-1. 细腻描摹私密环境、食物香气、入座与微小肢体动作；
-2. 角色说话必须带有符合人设的特征与口吻；
-3. 【对白语言铁律】每句出声台词必须写成："English Line"（中文译文），旁白环境纯中文；
-4. 【格式铁律 · 极其重要】正文中绝对严禁包含任何 A. B. C. D. 选项！
+${dtDatePromptBlock(session)}【文风与节奏要求】：
+1. 篇幅：单次输出正文严格控制在 ${dtWordRange().min}~${dtWordRange().max} 字之间（不含选项部分）；
+2. 细腻描摹私密环境、食物香气、入座与微小肢体动作；
+3. 角色说话必须带有符合人设的特征与口吻；
+4. 【对白语言铁律】每句出声台词必须写成："English Line"（中文译文），旁白环境纯中文；
+5. 【格式铁律 · 极其重要】正文中绝对严禁包含任何 A. B. C. D. 选项！
 正文完结后，必须另起一行输出：
 【选项】
 A. ...
@@ -32196,7 +33118,8 @@ D. ...`, { independentScene: true, sceneTime: session.sceneTime });
 
       const sys = buildSystem('scene', `继续约会。地点：${s.place} · ${s.spot}。同行：${(s.people || []).join('、')}。
 本场专属背景：${s.sceneBrief || '（未指定，按场所点位自然演绎）'}。
-玩家本轮行动：${choice}。
+${dtDatePromptBlock(s)}玩家本轮行动：${choice}。
+【篇幅铁律】单次输出正文严格控制在 ${dtWordRange().min}~${dtWordRange().max} 字之间（不含选项部分）。
 【对白语言铁律】每句出声台词必须写成："English"（中文翻译）。
 【格式铁律】正文中严禁出现 A. B. C. D. 选项！
 正文完结后，另起一行输出：
