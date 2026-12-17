@@ -3015,6 +3015,37 @@ function setLicenseCode(c) {
    主脚本解析失败时其内部语句全部不执行，故监听器必须前置。 */
 (function(){
   window.__SO_BOOTED__=false;
+  /* ===== v10.6 统一开屏收尾（幂等）=====
+     根因：#bootIntro 是静态 HTML，只有一个移除路径（bootReactorIntro → finish）。
+     只要启动链中任一环节（鉴权 fetch / IndexedDB / 头像预加载）卡住或抛错，
+     bootReactorIntro 就永远不会被调用，开屏永久停留；而用户此时点屏幕也没反应
+     （onclick 也是在 bootReactorIntro 里才绑定）。iOS Safari 后台恢复 / 弱网下
+     fetch 与 IndexedDB 事件不回调是高发场景。
+     这里提供三条互不依赖的收尾路径：正常完成 / 用户点击跳过 / 硬超时，
+     全部汇聚到同一个幂等函数，确保开屏一定会消失。 */
+  window.__SO_DISMISS_BOOT__=function(){
+    if(window.__SO_BOOT_DISMISSED__)return;
+    window.__SO_BOOT_DISMISSED__=true;
+    try{
+      var intro=document.getElementById('bootIntro');
+      if(intro){
+        if(!intro.classList.contains('out'))intro.classList.add('out');
+        setTimeout(function(){ if(intro&&intro.parentNode)intro.parentNode.removeChild(intro); },620);
+      }
+      document.body.classList.remove('booting');
+    }catch(_){}
+  };
+  /* 早期点击跳过：boot() 卡在鉴权/存储时 onclick 尚未绑定，这里提前挂上，
+     用户点一下开屏即可强制进入主界面（capture 阶段，优先级高于后续绑定）。 */
+  (function bindEarlySkip(){
+    var intro=document.getElementById('bootIntro');
+    if(!intro||intro.__earlySkip)return;
+    intro.__earlySkip=true;
+    intro.style.cursor='pointer';
+    intro.addEventListener('click',function(){ window.__SO_DISMISS_BOOT__(); },true);
+  })();
+  /* 硬兜底：无论主脚本卡在哪一步，开屏最多停留 10 秒后强制收尾 */
+  setTimeout(function(){ window.__SO_DISMISS_BOOT__(); },10000);
   var seen={};
   function report(code,msg){
     var now=Date.now();
@@ -3053,11 +3084,15 @@ function setLicenseCode(c) {
       report('E-BOOT-003','资源加载失败，已为你保留可操作界面');
     }
   },true);
+  /* v10.6：原 1500ms 检测因主脚本末尾同步执行 __SO_BOOTED__=true 而永远不触发（形同虚设）。
+     改为 12 秒，且 __SO_BOOTED__ 语义修正为「启动真正完成」（见 bootReactorIntro 完成回调）。
+     超时先强制放行界面，再给出可复制的错误码，绝不把玩家困在开屏动画里。 */
   setTimeout(function(){
+    window.__SO_DISMISS_BOOT__();                 /* 先放行，成功失败都不再停留在开屏 */
     if(window.__SO_BOOTED__)return;
     if(document.getElementById('bootErr'))return; /* 无 JS 兜底条已生效，避免叠第二条 */
-    report('E-BOOT-002','启动超时 · 界面未完成初始化，请重载并复制错误码');
-  },1500);
+    report('E-BOOT-002','启动超时 · 已放行界面，部分功能可能未就绪，建议重载并复制错误码');
+  },12000);
 })();
 </script>
 <script>
@@ -37217,6 +37252,8 @@ function bootReactorIntro(done) {
   const finish = () => {
     if (finished) return;
     finished = true;
+    window.__SO_BOOTED__ = true;     // v10.6：开屏真正收尾才置位，供 12s 看门狗判定
+    window.__SO_BOOT_DISMISSED__ = true; // 锁定收尾态，避免硬兜底/看门狗重复移除动画
     try { syncClock(); } catch (e) {}
     intro.classList.add('out');
     setTimeout(() => {
@@ -37279,12 +37316,19 @@ async function checkAuthGate(onSuccess) {
     return;
   }
 
+  // v10.6：iOS Safari 在弱网/后台恢复时 fetch 可能永久 pending 且不 reject，
+  // 导致整个启动链卡死、开屏永不消失。用 AbortController 加硬性超时（8s）。
+  let authAborted = false;
+  const ac = ('AbortController' in window) ? new AbortController() : null;
+  const authTimer = setTimeout(() => { authAborted = true; if (ac) { try { ac.abort(); } catch (_) {} } }, 8000);
   try {
     const res = await fetch(AUTH_SERVER + '/api/login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code, deviceId: devId })
+      body: JSON.stringify({ code, deviceId: devId }),
+      signal: ac ? ac.signal : undefined
     });
+    clearTimeout(authTimer);
     const d = await res.json();
     if (d.ok) {
       onSuccess && onSuccess();
@@ -37292,7 +37336,8 @@ async function checkAuthGate(onSuccess) {
       showLoginModal(onSuccess, d.msg, d.code === 'DEVICE_LIMIT');
     }
   } catch (err) {
-    // 弱网或离线时，本地有码则允许进入
+    clearTimeout(authTimer);
+    // 弱网/离线/超时：本地有码则允许进入，绝不阻塞启动链
     onSuccess && onSuccess();
   }
 }
@@ -37400,9 +37445,13 @@ function showLoginModal(onSuccess, errorMsg = '', isDeviceLimit = false) {
 (function boot(){
   // 首帧即从本地设置恢复铺满外观：不依赖授权门禁 / 网络，越早越好
   try{ fsReconcile(); }catch(e){ console.warn('[boot] fsReconcile failed:',e); }
+  // v10.6：给关键 await 加硬超时。iOS Safari 上 IndexedDB / 头像解码偶发不回调，
+  // 会永久阻塞启动链、让开屏动画一直停留；超时后按「已尽力」继续向下走。
+  const bootTimeout=(ms)=>new Promise(r=>setTimeout(r,ms));
   checkAuthGate(async () => {
+   try {
     // 核心修复：必须先等待 IndexedDB 中的全量历史（store_full_history & store_state）预热加载完毕，绝不用 localStorage 的残缺旧数据覆盖！
-   await store.initStorage();
+   await Promise.race([store.initStorage(), bootTimeout(8000)]);
 // ★ 启动完整性自检：发现未确认的大键立即弹警告
 setTimeout(() => {
   if (store._unconfirmed && store._unconfirmed.size > 0) {
@@ -37429,7 +37478,7 @@ setTimeout(() => {
     }
   }
 }, 2000);
-    await AssetUtil.preloadAvatars(); // 👈 加上这行：开机将所有头像缓存至内存中，全站零延迟
+    await Promise.race([AssetUtil.preloadAvatars(), bootTimeout(8000)]); // v10.6：加超时兜底，头像预加载卡住也不能困住开屏
     // 只有验证通过且大容量存储同步完成后，才开始执行原有系统的初始化
     const ap = store.get('appearance', {});
         // 未设定外观预设时，严格默认「晨雾白 (mist)」色系，若历史有暗色模式标记才走石墨夜
@@ -37505,9 +37554,16 @@ try{ setupAutoUpdateDaemon(); }catch(e){}   // ✅ 启动自动免刷新 OTA 探
       else if(needOnboard() || store.get('alwaysOnboard', false)) showOnboard(!needOnboard());
       else setTimeout(showBriefingBanner, 620);
     });
+   } catch (e) {
+     // v10.6：启动链任何未预期异常都不得把玩家困在开屏。放行界面并给出可复制错误码。
+     console.error('[boot] init chain error:', e);
+     try { window.__SO_DISMISS_BOOT__(); } catch (_) {}
+     try { if (typeof report === 'function') report('E-BOOT-003','启动链异常，已放行界面，可重载重试'); } catch (_) {}
+   }
   });
 })();
-window.__SO_BOOTED__=true;
+/* v10.6：__SO_BOOTED__ 不再在末尾同步置 true（那样会让 12 秒看门狗永远失效），
+   改由 bootReactorIntro 真正收尾时置位，确保卡住时看门狗能报出错误码。 */
 </script>
 </body>
 </html>
