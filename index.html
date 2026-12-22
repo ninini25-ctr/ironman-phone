@@ -18,6 +18,195 @@
      这三个 meta 必须一并删除。 -->
 <link rel="icon" type="image/png" href="icon-512.png">
 <link rel="apple-touch-icon" href="icon-180.png">
+<style id="soGlobalStylePresets">
+/* ============================================================
+   全局风格预设层 · 黄金时代 (expo) / 苏黎世静白 (swiss)
+   —— 仅重塑视觉与排版气质（配色 / 字距 / 线条 / 圆角 / 密度），
+      不改动任何功能、DOM 结构与数据；由 body[data-theme] 作用域驱动
+   ============================================================ */
+
+/* ---------- 外观 App · 全局风格预设选择卡（任何主题下都可用） ---------- */
+.gs-grid{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:2px 0 4px;}
+.gs-tile{position:relative;border:1.5px solid var(--line);border-radius:12px;background:var(--panel2);
+  padding:11px 12px 10px;cursor:pointer;transition:.18s;display:flex;flex-direction:column;gap:7px;}
+.gs-tile:hover{border-color:var(--cyan);}
+.gs-tile.on{border-color:var(--cyan);box-shadow:0 0 0 2px rgba(53,208,255,.18);}
+.gs-tile .gs-t b{font-size:13.5px;font-family:var(--font-serif);letter-spacing:.1em;}
+.gs-tile .gs-t em{display:block;font-style:normal;font-size:9px;color:var(--muted);letter-spacing:.16em;font-family:var(--font-en);margin-top:2px;}
+.gs-tile .gs-d{font-size:10px;color:var(--muted);line-height:1.62;}
+.gs-tile .gs-sw{display:flex;gap:4px;}
+.gs-tile .gs-sw i{width:16px;height:16px;border-radius:4px;border:1px solid rgba(255,255,255,.22);}
+.gs-tile .gs-go{font-size:10.5px;letter-spacing:.16em;color:var(--cyan);font-weight:700;}
+.gs-tile.on .gs-go{color:var(--gold);}
+/* 预设缩略视觉：抽象几何示意两种设计语言 */
+.gs-vis{height:54px;border-radius:8px;position:relative;overflow:hidden;flex:0 0 auto;}
+.gs-vis-expo{background:linear-gradient(175deg,#142a2b,#0b1716);}
+.gs-vis-expo::before{content:"";position:absolute;top:-26px;left:50%;transform:translateX(-50%);width:110px;height:110px;border-radius:50%;
+  background:repeating-conic-gradient(rgba(201,162,94,.36) 0deg 2.4deg,transparent 2.4deg 10deg);
+  -webkit-mask-image:radial-gradient(circle,#000 34%,transparent 70%);mask-image:radial-gradient(circle,#000 34%,transparent 70%);}
+.gs-vis-expo::after{content:"09:41";position:absolute;inset:0;display:flex;align-items:center;justify-content:center;
+  font-size:15px;letter-spacing:.16em;color:#e6c987;text-shadow:0 0 10px rgba(201,162,94,.4);font-family:var(--font-en);}
+.gs-vis-swiss{background:#fff;border:1px solid #ececec;}
+.gs-vis-swiss::before{content:"9:41";position:absolute;top:8px;left:11px;font-size:22px;font-weight:200;color:#141414;letter-spacing:-.02em;font-family:var(--font-en);}
+.gs-vis-swiss::after{content:"";position:absolute;left:11px;bottom:13px;width:16px;height:3px;background:#e63329;}
+
+/* ══════════════════════════════════════════════════════════
+   ① 黄金时代 · Stark Expo Deco —— 午夜绿与鎏金 · 阶梯切角
+   ══════════════════════════════════════════════════════════ */
+body[data-theme="expo"]{
+  --dkg:#c9a25e;              /* 鎏金主色 */
+  --dkg2:#e6c987;             /* 亮金 */
+  --dkl:rgba(201,162,94,.46); /* 金线 */
+  --dkl2:rgba(201,162,94,.22);/* 弱金线 */
+}
+/* —— 顶栏：金线剧场式 —— */
+body[data-theme="expo"] .appbar{
+  background:linear-gradient(180deg,rgba(16,32,31,.94),rgba(16,32,31,.8));
+  border-bottom:1px solid var(--dkl2);}
+body[data-theme="expo"] .appbar h1{letter-spacing:.32em;font-family:var(--font-serif);color:var(--dkg2);font-weight:600;}
+body[data-theme="expo"] .back,body[data-theme="expo"] .appbar .act{color:var(--dkg);}
+/* —— 卡片：金细线 + 阶梯切角（装饰艺术方角） —— */
+body[data-theme="expo"] .card{
+  background:linear-gradient(176deg,rgba(201,162,94,.05),transparent 36%),var(--panel);
+  border:1px solid var(--dkl2);border-radius:0;
+  clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px);}
+body[data-theme="expo"] .card h3{color:var(--dkg2);letter-spacing:.18em;font-family:var(--font-serif);}
+/* —— 按钮：鎏金票券式 —— */
+body[data-theme="expo"] .btn{
+  background:linear-gradient(165deg,rgba(201,162,94,.42),rgba(201,162,94,.16));
+  color:#f3e7c8;border:1px solid var(--dkl);border-radius:0;
+  clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px),0 7px);
+  font-family:var(--font-serif);letter-spacing:.2em;font-weight:600;}
+body[data-theme="expo"] .btn.ghost{background:transparent;color:var(--dkg2);border:1px solid var(--dkl2);clip-path:none;}
+body[data-theme="expo"] .btn.red{background:linear-gradient(165deg,rgba(179,69,61,.5),rgba(179,69,61,.22));color:#f3ded3;border-color:rgba(179,69,61,.5);clip-path:none;}
+body[data-theme="expo"] .btn.gold{background:linear-gradient(165deg,rgba(230,201,135,.5),rgba(201,162,94,.2));color:#fff6dd;border-color:var(--dkl);clip-path:none;}
+body[data-theme="expo"] .btn.sm{border-radius:0;letter-spacing:.12em;}
+/* —— 气泡：信笺式（金边 + 小方角） —— */
+body[data-theme="expo"] .bub.me{
+  background:linear-gradient(165deg,rgba(201,162,94,.44),rgba(201,162,94,.2));
+  color:#f6edda;border:1px solid var(--dkl);border-radius:2px 2px 0 2px;box-shadow:none;}
+body[data-theme="expo"] .bub.them{
+  background:rgba(201,162,94,.055);border:1px solid var(--dkl2);color:var(--text);border-radius:2px 2px 2px 0;box-shadow:none;}
+body[data-theme="expo"] .bub.recalled{border:1px dashed var(--dkl2);}
+body[data-theme="expo"] .bubwrap .who{color:var(--dkg);letter-spacing:.14em;font-family:var(--font-serif);}
+/* —— 表单 / 分段 / 开关：方形金件 —— */
+body[data-theme="expo"] .field input,body[data-theme="expo"] .field select,body[data-theme="expo"] .field textarea,body[data-theme="expo"] .inp{
+  background:rgba(201,162,94,.05);border:1px solid var(--dkl2);border-radius:0;color:var(--text);}
+body[data-theme="expo"] .field input:focus,body[data-theme="expo"] .field textarea:focus,body[data-theme="expo"] .field select:focus,body[data-theme="expo"] .inp:focus{
+  border-color:var(--dkg);box-shadow:0 0 0 3px rgba(201,162,94,.16);}
+body[data-theme="expo"] .seg{background:rgba(201,162,94,.07);border:1px solid var(--dkl2);border-radius:0;}
+body[data-theme="expo"] .seg button{border-radius:0;color:var(--muted);letter-spacing:.08em;}
+body[data-theme="expo"] .seg button.on{background:var(--dkg);color:#0d1a18;box-shadow:none;}
+body[data-theme="expo"] .slider{background:#263f3c;border-radius:0;}
+body[data-theme="expo"] .slider:before{border-radius:0;background:var(--dkg2);}
+body[data-theme="expo"] input:checked+.slider{background:var(--dkg);}
+body[data-theme="expo"] input:checked+.slider:before{transform:translateX(20px);}
+/* —— 桌面：阶梯切角图标 + 金字标签 —— */
+body[data-theme="expo"] .icon span{
+  border-radius:0;background:linear-gradient(160deg,rgba(201,162,94,.17),rgba(201,162,94,.05));
+  border:1px solid var(--dkl);box-shadow:none;
+  clip-path:polygon(7px 0,calc(100% - 7px) 0,100% 7px,100% calc(100% - 7px),calc(100% - 7px) 100%,7px 100%,0 calc(100% - 7px),0 7px);}
+body[data-theme="expo"] .icon label{color:rgba(239,230,210,.85);letter-spacing:.16em;font-family:var(--font-serif);}
+body[data-theme="expo"] .grid-dots i{border-radius:0;background:var(--dkl2);}
+body[data-theme="expo"] .grid-dots i.on{background:var(--dkg);box-shadow:none;border-radius:0;}
+body[data-theme="expo"] .gd-nav{border-radius:0;background:rgba(201,162,94,.1);border:1px solid var(--dkl2);}
+body[data-theme="expo"] .hud-title{color:var(--dkg);letter-spacing:6px;}
+body[data-theme="expo"] .hud-sub{color:rgba(201,162,94,.55);}
+body[data-theme="expo"] .wm{color:rgba(201,162,94,.5);}
+/* 桌面网格底纹换成鎏金细格 */
+body[data-theme="expo"] #home .wall::after{
+  background-image:repeating-linear-gradient(0deg,transparent 0 38px,rgba(201,162,94,.05) 38px 39px),
+  repeating-linear-gradient(90deg,transparent 0 38px,rgba(201,162,94,.05) 38px 39px);opacity:.55;}
+/* —— 外观条 / 面板 / 皮肤卡 —— */
+body[data-theme="expo"] .skinbar{background:rgba(16,32,31,.72);border:1px solid var(--dkl2);border-radius:0;}
+body[data-theme="expo"] .skin-panel{border:1px solid var(--dkl);border-radius:0;
+  box-shadow:0 18px 46px rgba(0,0,0,.68),0 0 0 1px rgba(201,162,94,.14);}
+body[data-theme="expo"] .skin-card{border-radius:0;}
+body[data-theme="expo"] .skin-card.on{border-color:var(--dkg);box-shadow:0 0 0 2px rgba(201,162,94,.22);}
+body[data-theme="expo"] .chip{border-radius:0;}
+/* —— 头像与杂项 —— */
+body[data-theme="expo"] .av{background:linear-gradient(135deg,var(--dkg),var(--dkg2));color:#141610;}
+body[data-theme="expo"] .toast{border:1px solid var(--dkg);box-shadow:0 0 18px rgba(201,162,94,.3);border-radius:2px;}
+body[data-theme="expo"] .opt{border-radius:0;background:rgba(201,162,94,.05);border:1px solid var(--dkl2);}
+body[data-theme="expo"] .opt:active{border-color:var(--dkg);}
+body[data-theme="expo"] .post{border-radius:0;border:1px solid var(--dkl2);
+  background:linear-gradient(176deg,rgba(201,162,94,.04),transparent 40%),var(--panel);}
+body[data-theme="expo"] .composer{background:linear-gradient(0deg,rgba(201,162,94,.06),transparent 60%),var(--panel);border-top:1px solid var(--dkl2);}
+body[data-theme="expo"] .chatrow{border-bottom:1px solid rgba(201,162,94,.14);}
+body[data-theme="expo"] .srow{border-bottom:1px solid rgba(201,162,94,.14);}
+body[data-theme="expo"] .divider{background:rgba(201,162,94,.25);}
+
+/* ══════════════════════════════════════════════════════════
+   ② 苏黎世静白 · Swiss Quiet —— 黑白红 · 发丝线 · 极端留白
+   ══════════════════════════════════════════════════════════ */
+body[data-theme="swiss"]{--swr:#e63329;--swink:#141414;--swl:#eaeaea;}
+/* —— 顶栏：白底发丝线，标题去衬线收字距 —— */
+body[data-theme="swiss"] .appbar{background:rgba(255,255,255,.95);border-bottom:1px solid #ececec;}
+body[data-theme="swiss"] .appbar h1{font-family:var(--font-ui);font-weight:650;letter-spacing:.03em;color:var(--swink);}
+body[data-theme="swiss"] .back,body[data-theme="swiss"] .appbar .act{color:var(--swink);}
+/* —— 状态栏淡入白底 —— */
+body[data-theme="swiss"] .statusbar{background:linear-gradient(180deg,rgba(255,255,255,.92),transparent 100%);}
+/* —— 卡片：白卡 + 发丝线 + 近零圆角，去一切投影 —— */
+body[data-theme="swiss"] .card{background:#fff;border:1px solid var(--swl);border-radius:2px;box-shadow:none;}
+body[data-theme="swiss"] .card h3{font-family:var(--font-ui);color:var(--swink);letter-spacing:.04em;font-weight:650;}
+/* —— 按钮：墨块主按钮 / 描边次按钮 —— */
+body[data-theme="swiss"] .btn{background:var(--swink);color:#fff;border-radius:2px;font-family:var(--font-ui);letter-spacing:.08em;font-weight:600;box-shadow:none;}
+body[data-theme="swiss"] .btn.ghost{background:transparent;color:var(--swink);border:1px solid #dcdcdc;}
+body[data-theme="swiss"] .btn.red,body[data-theme="swiss"] .btn.gold{background:var(--swr);color:#fff;}
+body[data-theme="swiss"] .btn.sm{border-radius:2px;}
+/* —— 气泡：黑块 / 浅灰块，方角无影 —— */
+body[data-theme="swiss"] .bub.me{background:var(--swink);color:#fff;border-radius:2px 2px 0 2px;box-shadow:none;}
+body[data-theme="swiss"] .bub.them{background:#f5f5f4;border:1px solid #ececec;color:var(--swink);border-radius:2px 2px 2px 0;box-shadow:none;}
+body[data-theme="swiss"] .bub.recalled{border:1px dashed #dcdcdc;}
+body[data-theme="swiss"] .bubwrap .who{color:var(--swr);font-family:var(--font-ui);letter-spacing:.06em;}
+/* —— 表单 / 分段 / 开关 —— */
+body[data-theme="swiss"] .field input,body[data-theme="swiss"] .field select,body[data-theme="swiss"] .field textarea,body[data-theme="swiss"] .inp{
+  background:#fff;border:1px solid var(--swl);border-radius:2px;}
+body[data-theme="swiss"] .field input:focus,body[data-theme="swiss"] .field textarea:focus,body[data-theme="swiss"] .field select:focus,body[data-theme="swiss"] .inp:focus{
+  border-color:var(--swink);box-shadow:0 0 0 2px rgba(20,20,20,.08);}
+body[data-theme="swiss"] .seg{background:#f2f2f1;border-radius:2px;border:none;}
+body[data-theme="swiss"] .seg button{border-radius:2px;font-family:var(--font-ui);}
+body[data-theme="swiss"] .seg button.on{background:#fff;color:var(--swink);box-shadow:0 1px 3px rgba(0,0,0,.09);}
+body[data-theme="swiss"] .slider{background:#dcdcdc;}
+body[data-theme="swiss"] .slider:before{background:#fff;}
+body[data-theme="swiss"] input:checked+.slider{background:var(--swink);}
+/* —— 桌面：纯白呼吸（去网格）、黑线图标、红点 —— */
+body[data-theme="swiss"] #home .wall::after{display:none;}
+body[data-theme="swiss"] .icon span{border-radius:2px;background:#fff;border:1px solid #e6e6e6;
+  box-shadow:0 1px 3px rgba(0,0,0,.05);}
+body[data-theme="swiss"] .icon svg{stroke:var(--swink);}
+body[data-theme="swiss"] .icon label{color:#8a8a8a;font-family:var(--font-ui);letter-spacing:.02em;}
+body[data-theme="swiss"] .icon .badge,body[data-theme="swiss"] .icon .red-dot{background:var(--swr);border-color:#fff;}
+body[data-theme="swiss"] .grid-dots i{background:#dcdcdc;border-radius:1px;}
+body[data-theme="swiss"] .grid-dots i.on{background:var(--swr);box-shadow:none;border-radius:1px;}
+body[data-theme="swiss"] .gd-nav{border-radius:2px;background:#fff;border:1px solid #e6e6e6;color:var(--swink);}
+body[data-theme="swiss"] .hud-title{color:var(--swink);letter-spacing:6px;font-family:var(--font-ui);font-style:normal;}
+body[data-theme="swiss"] .hud-sub{color:#9a9a9a;font-family:var(--font-ui);}
+body[data-theme="swiss"] .wm{color:rgba(20,20,20,.35);font-family:var(--font-ui);font-style:normal;}
+/* —— 外观条 / 面板 / 皮肤卡 —— */
+body[data-theme="swiss"] .skinbar{background:rgba(255,255,255,.85);border:1px solid #ececec;border-radius:2px;}
+body[data-theme="swiss"] .skin-panel{border:1px solid #e6e6e6;border-radius:2px;box-shadow:0 18px 46px rgba(0,0,0,.16);}
+body[data-theme="swiss"] .skin-card{border-radius:2px;}
+body[data-theme="swiss"] .skin-card.on{border-color:var(--swink);box-shadow:none;}
+body[data-theme="swiss"] .chip{border-radius:2px;}
+/* —— 头像与杂项 —— */
+body[data-theme="swiss"] .av{background:var(--swink);color:#fff;}
+body[data-theme="swiss"] .toast{background:#141414;border:none;color:#fff;border-radius:2px;box-shadow:none;}
+body[data-theme="swiss"] .opt{border-radius:2px;background:#fff;border:1px solid #ececec;}
+body[data-theme="swiss"] .opt:active{border-color:var(--swink);}
+body[data-theme="swiss"] .post{border-radius:2px;border:1px solid #ececec;background:#fff;box-shadow:none;}
+body[data-theme="swiss"] .chatrow{border-bottom:1px solid #f0f0ef;}
+body[data-theme="swiss"] .srow{border-bottom:1px solid #f0f0ef;}
+body[data-theme="swiss"] .divider{background:#ececec;}
+body[data-theme="swiss"] .tag{background:rgba(230,51,41,.08);color:var(--swr);}
+body[data-theme="swiss"] .tag.gold{background:rgba(230,51,41,.08);color:var(--swr);}
+/* —— J.A.R.V.I.S. 悬浮胶囊：随预设换装 —— */
+body[data-theme="expo"] .jhud{background:rgba(16,32,31,.86);border:1px solid var(--dkl);box-shadow:0 4px 22px rgba(201,162,94,.24);}
+body[data-theme="expo"] .jhud .rr2{background:radial-gradient(circle,#f6ecd2,var(--dkg) 40%,#3a2f16 76%);}
+body[data-theme="swiss"] .jhud{background:rgba(255,255,255,.92);border:1px solid #e6e6e6;box-shadow:0 4px 18px rgba(0,0,0,.12);}
+body[data-theme="swiss"] .jhud .rr2{background:radial-gradient(circle,#fff,var(--swink) 42%,#4a4a4a 78%);box-shadow:none;}
+body[data-theme="swiss"] .jhud .jl{font-family:var(--font-ui);font-style:normal;}
+</style>
 <script>
 /* v10.2：彻底根治「切页自动刷新」—— 同步拦截 + 一次性清理，绝不定时轮询 */
 (function killSW() {
@@ -2861,6 +3050,753 @@ body.theme-light.fullscreen #home .skin-panel{box-shadow:0 14px 36px rgba(27,41,
 .fs-status[data-state="full"] .fs-native-btn,.fs-status[data-state="off"] .fs-native-btn{display:none}
 .fs-native-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
 </style>
+<style id="soStylePresetDeep">
+/* ============================================================
+   全局预设深化层 v2 —— 默认 / 黄金时代(expo) / 苏黎世静白(swiss)
+   位置：主样式之后。职责：
+   1) 修正 body.theme-light 同特异性规则对 swiss 的覆盖（气泡 / 图标签等）
+   2) 细化两套预设下各 App 专属界面：邮件 / 终端 / 世界线 / 模态 / 报纸 / 小剧场 / 引导
+   3) 纯视觉排版重塑，不触碰任何功能、DOM 结构与数据
+   ============================================================ */
+
+/* ---------- 预设卡 · 「默认 · 原版布局」横幅卡 ---------- */
+.gs-tile.gs-default{grid-column:1 / -1;flex-direction:row;align-items:center;gap:13px;}
+.gs-tile.gs-default .gs-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:6px;}
+.gs-vis.gs-vis-default{width:88px;height:60px;flex:0 0 auto;border:1px solid #1e2a38;
+  background:radial-gradient(circle at 50% 26%,rgba(53,208,255,.2),transparent 46%),linear-gradient(172deg,#0a111b,#07090d 66%,#040608);}
+.gs-vis.gs-vis-default::before{content:"";position:absolute;top:14px;left:13px;width:18px;height:18px;border-radius:6px;
+  background:linear-gradient(150deg,#15202d,#0c131c);border:1px solid #24384a;}
+.gs-vis.gs-vis-default::after{content:"9:41";position:absolute;top:11px;right:11px;font-size:13px;color:#35d0ff;
+  letter-spacing:.04em;font-family:var(--font-en);}
+.gs-vis.gs-vis-default i{position:absolute;left:13px;bottom:12px;width:24px;height:3px;border-radius:2px;background:rgba(53,208,255,.55);}
+
+/* ══════════════════════════════════════════════════════════
+   苏黎世静白 · 深化美化（重点打磨）
+   设计语言：黑白红 · 发丝线 · 极端留白 · 排版即界面
+   ══════════════════════════════════════════════════════════ */
+/* —— 桌面：静白呼吸 —— */
+body[data-theme="swiss"] .hud-title{font-family:var(--font-ui);font-weight:200;font-size:16px;letter-spacing:.42em;color:#141414;margin-top:0;text-shadow:none;}
+body[data-theme="swiss"] .hud-sub{font-family:var(--font-ui);font-size:8.5px;letter-spacing:.44em;color:#a3a3a2;text-transform:uppercase;}
+body[data-theme="swiss"] #envTicker{font-family:var(--font-mono);color:#a3a3a2;}
+body[data-theme="swiss"] .reactor{
+  background:radial-gradient(circle at 50% 44%,#ffffff 0%,#fbfbfa 42%,#efefee 66%,#e5e5e4 100%);
+  border:1px solid #141414;
+  box-shadow:0 0 0 6px rgba(20,20,20,.028),0 0 0 7px rgba(20,20,20,.1);
+  animation:swissPulse 4.6s ease-in-out infinite;}
+@keyframes swissPulse{0%,100%{transform:scale(1)}50%{transform:scale(1.028)}}
+body[data-theme="swiss"] .reactor .rr-ticks{background:repeating-conic-gradient(from 0deg,rgba(20,20,20,.42) 0deg 1deg,transparent 1deg 30deg);opacity:.5;}
+body[data-theme="swiss"] .reactor::before{border:1px solid #cbcbca;box-shadow:0 0 0 5px rgba(20,20,20,.022);}
+body[data-theme="swiss"] .reactor::after{width:20px;height:20px;background:var(--swr,#e63329);box-shadow:none;border:none;}
+body[data-theme="swiss"] .grid-page{gap:18px 8px;padding:10px 16px 56px;}
+body[data-theme="swiss"] .icon span{border-radius:2px;background:#fff;border:1px solid #e6e6e6;box-shadow:0 1px 2px rgba(0,0,0,.04);}
+body[data-theme="swiss"] .icon svg{stroke:#141414;stroke-width:1.6;}
+body[data-theme="swiss"] .icon label{color:#8a8a8a;font-family:var(--font-ui);font-size:10px;letter-spacing:.02em;font-weight:500;}
+body[data-theme="swiss"] .icon.secret span{border-color:#141414;box-shadow:none;}
+body[data-theme="swiss"] .icon.secret svg{stroke:#141414;}
+body[data-theme="swiss"] .icon.secret label{color:#141414;}
+body[data-theme="swiss"] .gd-swipe{color:#b5b5b4;font-family:var(--font-ui);}
+body[data-theme="swiss"] .skinbar{border-radius:2px;font-family:var(--font-ui);letter-spacing:.04em;}
+body[data-theme="swiss"] .skinbar b{font-weight:650;}
+body[data-theme="swiss"] #deskEdit{border-radius:2px;border:1px solid #e6e6e6;background:#fff;color:#141414;}
+body[data-theme="swiss"] .statusbar{color:#141414;font-family:var(--font-ui);}
+body[data-theme="swiss"] .statusbar .dot{color:var(--swr,#e63329);}
+body[data-theme="swiss"] .statusbar #clock{font-weight:600;}
+/* —— App 骨架：白底 + 墨色结构线 —— */
+body[data-theme="swiss"] .appbar{background:#fff;border-bottom:1px solid #141414;}
+body[data-theme="swiss"] .appbar h1{font-family:var(--font-ui);font-weight:700;letter-spacing:.02em;font-size:15px;color:#141414;}
+body[data-theme="swiss"] .card{background:#fff;border:1px solid #eaeae9;border-radius:2px;box-shadow:none;}
+body[data-theme="swiss"] .card h3{font-family:var(--font-ui);color:#141414;letter-spacing:.1em;font-weight:650;font-size:12.5px;}
+body[data-theme="swiss"] .hint{color:#8a8a8a;}
+body[data-theme="swiss"] .srow .t{font-weight:600;}
+body[data-theme="swiss"] .divider{background:#141414;}
+body[data-theme="swiss"] .empty{color:#9a9a99;}
+/* —— 消息：墨块 / 白块，修正 theme-light 蓝色渐变覆盖 —— */
+body[data-theme="swiss"] .bub.me{background:#141414;color:#fff;border:none;border-radius:2px 2px 0 2px;box-shadow:none;}
+body[data-theme="swiss"] .bub.them{background:#fff;border:1px solid #e9e9e8;color:#141414;border-radius:2px 2px 2px 0;box-shadow:none;}
+body[data-theme="swiss"] .bubwrap .tm{color:#a3a3a2;font-family:var(--font-ui);}
+body[data-theme="swiss"] .chatrow{border-bottom:1px solid #f2f2f1;}
+body[data-theme="swiss"] .chatrow .nm{font-weight:650;}
+body[data-theme="swiss"] .composer{background:#fff;border-top:1px solid #eaeae9;}
+body[data-theme="swiss"] .composer input{background:#fff;border:1px solid #e6e6e6;border-radius:2px;font-family:var(--font-ui);}
+body[data-theme="swiss"] .composer button{background:#141414;color:#fff;border-radius:2px;}
+body[data-theme="swiss"] .composer button:active{background:var(--swr,#e63329);}
+/* —— 阅读面（世界线 / 邮件 / 动态）：无衬线 · 留白行韵 —— */
+body[data-theme="swiss"] .story{font-family:var(--font-ui);color:#2e2e2d;line-height:calc(var(--ui-line-h,1.95) + .12);}
+body[data-theme="swiss"] .mail-detail{font-family:var(--font-ui);color:#2e2e2d;line-height:1.95;}
+body[data-theme="swiss"] .mail-row{border-bottom:1px solid #f2f2f1;padding:13px 14px;}
+body[data-theme="swiss"] .mail-row.unread{background:rgba(230,51,41,.03);box-shadow:inset 2px 0 0 var(--swr,#e63329);}
+body[data-theme="swiss"] .post{background:#fff;border:1px solid #eaeae9;border-radius:2px;box-shadow:none;padding:16px;}
+body[data-theme="swiss"] .post .tx{font-family:var(--font-ui);}
+body[data-theme="swiss"] .post .ft{border-top:1px solid #f2f2f1;}
+body[data-theme="swiss"] .post img{border-radius:2px;}
+body[data-theme="swiss"] .opt{border-radius:2px;background:#fff;border:1px solid #eaeae9;border-left:3px solid var(--swr,#e63329);}
+body[data-theme="swiss"] .th-choice{border-left:3px solid var(--swr,#e63329);background:#fff;border-radius:2px;}
+body[data-theme="swiss"] .th-fold-no{color:var(--swr,#e63329);}
+/* —— 终端：墨黑面板 + 瑞士红指令色 —— */
+body[data-theme="swiss"]{--tm-term-bg:#141414;--tm-term-line:#2e2e2d;--tm-term-ink:#f4f4f2;--tm-term-pre:#e63329;--tm-term-ok:#35b06a;--tm-term-warn:#b98a1e;--tm-term-err:#c62d2d;}
+body[data-theme="swiss"] .term{border-radius:2px;}
+/* —— 模态 / 标签 / 杂项 —— */
+body[data-theme="swiss"] .so-modal{background:#fff;border:1px solid #eaeae9;border-radius:2px;}
+body[data-theme="swiss"] .chip.on{background:rgba(230,51,41,.06);border-color:var(--swr,#e63329);color:var(--swr,#e63329);}
+body[data-theme="swiss"] .tag{background:#141414;color:#fff;border-radius:1px;}
+body[data-theme="swiss"] .tag.gold{background:rgba(20,20,20,.08);color:#141414;}
+body[data-theme="swiss"] .tag.red{background:var(--swr,#e63329);color:#fff;}
+body[data-theme="swiss"] .gd-note{background:#fafaf9;border:1px solid #eaeae9;border-radius:2px;}
+body[data-theme="swiss"] .gd-item{border-radius:2px;}
+body[data-theme="swiss"] .fs-pop{border-radius:2px;font-family:var(--font-ui);}
+body[data-theme="swiss"] .paper{border-radius:2px;box-shadow:0 12px 34px rgba(0,0,0,.1);}
+body[data-theme="swiss"] .up-area{border-radius:2px;}
+body[data-theme="swiss"] .toast{background:#141414;color:#fff;border-radius:2px;box-shadow:none;}
+body[data-theme="swiss"] .av{background:#141414;color:#fff;}
+
+/* ══════════════════════════════════════════════════════════
+   黄金时代 · 深化细化
+   设计语言：午夜绿与鎏金 · 衬线字距 · 剧场式结构线
+   ══════════════════════════════════════════════════════════ */
+body[data-theme="expo"] .hud-title{font-family:var(--font-serif);color:var(--dkg2);letter-spacing:.4em;font-weight:600;font-size:12.5px;}
+body[data-theme="expo"] .hud-sub{color:rgba(201,162,94,.62);letter-spacing:.3em;font-family:var(--font-en);}
+body[data-theme="expo"] #envTicker{color:rgba(201,162,94,.66);}
+body[data-theme="expo"] .statusbar .dot{color:var(--dkg);}
+body[data-theme="expo"] .reactor{box-shadow:0 0 0 1px rgba(201,162,94,.3),0 0 0 6px rgba(201,162,94,.09),0 0 0 7px rgba(201,162,94,.3),0 0 34px rgba(201,162,94,.3),inset 0 0 18px rgba(0,0,0,.5),inset 0 2px 10px rgba(255,246,221,.3);}
+body[data-theme="expo"] .appbar h1{font-size:14.5px;}
+body[data-theme="expo"] .card h3{font-size:12.5px;}
+body[data-theme="expo"] .grid-page{gap:16px 8px;}
+body[data-theme="expo"] .icon label{font-size:10px;}
+body[data-theme="expo"] .mail-row{border-bottom:1px solid rgba(201,162,94,.16);}
+body[data-theme="expo"] .mail-row.unread{background:rgba(201,162,94,.07);box-shadow:inset 2px 0 0 var(--dkg);}
+body[data-theme="expo"] .story{letter-spacing:.015em;color:var(--text);}
+body[data-theme="expo"]{--tm-term-bg:#0c1512;--tm-term-line:rgba(201,162,94,.3);--tm-term-ink:#d9cca2;--tm-term-pre:#e6c987;--tm-term-ok:#7fae8c;--tm-term-warn:#e2b063;--tm-term-err:#c05a50;}
+body[data-theme="expo"] .term{border-radius:0;border:1px solid rgba(201,162,94,.3);}
+body[data-theme="expo"] .so-modal{border:1px solid var(--dkl);border-radius:0;box-shadow:0 26px 64px rgba(0,0,0,.72),0 0 0 1px rgba(201,162,94,.14);}
+body[data-theme="expo"] .th-choice{border-left:3px solid var(--dkg);}
+body[data-theme="expo"] .paper{border-radius:0;border:1px solid rgba(201,162,94,.4);box-shadow:0 14px 40px rgba(0,0,0,.55);}
+body[data-theme="expo"] .gd-note{border-radius:0;background:rgba(201,162,94,.05);}
+body[data-theme="expo"] .gd-item{border-radius:0;}
+body[data-theme="expo"] .composer input{border-radius:0;}
+body[data-theme="expo"] .toast{border-radius:0;}
+</style>
+<style id="soStylePresetV3">
+/* ============================================================
+   全局预设 v3 精修层 —— 苏黎世静白 · 再美化 / 黄金时代 · 细节深化
+   位置：深化层之后，仅追加视觉规则，不改功能 / DOM / 数据
+   ============================================================ */
+
+/* ---------- 自定义字体上传卡（外观 App · 任何主题可用） ---------- */
+.cf-box{margin-top:11px;border:1px solid var(--line);border-radius:var(--ui-radius);background:var(--panel2);padding:12px;}
+.cf-head{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;}
+.cf-t{font-size:12.5px;font-weight:700;color:var(--text);letter-spacing:.04em;}
+.cf-tag{flex:0 0 auto;font-size:10px;letter-spacing:.16em;color:var(--muted);border:1px solid var(--line);border-radius:6px;padding:2.5px 8px;}
+.cf-tag.on{color:var(--green);border-color:color-mix(in srgb,var(--green) 45%,transparent);background:color-mix(in srgb,var(--green) 8%,transparent);}
+.cf-prev{border:1px dashed var(--line);border-radius:9px;padding:11px 13px;margin-bottom:10px;font-size:14px;line-height:1.9;color:var(--text);background:var(--panel);}
+
+/* ══════════════════════════════════════════════════════════
+   ① 苏黎世静白 · 再美化（编辑部栏题式结构线 + 红点语言）
+   ══════════════════════════════════════════════════════════ */
+/* 桌面：白纸十字定位标（四周渐显，中央留净） */
+body[data-theme="swiss"] #home .wall::before{content:"";position:absolute;inset:0;
+  background-image:linear-gradient(rgba(20,20,20,.045) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(20,20,20,.045) 1px,transparent 1px);
+  background-size:92px 92px;
+  -webkit-mask-image:radial-gradient(circle at 50% 40%,transparent 26%,black 80%);
+  mask-image:radial-gradient(circle at 50% 40%,transparent 26%,black 80%);}
+/* 桌面字标：超细大字距（padding 补偿字距保持视觉居中） */
+body[data-theme="swiss"] .hud-title{font-size:19px;font-weight:200;letter-spacing:.5em;padding-left:.5em;color:#141414;}
+body[data-theme="swiss"] .hud-sub::before{content:"";display:inline-block;width:5px;height:5px;background:var(--swr,#e63329);margin-right:9px;vertical-align:1.5px;}
+/* 图标徽标：红方块（去圆）；resume 徽标转墨色 */
+body[data-theme="swiss"] .icon .badge,body[data-theme="swiss"] .icon .red-dot{border-radius:1px;}
+body[data-theme="swiss"] .icon .badge[data-kind="resume"],body[data-theme="swiss"] .icon .red-dot[data-kind="resume"]{background:#141414;}
+/* 分屏指示点：当前页为红色横杠 */
+body[data-theme="swiss"] .grid-dots i{transition:width .25s ease,background .25s ease;}
+body[data-theme="swiss"] .grid-dots i.on{width:16px;border-radius:1px;}
+/* 顶栏：标题前置红方块 */
+body[data-theme="swiss"] .appbar h1::before{content:"";display:inline-block;width:7px;height:7px;background:var(--swr,#e63329);margin-right:9px;vertical-align:1.5px;}
+/* 卡片：黑顶线（栏题式）+ ◉ 章节号红化 */
+body[data-theme="swiss"] .card{border-top:2px solid #141414;}
+body[data-theme="swiss"] .card h3::first-letter{color:var(--swr,#e63329);}
+/* 分段控件：激活态墨块 */
+body[data-theme="swiss"] .seg button.on{background:#141414;color:#fff;box-shadow:none;border-radius:2px;}
+/* 按钮：按压变红 */
+body[data-theme="swiss"] .btn:active{background:var(--swr,#e63329);}
+body[data-theme="swiss"] .btn.ghost:active{background:color-mix(in srgb,var(--swr,#e63329) 8%,#fff);color:#141414;}
+/* 英文装饰：无衬线斜体灰（替换衬线金光，贴合静白语言） */
+body[data-theme="swiss"] .en{font-family:var(--font-ui);font-style:italic;color:#5a5a59;text-shadow:none;letter-spacing:.02em;}
+/* 模态题字：黑题头 + 粗底线 */
+body[data-theme="swiss"] .so-modal h2{color:#141414;border-bottom:2px solid #141414;padding-bottom:9px;}
+/* 焦点环：瑞士红 */
+body[data-theme="swiss"] button:focus-visible,body[data-theme="swiss"] input:focus-visible,
+body[data-theme="swiss"] select:focus-visible,body[data-theme="swiss"] textarea:focus-visible{outline:2px solid var(--swr,#e63329);outline-offset:2px;}
+/* 正文微字距，阅读更匀 */
+body[data-theme="swiss"] .story{letter-spacing:.012em;}
+
+/* ══════════════════════════════════════════════════════════
+   ② 黄金时代 · 细节深化（双金线 / 菱形饰 / 顶槽金线）
+   ══════════════════════════════════════════════════════════ */
+/* 顶栏：双金线 + 标题菱形前缀 */
+body[data-theme="expo"] .appbar{position:relative;}
+body[data-theme="expo"] .appbar::after{content:"";position:absolute;left:16px;right:16px;bottom:3px;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,var(--dkl2) 18%,var(--dkl) 50%,var(--dkl2) 82%,transparent);}
+body[data-theme="expo"] .appbar h1::before{content:"◆";font-size:8.5px;color:var(--dkg);margin-right:9px;vertical-align:2.5px;}
+/* 桌面子标与行情条：金菱前缀 */
+body[data-theme="expo"] .hud-sub::before{content:"◆";font-size:7px;color:var(--dkg);margin-right:10px;vertical-align:1px;}
+body[data-theme="expo"] #envTicker::before{content:"◆ ";color:var(--dkg);font-size:7px;}
+/* 卡片：顶槽内嵌金线（避开阶梯切角） */
+body[data-theme="expo"] .card{position:relative;}
+body[data-theme="expo"] .card::after{content:"";position:absolute;left:16px;right:16px;top:0;height:1px;pointer-events:none;
+  background:linear-gradient(90deg,transparent,var(--dkl) 30%,var(--dkl) 70%,transparent);}
+/* 图标徽标：金菱形（旋转方块） */
+body[data-theme="expo"] .icon .badge,body[data-theme="expo"] .icon .red-dot{border-radius:1px;transform:rotate(45deg);border-color:#10201f;}
+body[data-theme="expo"] .icon .badge[data-kind="resume"],body[data-theme="expo"] .icon .red-dot[data-kind="resume"]{background:var(--dkg2);}
+/* 分段 / 提示 / 模态：衬线金化 */
+body[data-theme="expo"] .seg button.on{letter-spacing:.12em;}
+body[data-theme="expo"] .toast{font-family:var(--font-serif);letter-spacing:.12em;}
+body[data-theme="expo"] .so-modal h2{color:var(--dkg2);font-family:var(--font-serif);letter-spacing:.2em;}
+/* ============================================================
+   v12.0 全局按钮与排版优化层（纯视觉 · 功能零改动）
+   ============================================================ */
+/* 按钮本体：图标 + 文字居中对齐，行高稳定 */
+.btn{display:inline-flex;align-items:center;justify-content:center;gap:5px;text-align:center;line-height:1.25}
+/* 按钮行：弹性等分 + 自动换行（长按钮不再挤压溢出错位） */
+.row{flex-wrap:wrap;row-gap:7px}
+.row>.btn{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.row>.btn:only-child{flex:1 1 100%}
+/* 分段标签栏：自动换行（窄屏不再横向滚动，按钮平分宽度） */
+.seg{flex-wrap:wrap}
+.seg button{flex:1 1 auto;min-width:0;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* 卡片内最后一行按钮组与上文留出呼吸 */
+.card>.row:last-child{margin-top:10px}
+/* ----- 周目对比 v12 重构 ----- */
+.cmp-hero{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;background:var(--panel);border:1px solid var(--line);border-radius:13px;padding:10px 11px;margin-bottom:9px}
+.cmp-hero.same{opacity:.85}
+.cmp-hero .cell{min-width:0}
+.cmp-hero .k{font-size:9px;letter-spacing:.14em;color:var(--muted);margin-bottom:3px}
+.cmp-hero .v{font-family:var(--font-mono);font-size:12.5px;color:var(--text);display:flex;align-items:center;gap:4px;flex-wrap:wrap;min-width:0}
+.cmp-hero .v .arr{color:var(--muted);font-size:10px}
+.cmp-hero .v .dn{color:var(--red)}
+.cmp-hero .cmp-delta{flex:0 0 auto}
+.cmp-line b em.sm{font-style:normal;font-size:9px;color:var(--muted);margin-left:2px}
+.cmp-line.diff{background:rgba(226,54,54,.08);border-bottom-color:rgba(226,54,54,.4)}
+.cmp-line.diff span,.cmp-line.diff b{color:var(--red)}
+.cmp-legend{font-size:10.5px;color:var(--muted);margin:7px 2px 0;line-height:1.6}
+/* ----- 桌面版本徽标 ----- */
+.ver-chip{position:absolute;left:12px;bottom:7px;z-index:3;font-family:var(--font-mono);font-size:8.5px;letter-spacing:.12em;color:var(--muted);opacity:.78;pointer-events:none}
+/* ============================================================
+   v12.1 界面规范与轻动效层（纯视觉 · 功能零改动）
+   ============================================================ */
+/* --- 消息聊天：⋯ 复合菜单 --- */
+.m-pop{position:absolute;right:10px;top:calc(100% + 4px);z-index:60;display:flex;flex-direction:column;gap:2px;
+  min-width:168px;max-width:calc(100vw - 32px);padding:6px;
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  box-shadow:0 10px 30px rgba(0,0,0,.28);
+  opacity:0;visibility:hidden;transform:translateY(-5px) scale(.97);transform-origin:top right;
+  transition:opacity .16s ease,transform .16s ease,visibility .16s}
+.m-pop.open{opacity:1;visibility:visible;transform:none}
+.m-pop>.btn{width:100%;justify-content:flex-start;padding:7px 9px;font-size:11px;white-space:nowrap}
+/* --- 世界线：回合工具折叠 --- */
+.wl-tools{border:1px solid var(--line);border-radius:12px;background:var(--panel);margin:6px 0 4px;overflow:hidden}
+.wl-tools>summary{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:9px 12px;font-size:11.5px;font-weight:700;color:var(--text);letter-spacing:.02em;
+  transition:background-color .16s ease}
+.wl-tools>summary::-webkit-details-marker{display:none}
+.wl-tools>summary:hover{background:rgba(127,127,127,.07)}
+.wl-tools>summary::after{content:'⌄';flex:0 0 auto;color:var(--muted);font-size:12px;transition:transform .18s ease}
+.wl-tools[open]>summary::after{transform:rotate(180deg)}
+.wl-tools-sub{flex:1;min-width:0;text-align:right;font-size:9.5px;font-weight:400;color:var(--muted);
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wl-tools>div{padding:0 11px 10px}
+.wl-tools>div:last-child{padding-bottom:11px}
+.wl-tools .card{margin-bottom:8px}
+/* v12.8 世界线：推进行双卡 + 工具网格（按钮 ID 与事件不变） */
+.wl-quick-row{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:10px 0 8px}
+.wl-quick-btn{display:flex;align-items:center;gap:9px;min-width:0;padding:10px 11px;border-radius:12px;
+  border:1px solid color-mix(in srgb,var(--cyan) 30%,var(--line));background:var(--panel);
+  color:var(--text);cursor:pointer;text-align:left;transition:transform .16s,border-color .16s,box-shadow .16s}
+.wl-quick-btn:hover{transform:translateY(-2px);border-color:var(--cyan);box-shadow:0 8px 18px color-mix(in srgb,var(--cyan) 16%,transparent)}
+.wl-quick-btn:active{transform:translateY(0) scale(.99)}
+.wl-quick-btn:disabled{opacity:.45;cursor:not-allowed;transform:none;box-shadow:none}
+.wl-quick-tree{border-color:color-mix(in srgb,var(--gold) 32%,var(--line))}
+.wl-quick-tree:hover{border-color:var(--gold);box-shadow:0 8px 18px color-mix(in srgb,var(--gold) 16%,transparent)}
+.wl-quick-ico{width:30px;height:30px;flex:0 0 30px;border-radius:9px;display:grid;place-items:center;font-size:14px;
+  background:color-mix(in srgb,var(--cyan) 12%,var(--panel2));border:1px solid color-mix(in srgb,var(--cyan) 26%,var(--line))}
+.wl-quick-tree .wl-quick-ico{background:color-mix(in srgb,var(--gold) 12%,var(--panel2));border-color:color-mix(in srgb,var(--gold) 26%,var(--line))}
+.wl-quick-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.wl-quick-txt b{font-size:12.5px;font-weight:700;white-space:nowrap}
+.wl-quick-txt small{font-size:9.5px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.wl-quick-go{font-size:16px;color:var(--cyan);transition:transform .16s}
+.wl-quick-tree .wl-quick-go{color:var(--gold)}
+.wl-quick-btn:hover .wl-quick-go{transform:translateX(3px)}
+.wl-tool-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:7px;margin:2px 0 6px}
+.wl-tool-btn{display:flex;align-items:center;justify-content:center;gap:5px;min-height:38px;padding:6px 4px;
+  border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--text);
+  font-size:10.5px;font-weight:600;cursor:pointer;transition:border-color .16s,background .16s,transform .14s}
+.wl-tool-btn span{font-size:13px;line-height:1}
+.wl-tool-btn em{font-style:normal;font-family:var(--font-mono);color:var(--cyan);font-size:10px}
+.wl-tool-btn:hover{border-color:color-mix(in srgb,var(--cyan) 45%,var(--line));background:color-mix(in srgb,var(--cyan) 8%,var(--panel2))}
+.wl-tool-btn:active{transform:scale(.98)}
+.wl-tool-btn:disabled{opacity:.42;cursor:not-allowed;transform:none}
+#w_custom_time{color:var(--cyan);border-color:color-mix(in srgb,var(--cyan) 38%,var(--line))}
+body[data-theme="expo"] .wl-quick-btn,body[data-theme="expo"] .wl-tool-btn{border-radius:2px}
+body[data-theme="swiss"] .wl-quick-btn,body[data-theme="swiss"] .wl-tool-btn{border-radius:0;box-shadow:none}
+body[data-theme="swiss"] .wl-quick-btn{border-left:3px solid var(--red)}
+body[data-theme="swiss"] #w_custom_time{color:var(--red);border-color:var(--red)}
+@media(max-width:360px){.wl-tool-grid{grid-template-columns:repeat(2,1fr)}}
+@media(prefers-reduced-motion:reduce){.wl-quick-btn,.wl-quick-go,.wl-tool-btn{transition:none!important;transform:none!important}}
+/* 剧情为绝对重心：正文与选项获得更从容的行距与留白 */
+.wl-shell .story{line-height:1.95;font-size:13px}
+.wl-shell #w_opts{margin-top:10px}
+/* --- 全局规范：标签尺寸统一（不改主题自定的圆角） --- */
+.tag,.chip{font-size:9.5px;line-height:1.5;letter-spacing:.02em;white-space:nowrap}
+/* --- 克制轻动效：短时长、小位移、可降级 --- */
+@keyframes soRise{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}
+@keyframes soFade{from{opacity:0}to{opacity:1}}
+.btn{transition:transform .15s ease,box-shadow .15s ease,background-color .15s ease,border-color .15s ease,color .15s ease}
+.btn:active:not(:disabled){transform:scale(.975)}
+.btn:disabled{opacity:.45;cursor:not-allowed}
+.seg button,.back,.icon,.tab{transition:background-color .15s ease,color .15s ease,transform .15s ease}
+.opt{animation:soRise .22s ease both}
+.opt:nth-child(2){animation-delay:.035s}
+.opt:nth-child(3){animation-delay:.07s}
+.bub{animation:soFade .16s ease both}
+.chatrow{transition:background-color .16s ease}
+.chatrow:hover{background:rgba(127,127,127,.07)}
+.card h3{letter-spacing:.01em}
+/* 用户偏好减少动态效果时全部降级 */
+@media (prefers-reduced-motion:reduce){
+  .btn,.seg button,.back,.icon,.tab,.chatrow,.m-pop,.wl-tools>summary,.wl-tools>summary::after{transition:none!important;animation:none!important;transform:none!important}
+  .opt,.bub{animation:none!important}
+}
+/* 窄屏兜底：菜单与按钮不溢出视口 */
+@media (max-width:400px){
+  .m-pop{min-width:150px;right:6px}
+  .wl-tools-sub{font-size:9px}
+}
+/* ============================================================
+   v12.2 状态条层级 / 工具条收纳 / 约饭压缩（纯视觉 · 功能零改动）
+   ============================================================ */
+/* ---- 世界线状态条：三级信息层级 ---- */
+.wl-statbar{display:flex;align-items:center;gap:12px;background:var(--panel);
+  border:1px solid var(--line);border-left:3px solid var(--cyan);border-radius:14px;
+  padding:11px 14px;margin-bottom:12px}
+.wl-stat-main{flex:1;min-width:0}
+.wl-stat-identity{display:flex;align-items:center;gap:8px;flex-wrap:wrap;font-size:11.5px;color:var(--muted)}
+.wl-stat-era{font-weight:800;color:var(--text);font-size:12px;letter-spacing:.02em}
+.wl-stat-date{cursor:pointer;border:1px solid var(--line);border-radius:8px;padding:2px 8px;
+  color:var(--cyan);background:rgba(53,208,255,.06);transition:background-color .15s,border-color .15s}
+.wl-stat-date:hover,.wl-stat-date:focus-visible{background:rgba(53,208,255,.14);border-color:var(--cyan);outline:none}
+.wl-stat-pen{font-size:9px;opacity:.65}
+.wl-stat-turn{font-family:var(--font-mono);font-size:10.5px;color:var(--muted)}
+.wl-stat-aff{display:flex;align-items:center;gap:11px;margin-top:9px}
+.wl-aff-val{cursor:pointer;font-family:var(--font-en);font-size:26px;line-height:1;font-weight:800;color:var(--gold);
+  transition:opacity .15s}
+.wl-aff-val:hover,.wl-aff-val:focus-visible{opacity:.78;outline:none}
+.wl-aff-val small{font-size:12px;font-weight:600;color:var(--muted);margin-left:1px}
+.wl-aff-meta{display:flex;flex-direction:column;gap:5px;min-width:0}
+.wl-aff-meta b{font-size:11px;color:var(--gold);font-weight:700}
+.wl-aff-track{display:block;width:132px;max-width:34vw;height:4px;border-radius:3px;background:rgba(245,185,66,.16);overflow:hidden}
+.wl-aff-track i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--gold),#ffe0a0)}
+.wl-stat-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:9px;flex-wrap:wrap}
+.wl-stat-sub{font-size:10px;color:var(--muted);line-height:1.5}
+.wl-stat-sub b{color:var(--text);font-weight:600}
+.wl-lang-btn{flex-shrink:0;border:1px solid var(--line);background:var(--panel2);color:var(--muted);
+  font-size:10.5px;padding:3px 10px;border-radius:20px;cursor:pointer;transition:all .15s}
+.wl-lang-btn.on{border-color:var(--gold);color:var(--gold);background:rgba(245,185,66,.1)}
+.wl-lang-btn:focus-visible{outline:2px solid var(--cyan);outline-offset:2px}
+.wl-stat-heart{font-size:26px;flex-shrink:0;line-height:1}
+@media(max-width:400px){.wl-aff-track{width:96px}.wl-stat-heart{font-size:22px}}
+/* ---- 社交动态页：单行工具条 + 折叠设置 ---- */
+.soc-toolbar{display:flex;align-items:stretch;gap:6px;margin-bottom:11px;padding-bottom:10px;border-bottom:1px solid var(--line)}
+.soc-toolbar .btn,.soc-toolbar .soc-tb{margin:0;flex:1 1 0;min-width:0;padding:7px 4px;font-size:11.5px;font-weight:700;white-space:nowrap}
+.soc-toolbar .soc-tb-main{flex:1.35 1 0}
+.soc-set{position:relative;flex:0 0 auto}
+.soc-set>.soc-tb{display:flex;align-items:center;justify-content:center;height:100%;padding:7px 11px;font-size:14px}
+.soc-set-pop{position:absolute;right:0;top:calc(100% + 6px);z-index:55;width:230px;max-width:calc(100vw - 30px);
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:11px;
+  box-shadow:0 12px 30px rgba(0,0,0,.3);display:flex;flex-direction:column;gap:9px}
+.soc-set-pop .field{margin:0}
+.soc-set-pop .field label{font-size:10.5px;color:var(--muted);font-weight:600}
+.soc-set-pop .inp{width:100%;min-height:38px;font-size:11.5px}
+/* ---- 约饭：低频设置折叠 + 启动键常驻 + 卡片压缩 ---- */
+#appBody .dt-glass{padding:10px 12px;margin-bottom:9px;border-radius:14px}
+#appBody .dt-city-card{min-height:100px;padding:8px 3px 6px}
+#appBody .dt-city-desc{-webkit-line-clamp:2}
+#appBody .dt-sec-head{margin-bottom:7px}
+.dt-advanced{border:1px solid var(--line);border-radius:12px;margin-bottom:9px;overflow:hidden}
+.dt-adv-sum{list-style:none;cursor:pointer;display:flex;align-items:center;justify-content:space-between;gap:8px;
+  padding:10px 12px;font-size:12px;font-weight:700;color:var(--text);background:var(--panel);transition:background-color .15s}
+.dt-adv-sum::-webkit-details-marker{display:none}
+.dt-adv-sum:hover{background:var(--panel2)}
+.dt-adv-sum::after{content:'⌄';font-size:13px;color:var(--muted);transition:transform .18s}
+.dt-advanced[open] .dt-adv-sum::after{transform:rotate(180deg)}
+.dt-adv-sub{font-size:10px;font-weight:400;color:var(--muted);margin-left:auto;margin-right:6px}
+.dt-adv-body{padding:10px 10px 0}
+.dt-start-bar{position:sticky;bottom:0;z-index:8;display:flex;gap:8px;padding:10px 0 4px;
+  background:linear-gradient(to top,var(--bg) 72%,transparent)}
+@media (prefers-reduced-motion:reduce){
+  .wl-stat-date,.wl-aff-val,.wl-lang-btn,.dt-adv-sum,.dt-adv-sum::after{transition:none!important}
+}
+/* ===== v12.3 约饭：开屏双入口 + 复合选项向导 + 克制轻动效 ===== */
+#appBody .dt-land{padding:22px 16px 26px;min-height:100%;display:flex;flex-direction:column;gap:13px}
+#appBody .dt-land-hero{padding:8px 2px 4px;animation:dtLandIn .5s cubic-bezier(.2,.75,.25,1) both}
+#appBody .dt-land-kicker{font-family:var(--font-mono);font-size:9.5px;letter-spacing:.22em;color:var(--cyan);opacity:.8;margin-bottom:7px}
+#appBody .dt-land-title{font-family:var(--font-serif);font-size:40px;line-height:1.05;font-weight:800;letter-spacing:.05em;color:var(--text)}
+#appBody .dt-land-title span{color:var(--gold)}
+#appBody .dt-land-sub{font-size:12px;color:var(--muted);margin-top:8px;letter-spacing:.02em}
+#appBody .dt-land-rule{height:1px;margin-top:16px;background:linear-gradient(90deg,var(--gold),color-mix(in srgb,var(--gold) 10%,transparent) 62%,transparent)}
+#appBody .dt-land-resume{display:flex;align-items:center;gap:10px;width:100%;text-align:left;padding:11px 13px;border-radius:13px;
+  border:1px solid color-mix(in srgb,var(--cyan) 32%,transparent);background:color-mix(in srgb,var(--cyan) 8%,var(--panel));
+  color:var(--text);cursor:pointer;animation:dtLandIn .55s .06s cubic-bezier(.2,.75,.25,1) both;transition:transform .16s,box-shadow .16s}
+#appBody .dt-land-resume:hover{transform:translateY(-1px);box-shadow:0 8px 20px color-mix(in srgb,var(--cyan) 18%,transparent)}
+#appBody .dt-land-resume-ico{width:30px;height:30px;flex:0 0 30px;border-radius:50%;display:grid;place-items:center;font-size:11px;color:var(--bg);background:var(--cyan)}
+#appBody .dt-land-resume-txt{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+#appBody .dt-land-resume-txt b{font-size:12.5px}
+#appBody .dt-land-resume-txt small{font-size:10px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#appBody .dt-land-resume-go{font-size:19px;color:var(--cyan)}
+#appBody .dt-land-card{position:relative;overflow:hidden;display:flex;align-items:center;gap:13px;width:100%;text-align:left;
+  padding:19px 16px;border-radius:17px;cursor:pointer;color:var(--text);min-height:106px;
+  transition:transform .2s cubic-bezier(.2,.75,.25,1),box-shadow .2s,border-color .2s;animation:dtLandIn .55s cubic-bezier(.2,.75,.25,1) both}
+#appBody .dt-land-card--new{animation-delay:.12s;border:1px solid color-mix(in srgb,var(--gold) 45%,transparent);
+  background:linear-gradient(128deg,color-mix(in srgb,var(--gold) 19%,transparent),color-mix(in srgb,var(--gold) 5%,transparent) 55%,var(--panel))}
+#appBody .dt-land-card--hist{animation-delay:.19s;border:1px solid color-mix(in srgb,var(--cyan) 34%,transparent);
+  background:linear-gradient(128deg,color-mix(in srgb,var(--cyan) 13%,transparent),color-mix(in srgb,var(--cyan) 3%,transparent) 55%,var(--panel))}
+#appBody .dt-land-card:hover{transform:translateY(-3px)}
+#appBody .dt-land-card--new:hover{box-shadow:0 14px 30px color-mix(in srgb,var(--gold) 20%,transparent);border-color:var(--gold)}
+#appBody .dt-land-card--hist:hover{box-shadow:0 14px 30px color-mix(in srgb,var(--cyan) 18%,transparent);border-color:var(--cyan)}
+#appBody .dt-land-card:active{transform:translateY(-1px) scale(.99)}
+#appBody .dt-land-card-shine{position:absolute;top:0;left:-60%;width:45%;height:100%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.16),transparent);transform:skewX(-18deg)}
+#appBody .dt-land-card--new:hover .dt-land-card-shine{animation:dtShine .85s ease}
+#appBody .dt-land-card-ico{width:48px;height:48px;flex:0 0 48px;border-radius:14px;display:grid;place-items:center;font-size:22px;
+  background:color-mix(in srgb,var(--gold) 14%,transparent);border:1px solid color-mix(in srgb,var(--gold) 30%,transparent)}
+#appBody .dt-land-card--hist .dt-land-card-ico{background:color-mix(in srgb,var(--cyan) 12%,transparent);border-color:color-mix(in srgb,var(--cyan) 28%,transparent)}
+#appBody .dt-land-card--new:hover .dt-land-card-ico{animation:dtFloat 1.6s ease-in-out infinite}
+#appBody .dt-land-card-body{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}
+#appBody .dt-land-card-eyebrow{font-family:var(--font-mono);font-size:9px;letter-spacing:.18em;color:var(--muted)}
+#appBody .dt-land-card-title{font-family:var(--font-serif);font-size:19px;font-weight:800;letter-spacing:.04em}
+#appBody .dt-land-card-desc{font-size:10.5px;color:var(--muted)}
+#appBody .dt-land-card-arrow{font-size:20px;color:var(--gold);transition:transform .2s}
+#appBody .dt-land-card--hist .dt-land-card-arrow{color:var(--cyan)}
+#appBody .dt-land-card:hover .dt-land-card-arrow{transform:translateX(4px)}
+#appBody .dt-land-foot{margin-top:auto;padding-top:14px;text-align:center;font-size:10px;color:var(--muted);opacity:.7;animation:dtLandIn .55s .26s both}
+@keyframes dtLandIn{from{opacity:0;transform:translateY(14px)}to{opacity:1;transform:none}}
+@keyframes dtShine{from{left:-60%}to{left:130%}}
+@keyframes dtFloat{0%,100%{transform:translateY(0)}50%{transform:translateY(-4px)}}
+
+/* 复合选项向导 */
+#appBody .dt-wiz-top{padding:6px 2px 12px;animation:dtLandIn .45s both}
+#appBody .dt-wiz-top-row{display:flex;justify-content:space-between;align-items:flex-end;gap:10px}
+#appBody .dt-wiz-kicker{font-family:var(--font-mono);font-size:9px;letter-spacing:.2em;color:var(--cyan);opacity:.85;margin-bottom:5px}
+#appBody .dt-wiz-title{font-family:var(--font-serif);font-size:21px;font-weight:800;letter-spacing:.03em}
+#appBody .dt-wiz-sub{font-size:10.5px;color:var(--muted);margin-top:4px}
+#appBody .dt-wiz-count{font-family:var(--font-mono);font-size:12px;color:var(--muted);white-space:nowrap}
+#appBody .dt-wiz-count b{font-size:23px;color:var(--gold);font-weight:800}
+#appBody .dt-wiz-bar{height:3px;border-radius:3px;margin-top:11px;background:var(--line);overflow:hidden}
+#appBody .dt-wiz-bar i{display:block;height:100%;border-radius:3px;background:linear-gradient(90deg,var(--cyan),var(--gold));transition:width .45s cubic-bezier(.2,.75,.25,1)}
+#appBody .dt-wiz-step{border:1px solid var(--line);border-radius:14px;margin-bottom:9px;overflow:hidden;background:var(--panel);
+  animation:dtLandIn .45s both;transition:border-color .2s,box-shadow .2s}
+#appBody .dt-wiz-step:nth-of-type(2){animation-delay:.04s}
+#appBody .dt-wiz-step:nth-of-type(3){animation-delay:.08s}
+#appBody .dt-wiz-step:nth-of-type(4){animation-delay:.12s}
+#appBody .dt-wiz-step.is-open{border-color:color-mix(in srgb,var(--cyan) 45%,var(--line));box-shadow:0 6px 18px rgba(0,0,0,.14)}
+#appBody .dt-wiz-step.is-done{border-color:color-mix(in srgb,var(--green) 40%,var(--line))}
+#appBody .dt-wiz-head{display:flex;align-items:center;gap:9px;width:100%;padding:12px 12px;border:none;cursor:pointer;text-align:left;
+  background:transparent;color:var(--text)}
+#appBody .dt-wiz-num{font-family:var(--font-mono);font-size:10px;color:var(--muted);opacity:.8;flex:0 0 auto}
+#appBody .dt-wiz-ico{width:30px;height:30px;flex:0 0 30px;border-radius:9px;display:grid;place-items:center;font-size:15px;
+  background:color-mix(in srgb,var(--cyan) 10%,transparent);border:1px solid color-mix(in srgb,var(--cyan) 20%,transparent)}
+#appBody .dt-wiz-step.is-done .dt-wiz-ico{background:color-mix(in srgb,var(--green) 12%,transparent);border-color:color-mix(in srgb,var(--green) 28%,transparent)}
+#appBody .dt-wiz-meta{flex:1;min-width:0;display:flex;flex-direction:column;gap:1px}
+#appBody .dt-wiz-meta b{font-size:12.5px;font-weight:700}
+#appBody .dt-wiz-meta small{font-size:9.5px;color:var(--muted)}
+#appBody .dt-wiz-badge{flex:0 0 auto;font-size:9.5px;font-weight:700;padding:3px 7px;border-radius:20px;
+  color:var(--muted);background:var(--panel2);border:1px solid var(--line);transition:all .25s}
+#appBody .dt-wiz-badge.ok{color:var(--green);border-color:color-mix(in srgb,var(--green) 45%,transparent);background:color-mix(in srgb,var(--green) 10%,transparent)}
+#appBody .dt-wiz-chev{flex:0 0 auto;font-size:14px;color:var(--muted);transition:transform .26s cubic-bezier(.2,.75,.25,1)}
+#appBody .dt-wiz-step.is-open .dt-wiz-chev{transform:rotate(180deg)}
+#appBody .dt-wiz-body{display:grid;grid-template-rows:0fr;transition:grid-template-rows .34s cubic-bezier(.2,.75,.25,1)}
+#appBody .dt-wiz-step.is-open .dt-wiz-body{grid-template-rows:1fr}
+#appBody .dt-wiz-inner{overflow:hidden;min-height:0}
+#appBody .dt-wiz-step.is-open .dt-wiz-inner{padding:0 10px 12px}
+#appBody .dt-wiz-ok{display:block;width:100%;margin-top:4px;padding:10px;border-radius:10px;cursor:pointer;
+  font-size:11.5px;font-weight:700;color:var(--cyan);background:color-mix(in srgb,var(--cyan) 9%,transparent);
+  border:1px dashed color-mix(in srgb,var(--cyan) 40%,transparent);transition:background .18s,transform .14s}
+#appBody .dt-wiz-ok:hover{background:color-mix(in srgb,var(--cyan) 16%,transparent)}
+#appBody .dt-wiz-ok:active{transform:scale(.985)}
+#appBody .dt-wiz-step.is-done .dt-wiz-ok{color:var(--green);border-color:color-mix(in srgb,var(--green) 38%,transparent);background:color-mix(in srgb,var(--green) 8%,transparent)}
+#appBody .dt-wiz-step.just-done{animation:dtDonePop .65s cubic-bezier(.2,.75,.25,1)}
+@keyframes dtDonePop{0%{transform:scale(1)}35%{transform:scale(1.018);box-shadow:0 0 0 3px color-mix(in srgb,var(--green) 22%,transparent)}100%{transform:scale(1)}}
+#appBody .dt-start-cta{position:relative;overflow:hidden;transition:opacity .25s,filter .25s,transform .16s}
+#appBody .dt-start-cta:not(.is-ready){opacity:.55;filter:grayscale(.55)}
+#appBody .dt-start-cta.is-ready{animation:dtCtaBreath 2.6s ease-in-out infinite;box-shadow:0 8px 22px rgba(255,158,109,.35),inset 0 1px 0 rgba(255,255,255,.55)}
+#appBody .dt-start-cta.is-ready::after{content:"";position:absolute;top:0;left:-60%;width:40%;height:100%;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.5),transparent);transform:skewX(-18deg);animation:dtShine 3.2s ease-in-out infinite}
+#appBody .dt-start-cta:active{transform:scale(.985)}
+@keyframes dtCtaBreath{0%,100%{box-shadow:0 8px 22px rgba(255,158,109,.3),inset 0 1px 0 rgba(255,255,255,.55)}50%{box-shadow:0 10px 28px rgba(255,158,109,.52),inset 0 1px 0 rgba(255,255,255,.6)}}
+
+/* 主题适配：黄金时代（鎏金衬线 + 阶梯切角）/ 苏黎世净白（发丝线 + 近零圆角） */
+body[data-theme="expo"] #appBody .dt-land-title,body[data-theme="expo"] #appBody .dt-wiz-title{font-family:var(--font-serif);letter-spacing:.1em}
+body[data-theme="expo"] #appBody .dt-land-card,body[data-theme="expo"] #appBody .dt-wiz-step{border-radius:3px;clip-path:polygon(0 0,calc(100% - 12px) 0,100% 12px,100% 100%,12px 100%,0 calc(100% - 12px))}
+body[data-theme="expo"] #appBody .dt-land-card-ico,body[data-theme="expo"] #appBody .dt-wiz-ico{border-radius:2px}
+body[data-theme="expo"] #appBody .dt-wiz-badge.ok{color:var(--gold);border-color:var(--gold)}
+body[data-theme="swiss"] #appBody .dt-land,body[data-theme="swiss"] #appBody .dt-wiz-top{padding-left:12px;padding-right:12px}
+body[data-theme="swiss"] #appBody .dt-land-title{font-family:var(--font-ui);font-weight:300;font-size:46px;letter-spacing:-.03em}
+body[data-theme="swiss"] #appBody .dt-land-card,body[data-theme="swiss"] #appBody .dt-wiz-step{border-radius:0;border-width:1px;box-shadow:none}
+body[data-theme="swiss"] #appBody .dt-land-card--new{border-left:4px solid var(--red)}
+body[data-theme="swiss"] #appBody .dt-land-card-ico,body[data-theme="swiss"] #appBody .dt-wiz-ico{border-radius:0}
+body[data-theme="swiss"] #appBody .dt-wiz-bar{border-radius:0}
+body[data-theme="swiss"] #appBody .dt-wiz-badge{border-radius:0}
+body[data-theme="swiss"] #appBody .dt-wiz-badge.ok{color:var(--red);border-color:var(--red)}
+body[data-theme="swiss"] #appBody .dt-start-cta.is-ready{animation:none;box-shadow:none;outline:2px solid var(--red);outline-offset:-2px}
+body[data-theme="swiss"] #appBody .dt-start-cta.is-ready::after{display:none}
+@media (prefers-reduced-motion:reduce){
+  #appBody .dt-land,#appBody .dt-land-hero,#appBody .dt-land-resume,#appBody .dt-land-card,#appBody .dt-land-foot,
+  #appBody .dt-wiz-top,#appBody .dt-wiz-step,#appBody .dt-start-cta.is-ready,#appBody .dt-start-cta.is-ready::after{animation:none!important}
+  #appBody .dt-wiz-body,#appBody .dt-wiz-bar i,#appBody .dt-wiz-chev,#appBody .dt-land-card,#appBody .dt-land-card-arrow{transition:none!important}
+}
+/* ===== v12.4 约饭视觉重构：实体卡片 / 开屏居中 / 历史卡动效 ===== */
+/* 开屏：去掉重复大标题，两张入口居中陈列；统一实体面板，不用灰边毛玻璃 */
+#appBody .dt-land{padding:18px 16px 22px;justify-content:center;gap:15px;min-height:100%}
+#appBody .dt-land-hero{text-align:center;padding:2px 0 0}
+#appBody .dt-land-kicker{text-align:center;margin-bottom:8px;letter-spacing:.26em}
+#appBody .dt-land-sub{text-align:center;font-size:12.5px;line-height:1.7;color:var(--muted)}
+#appBody .dt-land-rule{width:56px;height:2px;margin:12px auto 0;border-radius:0;background:var(--gold);opacity:.85}
+#appBody .dt-land-card,#appBody .dt-land-resume{width:100%;max-width:340px;margin:0 auto;border-radius:14px;
+  background:var(--panel);border:1px solid var(--line);box-shadow:0 4px 16px rgba(0,0,0,.10);
+  -webkit-backdrop-filter:none;backdrop-filter:none}
+#appBody .dt-land-card{min-height:98px;padding:15px 14px}
+#appBody .dt-land-card--new{border-top:2px solid var(--gold)}
+#appBody .dt-land-card--hist{border-top:2px solid var(--cyan)}
+#appBody .dt-land-card-shine{position:absolute;top:0;left:-60%;width:45%;height:100%;pointer-events:none;
+  background:linear-gradient(100deg,transparent,rgba(255,255,255,.22),transparent);transform:skewX(-18deg)}
+#appBody .dt-land-card:hover .dt-land-card-shine{animation:dtShine .85s ease}
+#appBody .dt-land-card--new:hover .dt-land-card-ico,#appBody .dt-land-card--hist:hover .dt-land-card-ico{animation:dtFloat 1.6s ease-in-out infinite}
+#appBody .dt-land-card-ico{border-radius:12px;background:color-mix(in srgb,var(--gold) 13%,var(--panel2));
+  border:1px solid color-mix(in srgb,var(--gold) 30%,var(--line))}
+#appBody .dt-land-card--hist .dt-land-card-ico{background:color-mix(in srgb,var(--cyan) 12%,var(--panel2));border-color:color-mix(in srgb,var(--cyan) 28%,var(--line))}
+#appBody .dt-land-card-title{font-size:17px}
+#appBody .dt-land-foot{margin-top:0}
+/* 选项卡片：实底 + 细实线 + 单侧强调条，去除渐变灰边与模糊毛玻璃 */
+#appBody .dt-glass{position:relative;background:var(--panel);border:1px solid var(--line);border-radius:14px;
+  padding:12px 13px;margin-bottom:9px;box-shadow:0 3px 12px rgba(0,0,0,.08);
+  -webkit-backdrop-filter:none;backdrop-filter:none;overflow:hidden}
+#appBody .dt-glass::before{display:none}
+#appBody .dt-glass::after{content:"";position:absolute;left:0;top:0;bottom:0;width:3px;background:var(--dga);opacity:.9}
+#appBody .dt-sec-head{font-size:12px;letter-spacing:.3px;color:var(--dga)}
+#appBody .dt-sec-head::after{background:var(--line)}
+#appBody .dt-city-card{background:var(--panel2);border:1px solid var(--line);border-radius:10px;min-height:98px;
+  box-shadow:none;-webkit-backdrop-filter:none;backdrop-filter:none}
+#appBody .dt-city-card.on{border-color:var(--dgc);background:color-mix(in srgb,var(--dgc) 12%,var(--panel2));box-shadow:0 0 0 1px var(--dgc)}
+#appBody .dt-spot-chip{background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--text);
+  -webkit-backdrop-filter:none;backdrop-filter:none}
+#appBody .dt-spot-chip.on{border-color:var(--green);background:color-mix(in srgb,var(--green) 12%,var(--panel2));color:var(--green);box-shadow:none}
+#appBody .dt-w-chip{background:var(--panel2);border:1px solid var(--line);border-radius:9px;box-shadow:none}
+#appBody .dt-w-chip.on{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 14%,var(--panel2));color:var(--gold);box-shadow:none}
+#appBody .dt-w-custom input{background:var(--panel2);border:1px solid var(--line);border-radius:8px;
+  -webkit-backdrop-filter:none;backdrop-filter:none}
+#appBody .dt-style-chips{display:grid;grid-template-columns:repeat(2,1fr);gap:7px;margin-top:2px}
+#appBody .dt-style-chip{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;
+  padding:9px 10px;border-radius:9px;border:1px solid var(--line);background:var(--panel2);color:var(--text);cursor:pointer;transition:border-color .16s,background .16s}
+#appBody .dt-style-chip b{font-size:11.5px;font-weight:700}
+#appBody .dt-style-chip small{font-size:9.5px;color:var(--muted);line-height:1.35}
+#appBody .dt-style-chip.on{border-color:var(--violet,#b39df3);background:color-mix(in srgb,#b39df3 12%,var(--panel2))}
+#appBody .dt-style-chip.on b,#appBody .dt-style-chip.on small{color:var(--violet,#b39df3)}
+#appBody .dt-style-custom{width:100%;margin-top:8px;min-height:56px;padding:8px 10px;resize:vertical;
+  font-size:11.5px;line-height:1.6;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:9px;font-family:inherit}
+#appBody .dt-style-custom::placeholder{color:var(--muted);opacity:.85}
+#appBody .dt-wiz-step{background:var(--panel);border:1px solid var(--line);border-radius:14px;box-shadow:0 3px 12px rgba(0,0,0,.08)}
+#appBody .dt-wiz-step.is-open{border-color:color-mix(in srgb,var(--cyan) 52%,var(--line));box-shadow:0 6px 18px rgba(0,0,0,.12)}
+#appBody .dt-wiz-ico{background:var(--panel2);border:1px solid var(--line);border-radius:8px}
+#appBody .dt-wiz-step.is-done .dt-wiz-ico{background:color-mix(in srgb,var(--green) 12%,var(--panel2));border-color:color-mix(in srgb,var(--green) 40%,var(--line))}
+#appBody .dt-wiz-ok{background:var(--panel2);border:1px solid var(--line);border-radius:8px;color:var(--cyan)}
+#appBody .dt-wiz-step.is-done .dt-wiz-ok{color:var(--green);border-color:color-mix(in srgb,var(--green) 35%,var(--line));background:color-mix(in srgb,var(--green) 8%,var(--panel2))}
+#appBody .dt-start-cta{background:var(--gold);color:#2b1808;border:none;border-radius:11px;
+  box-shadow:0 5px 14px color-mix(in srgb,var(--gold) 28%,transparent)}
+body[data-theme="expo"] #appBody .dt-glass::after{width:4px;background:var(--gold)}
+body[data-theme="expo"] #appBody .dt-land-card--hist{border-top-color:var(--gold)}
+body[data-theme="expo"] #appBody .dt-land-card-ico,body[data-theme="expo"] #appBody .dt-wiz-ico{border-radius:2px}
+body[data-theme="swiss"] #appBody .dt-land-card,body[data-theme="swiss"] #appBody .dt-land-resume{border-radius:0;box-shadow:none}
+body[data-theme="swiss"] #appBody .dt-land-card--new,body[data-theme="swiss"] #appBody .dt-land-card--hist{border-top-width:1px;border-left:4px solid var(--red)}
+body[data-theme="swiss"] #appBody .dt-glass,body[data-theme="swiss"] #appBody .dt-wiz-step{border-radius:0;box-shadow:none}
+body[data-theme="swiss"] #appBody .dt-glass::after{width:2px;background:var(--red)}
+body[data-theme="swiss"] #appBody .dt-city-card,body[data-theme="swiss"] #appBody .dt-w-chip,body[data-theme="swiss"] #appBody .dt-style-chip,body[data-theme="swiss"] #appBody .dt-style-custom{border-radius:0}
+body[data-theme="swiss"] #appBody .dt-start-cta{background:var(--red);color:#fff;border-radius:0}
+body[data-theme="swiss"] #appBody .dt-w-chip.on,body[data-theme="swiss"] #appBody .dt-spot-chip.on{border-color:var(--red);color:var(--red);background:color-mix(in srgb,var(--red) 10%,var(--panel))}
+@media (prefers-reduced-motion:reduce){
+  #appBody .dt-land-card:hover .dt-land-card-shine,#appBody .dt-land-card--new:hover .dt-land-card-ico,#appBody .dt-land-card--hist:hover .dt-land-card-ico{animation:none!important}
+}
+/* ===== v12.5 约饭开屏：手绘碰杯线稿 + 逐笔绘制 / 轻碰 / 星光动效 ===== */
+#appBody .dt-land-sketch{display:block;width:122px;height:auto;margin:0 auto 13px;overflow:visible;
+  color:var(--cyan);animation:dtSketchBob 5.6s ease-in-out infinite}
+#appBody .dt-land-sketch path{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;
+  vector-effect:non-scaling-stroke;stroke-dasharray:1;stroke-dashoffset:1;
+  animation:dtSketchDraw .95s cubic-bezier(.35,0,.2,1) forwards}
+#appBody .dt-land-sketch .dt-sk-table path{animation-delay:.04s}
+#appBody .dt-land-sketch .dt-sk-glass-l path{animation-delay:.2s}
+#appBody .dt-land-sketch .dt-sk-glass-r path{animation-delay:.33s}
+#appBody .dt-land-sketch .dt-sk-spark path{animation-delay:.66s}
+#appBody .dt-land-sketch .dt-sk-glass{transform-box:fill-box;transform-origin:50% 100%}
+#appBody .dt-land-sketch .dt-sk-glass-l{animation:dtSketchClinkL 3.9s 1.2s ease-in-out infinite}
+#appBody .dt-land-sketch .dt-sk-glass-r{animation:dtSketchClinkR 3.9s 1.2s ease-in-out infinite}
+#appBody .dt-land-sketch .dt-sk-spark{transform-box:fill-box;transform-origin:center;
+  animation:dtSketchTwinkle 3.9s 1.2s ease-in-out infinite}
+@keyframes dtSketchDraw{to{stroke-dashoffset:0}}
+@keyframes dtSketchBob{0%,100%{transform:translateY(0)}50%{transform:translateY(-3px)}}
+@keyframes dtSketchClinkL{0%,72%,100%{transform:rotate(0)}78%,86%{transform:rotate(-6deg)}}
+@keyframes dtSketchClinkR{0%,72%,100%{transform:rotate(0)}78%,86%{transform:rotate(6deg)}}
+@keyframes dtSketchTwinkle{0%,70%,100%{opacity:0;transform:scale(.6)}78%,86%{opacity:1;transform:scale(1.1)}}
+body[data-theme="expo"] #appBody .dt-land-sketch{color:var(--gold);width:128px}
+body[data-theme="expo"] #appBody .dt-land-sketch path{stroke-width:1.2}
+body[data-theme="swiss"] #appBody .dt-land-sketch{color:var(--red);width:112px;margin-bottom:15px}
+body[data-theme="swiss"] #appBody .dt-land-sketch path{stroke-width:1.2}
+@media (prefers-reduced-motion:reduce){
+  #appBody .dt-land-sketch,#appBody .dt-land-sketch .dt-sk-glass,
+  #appBody .dt-land-sketch .dt-sk-spark{animation:none!important}
+  #appBody .dt-land-sketch path{animation:none!important;stroke-dashoffset:0}
+}
+/* ===== v12.6 约饭开屏：压缩留白 + 光感半透明入口卡 ===== */
+#appBody .dt-land{position:relative;padding:14px 16px 16px;gap:12px;justify-content:center}
+#appBody .dt-land::before{content:"";position:absolute;left:50%;top:16%;width:310px;height:310px;
+  transform:translateX(-50%);pointer-events:none;z-index:0;
+  background:radial-gradient(circle,color-mix(in srgb,var(--gold) 9%,transparent),transparent 68%)}
+#appBody .dt-land>*{position:relative;z-index:1}
+#appBody .dt-land-sketch{width:180px;margin-bottom:10px;filter:drop-shadow(0 0 8px color-mix(in srgb,var(--cyan) 22%,transparent))}
+#appBody .dt-land-rule{margin-top:9px}
+#appBody .dt-land-rail{display:flex;align-items:center;justify-content:center;gap:8px;margin-top:2px;
+  opacity:.78;animation:dtLandIn .55s .24s both}
+#appBody .dt-land-rail-node{display:flex;align-items:center;gap:5px}
+#appBody .dt-land-rail-node i{font-family:var(--font-mono);font-size:9px;font-style:normal;line-height:1;width:18px;height:18px;
+  display:grid;place-items:center;border-radius:50%;border:1px solid color-mix(in srgb,var(--gold) 45%,var(--line));color:var(--gold)}
+#appBody .dt-land-rail-node b{font-size:10px;font-weight:600;color:var(--muted);letter-spacing:.06em}
+#appBody .dt-land-rail-line{width:26px;height:1px;background:repeating-linear-gradient(90deg,var(--line) 0 3px,transparent 3px 7px)}
+#appBody .dt-land-card{position:relative;isolation:isolate;overflow:hidden;min-height:122px;padding:19px 16px;
+  border-radius:16px;
+  background:linear-gradient(128deg,color-mix(in srgb,var(--gold) 17%,transparent),
+    color-mix(in srgb,var(--panel) 60%,transparent) 48%,color-mix(in srgb,var(--cyan) 12%,transparent));
+  -webkit-backdrop-filter:blur(12px) saturate(1.25);backdrop-filter:blur(12px) saturate(1.25);
+  border:1px solid color-mix(in srgb,var(--gold) 42%,transparent);
+  box-shadow:0 10px 30px color-mix(in srgb,var(--gold) 14%,transparent),inset 0 1px 0 rgba(255,255,255,.22)}
+#appBody .dt-land-card--hist{border-color:color-mix(in srgb,var(--cyan) 42%,transparent);
+  background:linear-gradient(128deg,color-mix(in srgb,var(--cyan) 15%,transparent),
+    color-mix(in srgb,var(--panel) 60%,transparent) 48%,color-mix(in srgb,var(--gold) 8%,transparent));
+  box-shadow:0 10px 30px color-mix(in srgb,var(--cyan) 13%,transparent),inset 0 1px 0 rgba(255,255,255,.18)}
+#appBody .dt-land-card::before{content:"";position:absolute;z-index:-1;right:-46px;top:-92px;width:176px;height:176px;
+  border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,color-mix(in srgb,var(--gold) 28%,transparent),transparent 68%);
+  animation:dtCardGlow 4.6s ease-in-out infinite}
+#appBody .dt-land-card--hist::before{background:radial-gradient(circle,color-mix(in srgb,var(--cyan) 26%,transparent),transparent 68%);animation-delay:-2.3s}
+#appBody .dt-land-card:hover{box-shadow:0 16px 38px color-mix(in srgb,var(--gold) 22%,transparent),inset 0 1px 0 rgba(255,255,255,.3)}
+#appBody .dt-land-card--hist:hover{box-shadow:0 16px 38px color-mix(in srgb,var(--cyan) 20%,transparent),inset 0 1px 0 rgba(255,255,255,.26)}
+#appBody .dt-land-card-ico{background:color-mix(in srgb,var(--gold) 16%,transparent);
+  border-color:color-mix(in srgb,var(--gold) 46%,transparent);box-shadow:inset 0 1px 0 rgba(255,255,255,.28)}
+#appBody .dt-land-card--hist .dt-land-card-ico{background:color-mix(in srgb,var(--cyan) 15%,transparent);border-color:color-mix(in srgb,var(--cyan) 44%,transparent)}
+@keyframes dtCardGlow{0%,100%{opacity:.55;transform:scale(.9)}50%{opacity:1;transform:scale(1.12)}}
+body[data-theme="expo"] #appBody .dt-land-sketch{width:186px}
+body[data-theme="expo"] #appBody .dt-land-rail-node i{border-color:var(--gold);color:var(--gold)}
+body[data-theme="expo"] #appBody .dt-land::before{background:radial-gradient(circle,color-mix(in srgb,var(--gold) 13%,transparent),transparent 68%)}
+body[data-theme="swiss"] #appBody .dt-land-sketch{width:170px;margin-bottom:10px}
+body[data-theme="swiss"] #appBody .dt-land-rail-node i{border-radius:0;border-color:var(--red);color:var(--red)}
+body[data-theme="swiss"] #appBody .dt-land-rail-line{background:repeating-linear-gradient(90deg,color-mix(in srgb,var(--red) 45%,var(--line)) 0 3px,transparent 3px 7px)}
+body[data-theme="swiss"] #appBody .dt-land::before{background:radial-gradient(circle,color-mix(in srgb,var(--red) 8%,transparent),transparent 68%)}
+body[data-theme="swiss"] #appBody .dt-land-card{background:linear-gradient(128deg,color-mix(in srgb,var(--red) 9%,transparent),
+  color-mix(in srgb,var(--panel) 76%,transparent) 50%,transparent);
+  border-color:color-mix(in srgb,var(--red) 36%,transparent);border-left:4px solid var(--red);
+  box-shadow:0 8px 24px color-mix(in srgb,var(--red) 11%,transparent)}
+body[data-theme="swiss"] #appBody .dt-land-card--hist{background:linear-gradient(128deg,color-mix(in srgb,var(--panel) 78%,transparent),
+  color-mix(in srgb,var(--red) 7%,transparent));border-left-color:var(--red)}
+@media (prefers-reduced-motion:reduce){
+  #appBody .dt-land-card::before{animation:none!important;opacity:.8}
+  #appBody .dt-land-rail{animation:none!important}
+}
+/* ===== v12.7 手绘碰杯：杯体质感 / 液体流动 / 动效节奏精修（纯 CSS+SVG，无滤镜） ===== */
+#appBody .dt-land-sketch path{animation:none;stroke-dasharray:none;stroke-dashoffset:0}
+#appBody .dt-land-sketch .dt-sk-line{fill:none;stroke:currentColor;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round;
+  vector-effect:non-scaling-stroke;stroke-dasharray:1;stroke-dashoffset:1;
+  animation:dtSkDrawV2 .9s cubic-bezier(.34,0,.2,1) forwards}
+#appBody .dt-land-sketch .dt-sk-table .dt-sk-line{animation-delay:.04s}
+#appBody .dt-land-sketch .dt-sk-glass-l .dt-sk-line{animation-delay:.18s}
+#appBody .dt-land-sketch .dt-sk-glass-r .dt-sk-line{animation-delay:.3s}
+#appBody .dt-land-sketch .dt-sk-spark .dt-sk-line{animation-delay:.6s}
+#appBody .dt-land-sketch .dt-sk-fill{fill:color-mix(in srgb,currentColor 9%,transparent);stroke:none}
+#appBody .dt-land-sketch .dt-sk-liquid{fill:color-mix(in srgb,currentColor 26%,transparent);stroke:none;
+  transform-box:fill-box;transform-origin:50% 100%;
+  animation:dtSkSlosh 4.8s 1.1s cubic-bezier(.34,.05,.28,1) infinite}
+#appBody .dt-land-sketch .dt-sk-rim{stroke-width:1.1;opacity:.85}
+#appBody .dt-land-sketch .dt-sk-refract{fill:none;stroke:currentColor;stroke-width:.9;opacity:.3;
+  stroke-linecap:round;vector-effect:non-scaling-stroke}
+#appBody .dt-land-sketch .dt-sk-shine{fill:none;stroke:color-mix(in srgb,#fff 72%,currentColor);stroke-width:1.1;opacity:.45;
+  stroke-linecap:round;vector-effect:non-scaling-stroke;animation:dtSkShine 4.8s 1.1s ease-in-out infinite}
+#appBody .dt-land-sketch .dt-sk-bubble{fill:currentColor;opacity:0;animation:dtSkBubble 3.4s ease-in infinite;
+  transform-box:fill-box;transform-origin:center}
+#appBody .dt-land-sketch .dt-sk-glass-r .dt-sk-bubble{animation-delay:-1.2s}
+#appBody .dt-land-sketch .dt-sk-bubble:nth-of-type(2){animation-delay:-2.1s}
+#appBody .dt-land-sketch .dt-sk-shadow{fill:currentColor;opacity:.09;transform-box:fill-box;transform-origin:center;
+  animation:dtSkShadow 4.8s 1.1s ease-in-out infinite}
+#appBody .dt-land-sketch .dt-sk-table-ref{opacity:.32}
+#appBody .dt-land-sketch .dt-sk-glass{transform-box:fill-box;transform-origin:50% 100%}
+#appBody .dt-land-sketch .dt-sk-glass-l{animation:dtSkClinkLV2 4.8s 1.1s cubic-bezier(.34,.05,.28,1) infinite}
+#appBody .dt-land-sketch .dt-sk-glass-r{animation:dtSkClinkRV2 4.8s 1.1s cubic-bezier(.34,.05,.28,1) infinite}
+#appBody .dt-land-sketch .dt-sk-spark{transform-box:fill-box;transform-origin:center;
+  animation:dtSkTwinkleV2 4.8s 1.1s ease-in-out infinite}
+#appBody .dt-land-sketch .dt-sk-spark-mini{opacity:.7}
+@keyframes dtSkDrawV2{to{stroke-dashoffset:0}}
+@keyframes dtSkClinkLV2{0%,70%,100%{transform:rotate(0) translateY(0)}76%{transform:rotate(-7deg) translateY(-2px)}82%{transform:rotate(-3deg) translateY(-1px)}88%{transform:rotate(0)}}
+@keyframes dtSkClinkRV2{0%,70%,100%{transform:rotate(0) translateY(0)}76%{transform:rotate(7deg) translateY(-2px)}82%{transform:rotate(3deg) translateY(-1px)}88%{transform:rotate(0)}}
+@keyframes dtSkSlosh{0%,70%,100%{transform:translateY(0) skewX(0)}76%{transform:translateY(1px) skewX(7deg)}82%{transform:translateY(-1px) skewX(-4deg)}88%{transform:translateY(0) skewX(0)}}
+@keyframes dtSkShine{0%,70%,100%{opacity:.4}78%{opacity:.9}86%{opacity:.5}}
+@keyframes dtSkBubble{0%{opacity:0;transform:translateY(5px) scale(.6)}18%{opacity:.55}70%{opacity:.35}100%{opacity:0;transform:translateY(-9px) scale(1.1)}}
+@keyframes dtSkShadow{0%,70%,100%{transform:scale(1);opacity:.09}78%{transform:scale(.86);opacity:.13}88%{transform:scale(1);opacity:.09}}
+@keyframes dtSkTwinkleV2{0%,70%,100%{opacity:0;transform:scale(.6) rotate(-12deg)}77%{opacity:1;transform:scale(1.12) rotate(8deg)}86%{opacity:.35;transform:scale(.9) rotate(0)}}
+body[data-theme="expo"] #appBody .dt-land-sketch .dt-sk-line{stroke-width:1.2}
+body[data-theme="expo"] #appBody .dt-land-sketch .dt-sk-shine{stroke:color-mix(in srgb,#fff 55%,currentColor)}
+body[data-theme="swiss"] #appBody .dt-land-sketch .dt-sk-line{stroke-width:1.2}
+body[data-theme="swiss"] #appBody .dt-land-sketch .dt-sk-liquid{fill:color-mix(in srgb,currentColor 18%,transparent)}
+@media (prefers-reduced-motion:reduce){
+  #appBody .dt-land-sketch .dt-sk-line{animation:none!important;stroke-dashoffset:0}
+  #appBody .dt-land-sketch .dt-sk-liquid,#appBody .dt-land-sketch .dt-sk-shine,
+  #appBody .dt-land-sketch .dt-sk-bubble,#appBody .dt-land-sketch .dt-sk-shadow,
+  #appBody .dt-land-sketch .dt-sk-glass,#appBody .dt-land-sketch .dt-sk-spark{animation:none!important}
+  #appBody .dt-land-sketch .dt-sk-bubble{opacity:.4}
+}
+/* ===== v12.8 通用复合分类开屏：四个入口的压缩与禁用态 ===== */
+#appBody .dt-land--4{gap:10px;padding:12px 16px 14px}
+#appBody .dt-land--4 .dt-land-card{min-height:96px;padding:14px 16px}
+#appBody .dt-land--4 .dt-land-sketch{display:none}
+#appBody .dt-land-card.is-disabled{opacity:.52;cursor:not-allowed}
+#appBody .dt-land-card.is-disabled:hover{transform:none;box-shadow:0 4px 16px rgba(0,0,0,.10)}
+#appBody .dt-land-card.is-disabled .dt-land-card-arrow{opacity:.4}
+/* ===== v12.9 静白淡紫化 + 桌面/杯座重绘（不含布局与交互变更） ===== */
+#appBody .dt-land-sketch .dt-sk-base{fill:color-mix(in srgb,currentColor 14%,transparent);stroke:currentColor;
+  stroke-width:1;vector-effect:non-scaling-stroke;opacity:.9}
+#appBody .dt-land-sketch .dt-sk-glass-ref{fill:none;stroke:currentColor;stroke-width:.8;opacity:.26;
+  stroke-linecap:round;vector-effect:non-scaling-stroke}
+#appBody .dt-land-sketch .dt-sk-table-edge{opacity:.55;stroke-width:1.1}
+/* 苏黎世静白：酒杯与约饭卡片改用正红（线条 / 底纹统一 #ff0000） */
+body[data-theme="swiss"] #appBody .dt-land-sketch{color:#ff0000;
+  filter:drop-shadow(0 0 8px color-mix(in srgb,#ff0000 24%,transparent))}
+body[data-theme="swiss"] #appBody .dt-land::before{background:radial-gradient(circle,color-mix(in srgb,#ff0000 8%,transparent),transparent 68%)}
+body[data-theme="swiss"] #appBody .dt-land-card{background:linear-gradient(128deg,color-mix(in srgb,#ff0000 11%,transparent),
+  color-mix(in srgb,var(--panel) 76%,transparent) 50%,transparent);
+  border-color:color-mix(in srgb,#ff0000 40%,transparent);border-left:4px solid #ff0000;
+  box-shadow:0 8px 24px color-mix(in srgb,#ff0000 14%,transparent)}
+body[data-theme="swiss"] #appBody .dt-land-card--hist{background:linear-gradient(128deg,color-mix(in srgb,var(--panel) 78%,transparent),
+  color-mix(in srgb,#ff0000 10%,transparent));border-left-color:#ff0000}
+body[data-theme="swiss"] #appBody .dt-land-card::before{background:radial-gradient(circle,color-mix(in srgb,#ff0000 28%,transparent),transparent 68%)}
+body[data-theme="swiss"] #appBody .dt-land-card--hist::before{background:radial-gradient(circle,color-mix(in srgb,#ff0000 26%,transparent),transparent 68%)}
+body[data-theme="swiss"] #appBody .dt-land-card-ico{background:color-mix(in srgb,#ff0000 13%,transparent);border-color:color-mix(in srgb,#ff0000 46%,transparent)}
+body[data-theme="swiss"] #appBody .dt-land-card--hist .dt-land-card-ico{background:color-mix(in srgb,#ff0000 13%,transparent);border-color:color-mix(in srgb,#ff0000 46%,transparent)}
+body[data-theme="swiss"] #appBody .dt-land-rail-node i{border-color:#ff0000;color:#ff0000}
+body[data-theme="swiss"] #appBody .dt-land-rail-line{background:repeating-linear-gradient(90deg,color-mix(in srgb,#ff0000 48%,var(--line)) 0 3px,transparent 3px 7px)}
+body[data-theme="swiss"] #appBody .dt-glass::after{background:#ff0000}
+body[data-theme="swiss"] #appBody .dt-wiz-step.is-open{border-color:color-mix(in srgb,#ff0000 58%,var(--line))}
+body[data-theme="swiss"] #appBody .dt-wiz-badge.ok{color:#ff0000;border-color:#ff0000}
+body[data-theme="swiss"] #appBody .dt-start-cta{background:#ff0000;color:#fff;border-radius:0}
+body[data-theme="swiss"] #appBody .dt-start-cta.is-ready{outline-color:#ff0000}
+/* ===== v13.0 线稿收尾：封闭杯口 / 杯座与桌面分离 / 餐桌细节 ===== */
+#appBody .dt-land-sketch .dt-sk-rim{fill:color-mix(in srgb,currentColor 7%,transparent);stroke-width:1.1;opacity:.92}
+#appBody .dt-land-sketch .dt-sk-plate{fill:color-mix(in srgb,currentColor 5%,transparent);stroke:currentColor;
+  stroke-width:.9;opacity:.55;vector-effect:non-scaling-stroke}
+#appBody .dt-land-sketch .dt-sk-runner{opacity:.38;stroke-width:.9}
+#appBody .dt-land-sketch .dt-sk-table-ref{opacity:.26}
+#appBody .dt-land-sketch .dt-sk-glass-ref{opacity:.34}
+</style>
 </head>
 <body>
 <div class="device">
@@ -2883,6 +3819,7 @@ body.theme-light.fullscreen #home .skin-panel{box-shadow:0 14px 36px rgba(27,41,
     <div class="grid-dots" id="gridDots"></div>
     <div class="gd-swipe" id="gridSwipe">← 左右滑动切换分屏 →</div>
     <div class="wm">@ nini</div>
+    <div class="ver-chip" id="deskVerChip">STARK OS · v12.0</div>
   </div>
 
   <!-- App 视图 -->
@@ -7739,7 +8676,7 @@ const GUIDE_APP_PAGES=[
    content:'世界事件引擎记录（托尼深夜消息、股价异动、复联频道 @、公关危机、突发简报）、今日未读邮件、新推文、群聊新消息、日历今日日程、时间胶囊解封、好感里程碑解锁、最近环境微日志与今日出刊；顶部显示今日事件 / 待你处理 / 好感三项数字，底部有「🌐 去世界线」「🪞 周目对比」与「通知弹窗」开关。',
    flow:'开机横幅 → 今日简报 → 待你处理 → 跳邮件 / Twitter / 群聊 / 日历 / 工作笔记 → 回来点右上角「✓ 全部已处理」',tip:'这是开机的聚合入口：先看这里，再决定今天进哪个 App。关掉「通知弹窗」后不再弹横幅，但事件仍会记进简报并保留桌面红点。'},
   {id:'parallel',label:'周目对比',icon:'🪞',steps:['桌面点「周目对比」','在 A · 基准 / B · 对照 两个下拉里各选一个存档来源（当前进度 / 人设档 / 剧情槽 / 分支节点 / 快照）','看上方「差异速览」的 Δ 差值，再看下方左右并排的两列明细'],
-   content:'纯本地并排比较两个存档：好感度、信任／焦虑／防备／真实四维、回合、年份 / 年龄、时间点、小辣椒与奥创 / 复联1 开关、关键选择。可「💾 把当前进度存为快照」「⇄ 交换 A / B」「🌳 打开分支树」「⚙️ 去设置存档」。',
+   content:'纯本地并排比较两个存档：好感度 Δ 走向、回合、年份 / 年龄、时间点、小辣椒 / 奥创 / 复联1 三处世界状态分歧（不一致的行自动标红）、关键选择。可「💾 把当前进度存为快照」「⇄ 交换 A / B」「🌳 打开分支树」「⚙️ 去设置存档」。',
    flow:'设置里存人设档 / 世界线里存剧情槽 → 周目对比 → 选 A、B → 看 Δ 差值与关键选择 → 需要时回世界线分支树回溯',tip:'全部数据只在本机浏览器读取，不上传、不改动任何存档。'},
   {id:'messages',label:'信息 / 短信',icon:'💬',steps:['桌面点「信息」，在联系人列表点一个人进入对话；列表页还有「＋ 添加联系人」「👥 群聊」「🔍 全文检索（IndexedDB）」「💭 心声记录」','在底部输入框打字，点「发送」或按回车；也可点 🎤 语音输入','顶部可切「中 / EN」「全屏对照」「📋 总结」，下方快捷条有「💡 帮忙起话题」「🎭 真心话」「💸 转账」「🧧 红包」'],
    content:'1v1 短信、双语 / 纯中文切换、全屏双语对照、聊天总结、引用转发与追评、单条删除与撤回、联系人档案（好感度、主动搭话条件、单次回复条数 1~5）、转账 / 红包 / 礼物卡片、心声记录与全站全文检索。气泡状态为「已送达 → 已读 → 正在输入 → 回复」；好感 ≥61 才能查看对方撤回的受限日志。',
@@ -7762,7 +8699,7 @@ const GUIDE_APP_PAGES=[
   {id:'facetime',label:'FaceTime',icon:'📞',steps:['桌面点「FaceTime」，先在「通话对象」下拉选人','点「📞 发起 FaceTime」接通，看字幕区对方开场白；右侧「字幕 开 / 关」可切换','点快捷回复建议，或在输入框打字／点 🎤 语音输入，点「说出」；结束时点「■ 挂断通话」'],
    content:'视频通话模拟、实时字幕、沉默 5 秒对方主动开口、动态生成的快捷回复建议、字幕开关、最近 4 条通话记录、语音输入（不支持时降级为手动输入）；接通开场白会自然提及你最近通过「方舟臻选」送出的礼物（黑胶 / 咖啡豆 / 初版书等），让赠礼形成跨 App 回响。',
    flow:'FaceTime → 选通话对象 → 发起通话 → 听开场白（可能提及你刚送的礼物）→ 快捷回复 / 自由输入 / 语音输入 → 看字幕推进 → 挂断通话 → 查看通话记录',tip:'不说话 5 秒，对方会自己找话说；送过的礼物也会被自然提起。'},
-  {id:'worldline',label:'世界线',icon:'🌐',steps:['桌面点「世界线」，先读整段剧情与顶部好感 / 关系四维状态条、当前事件锚点条','点 A/B/C/D 任一选项，或在底部输入框写自定义行动（括号内写纠偏指令），点「执行行动与纠偏」','用「↩ 回到上一回合」「↺ 重置本回合」「💾 剧情存读档」「📜 回忆」「⏩ 时间跳跃」「🌳 分支树」管理进度'],
+  {id:'worldline',label:'世界线',icon:'🌐',steps:['桌面点「世界线」，先读整段剧情与顶部好感 / 关系四维状态条、当前事件锚点条','点 A/B/C/D 任一选项，或在底部输入框写自定义行动（括号内写纠偏指令），点「执行行动与纠偏」','用「↩ 回到上一幕」「↺ 重置本幕」「💾 剧情存读档」「📖 回忆录」「⏩ 时间跳转」「🌳 分支回溯」管理进度'],
    content:'按「短篇 1200~1800 / 中篇 2500~3500 / 长篇 4000~5500 / 史诗 6000~8000 / 自定义」字数区间生成的深度文学主线、四选一分支、好感度 200 点宏观规则、信任／焦虑／防备／真实四维关系、事件锚点与「⚙ 锚点管理 / 更改」、携带物品、时间跳跃、分支树回溯、按设置频率压缩的世界线记忆、好感里程碑解锁、回忆导出 TXT。AI 推演失败时保留剧情区与行动栏，可点「↻ 重试」「📖 使用本地剧情」或「⚙ 去设置填 API Key」。',
    flow:'世界线 → 读剧情 → 选分支 → 好感 / 关系变化 → 跨档触发里程碑 → 装备实验室物品 → 分支树 / 剧情存读档 → 时间跳跃',tip:'携带物品会让自定义行动自动带上它；时间跳跃在关键事件或第 3 回合后解锁。'},
   {id:'armory',label:'战甲工坊',icon:'🤖',steps:['桌面点「战甲工坊」，默认「🏛 陈列室」看 Mark I–LXXXV 与在役数 / 完整度 / 战备可用率','切到「🔬 核心蓝图」看全息扫描台与受损状态，再到「🎚 四维调参」「🧪 协作研发」推进模块','最后切到「🧰 物品仓」检查 / 装备物品'],
@@ -7804,7 +8741,7 @@ const GUIDE_APP_PAGES=[
   {id:'music',label:'音乐',icon:'🎵',steps:['桌面点「音乐」，默认「💿 唱机」；先切「📚 曲库」点「📥 导入音乐」选本机音频文件','回唱机点 ▶ 播放 / 暂停 / 停止，或切「🌊 声景」叠加实时合成声景、用「🌙 深夜工坊」等预设组合','在「🎼 歌单」里新建歌单并「▶ 设为播放范围」；唱机页「🎧 邀请联系人一起听」可发起一起听（需有好感 ≥31 的联系人）'],
    content:'四栏「💿 唱机 / 📚 曲库 / 🎼 歌单 / 🌊 声景」：本地曲库（IndexedDB，切 App 不中断）、收藏 / 随机 / 上一首 / 下一首 / 进度条、歌单与播放范围、Web Audio 实时合成的六组声景（实验室低鸣 / 反应堆脉冲 / 海岸浪声 / 大厦之夜 / 窗外雨声 / 机库回声，可多层混音）、四套预设组合、触控音效开关、一起听（房间号 / 即时聊天 / 结束一起听）。',
    flow:'音乐 → 导入音频 → 播放 → 邀请联系人一起听 / 切到别的 App 继续听 → 回来停止 / 换声景',tip:'声景不需要任何音频文件，是实时合成的；一起听通过本机多标签页同步，需要至少一位好感 ≥31 的联系人。'},
-  {id:'appearance',label:'外观',icon:'🎨',steps:['桌面点「外观」，或点桌面顶部「🎨 外观 · ▾」条直接展开面板','在预设网格里点一套皮肤一键换肤（🔒 标记需高好感解锁）；「🌙 石墨夜」「☀️ 晨雾白」可快捷切换','在字体 / 微调里调字号与英文装饰，在「UI 密度」里调间距行高圆角，在「桌面图标显隐」里隐藏图标，最后「保存外观」'],
+  {id:'appearance',label:'外观',icon:'🎨',steps:['桌面点「外观」，或点桌面顶部「🎨 外观 · ▾」条直接展开面板','在预设网格里点一套皮肤一键换肤（🔒 标记需高好感解锁）；「🌙 石墨夜」「☀️ 晨雾白」可快捷切换','在「全局风格预设」里体验 默认 / 黄金时代 / 苏黎世静白 三套设计语言','在字体 / 微调里调字号与英文装饰（支持上传自定义字体文件，TTF / OTF / WOFF / WOFF2），在「UI 密度」里调间距行高圆角，在「桌面图标显隐」里隐藏图标，最后「保存外观」'],
    content:'完整外观预设（配色 / 壁纸 / 图标 / 字体 / 字号 / 英文装饰）、高好感解锁的角色专属皮肤、快捷深浅主题、全屏自适应开关、字体字号微调、UI 密度六项滑块、桌面图标显隐、自定义资源（🖼 桌面壁纸 / 👤 联系人头像 / 🎨 生图提示词，存 IndexedDB）、自定义 CSS、预览、「↺ 恢复默认 / 恢复标准密度」；两个启动开关「每次启动都弹出校时窗口」「每次启动都显示操作说明」。',
    flow:'外观 → 选皮肤 → 微调字号 / 字体 / 密度 → 隐藏不常用的图标 → 保存外观 → 桌面顶部外观条快速切换',tip:'隐藏图标不会删除任何功能与数据；桌面右上角「✎」可打开「更改 App 排布」，调整图标顺序与分屏位置。'},
   {id:'settings',label:'设置',icon:'⚙️',steps:['桌面点「设置」，进磁贴式分类首页；顶部搜索框可快速检索设置项','点「🧠 AI 接入设置」选「📖 长剧情 / 💬 社交软件 / 🖼 生图 / 📋 总结 / 🧠 向量记忆」五通道，填 Base URL / API Key / 模型后保存，可「🔍 测试连通性」、拉取模型列表；不填也能用全部内置内容','再按需进入「👤 角色与时空节点」「🌐 世界推演法则」「🎨 外观与桌面交互」「💾 云端与数据灾备」「🛈 系统说明与诊断」六类调整，点吸顶「‹」返回首页'],
@@ -7822,15 +8759,15 @@ const GUIDE_ZONE_META={
 };
 const GUIDE_ZONES={
   briefing:[['bar','右上角「✓ 全部已处理」一键清空待办'],['body','上半区「今天发生了什么」／下半区「待你处理」，点条目右侧「›」跳转'],['dock','「🌐 去世界线」「🪞 周目对比」与「通知弹窗」开关']],
-  parallel:[['tabs','A · 基准 / B · 对照 两个下拉各选一个存档来源'],['body','「差异速览」Δ 差值 ＋ 左右并排的好感、四维、回合与关键选择'],['dock','「💾 把当前进度存为快照」「⇄ 交换 A / B」「🌳 打开分支树」「⚙️ 去设置存档」']],
-  messages:[['bar','「‹」回列表；右上角「档案」调回复条数与主动搭话；「中 / EN」「全屏对照」「📋 总结」'],['body','气泡流：已送达 → 已读 → 正在输入 → 撤回，以及礼物 / 转账 / 红包卡片'],['dock','「💡 帮忙起话题」「🎭 真心话」「💸 转账」「🧧 红包」＋输入框 + 🎤 +「发送」']],
+  parallel:[['tabs','A · 基准 / B · 对照 两个下拉各选一个存档来源'],['body','顶部「差异速览」三项：好感度走向 Δ · 时间坐标 · 世界分歧数 ＋ 左右并排明细（世界状态不一致的行标红）'],['dock','「💾 把当前进度存为快照」「⇄ 交换 A / B」「🌳 打开分支树」「⚙️ 去设置存档」']],
+  messages:[['bar','「‹」回列表；右上角「中 / EN」直接切换语言；「⋯」展开复合菜单：气泡内翻译 / 对话字号 / 总结聊天记录 / 清空聊天记录（点空白处收起）'],['body','气泡流：已送达 → 已读 → 正在输入 → 撤回，以及礼物 / 转账 / 红包卡片'],['dock','「💡 帮忙起话题」「🎭 真心话」「💸 转账」「🧧 红包」＋输入框 + 🎤 +「发送」']],
   mail:[['bar','右上角「写邮件」新建一封'],['tabs','「👤 我的邮箱 / ⚙ 托尼邮箱」＋ 六类文件夹分段 ＋ 搜索 / 全站 / 刷新'],['body','邮件列表与正文页「↩ 回复」「⇄ 转发」「✉️ 转给托尼并附言」「✍️ 代拟回复」']],
   twitter:[['bar','顶部「✍️ 发布」「🔄 刷新动态」「🔍 检索」＋ 生成条数 / 评论数下拉'],['body','推文卡片：♡ 点赞、💬 评论、「⇄ 转载给托尼」，双击评论可追评'],['hud','转载后的托尼回信横幅']],
   instagram:[['bar','「✍️ 发布」「🔄 刷新动态」「🔍 检索」'],['body','图文卡片，点占位区「点击生成配图」'],['dock','每条动态下方的评论输入框与「发」按钮']],
   news:[['tabs','「新闻中心 · 选择消息来源」五家分段 ＋ 报架的「全部 / ⭐ 剪报 / 各来源」筛选'],['body','「出版与互动」按钮组 → 报架 → 点开整版阅读'],['dock','整版页「✉️ 转给托尼并附言」「📨 存为邮件草稿」「𝕏 转载到Twitter」「📋 复制全文」「🧠 存入记忆」']],
   avengers:[['bar','顶部成员栏（点头像静音 / 恢复）＋「🎬 场景开场」「📨 自动发一条」「@ 提及」「🗑 清屏」'],['tabs','「💬 频道 / 🎬 场景开场 / 👥 成员 / 📋 话题 / 🎭 小剧场 / ⚙ 设置」六段'],['dock','底部输入框 ＋ 🎤 ＋「发送」']],
   facetime:[['tabs','「通话对象」下拉 ＋「字幕 开 / 关」'],['body','视频画面、CONNECTED 计时、底部实时字幕与通话记录'],['dock','快捷回复建议 ＋ 输入框 ＋ 🎤 ＋「说出」；通话中主按钮变「■ 挂断通话」']],
-  worldline:[['bar','顶部状态条：回合、好感／200、关系四维；事件锚点条带「⚙ 锚点管理 / 更改」'],['body','长剧情正文 ＋ A/B/C/D 四个选项 ＋ 携带物品 chips'],['dock','字数区间预设、自定义行动输入框（括号内写纠偏）＋「执行行动与纠偏」，以及「↩ 回到上一回合」「↺ 重置本回合」「💾 剧情存读档」「📜 回忆」「⏩ 时间跳跃」「🌳 分支树」']],
+  worldline:[['bar','顶部状态条：回合、好感／200、关系四维；事件锚点条带「⚙ 锚点管理 / 更改」'],['body','页面重心：长剧情正文（行距加宽）＋ A/B/C/D 四个选项 ＋ 携带物品 chips'],['dock','行动输入框（括号内写纠偏）＋「执行行动与纠偏」紧随剧情；「⏩ 时间跳转」「🌳 分支回溯」并列为双卡；低频工具（回退 / 重置 / 年代 / 存读档 / 回忆录 / 字数区间）收进「⚙ 更多回合工具」折叠面板']],
   armory:[['tabs','「🏛 陈列室 / 🔬 核心蓝图 / 🎚 四维调参 / 🧪 协作研发 / 🧰 物品仓」五段'],['body','战甲线框图、🛡／⚡／🦾 蓝图视角、参数滑块、研发工程日志、物品卡片'],['dock','「🔧 全纳米修复至 100%」「⚡ 掌心炮校准试射」「立项并通电调试」「🔧 推进微米级焊接校准 (+25%)」与「随身佩戴 / 装备」']],
   terminal:[['body','终端输出区：黑底等宽字，权限拒绝会打印 [ CLEARANCE DENIED ]；首卡提示「命令行式访问 + 自由问答」'],['dock','指令输入框直接提问或敲指令 ＋「执行」；自由问答无需匹配指令；支持回车、↑ ↓ 翻历史、Tab 补全'],['tabs','「指令面板」7 类（含自定义）共 42 条内置芯片 ＋ 下方「自定义指令库」，以及「📖 help」「🧹 clear」「📥 导出日志」']],
   theater:[['bar','「📼 剧场存读档」（AUTO 自动档 + 5 手动槽）「🎲 随机开一场」「📜 剧场回顾」；有进行中场次时是「▶ 继续这场（从自动存档恢复）」「放弃本场」'],['body','我的剧场档案外显区（单条 / 批量删除、剧情速览折叠）＋ 可移除 / 折叠的剧本卡片 → 场景正文 → A~D 选项 → 收束结局'],['dock','行动输入框（括号内写剧情指引）＋「▶ 推进剧情」「🎬 收束本场」；收尾后「↺ 再演一场」，逐幕自动写 AUTO 档']],
@@ -8720,6 +9657,40 @@ function renderFail(code,body,id,opt){
   body.appendChild(card);
   setTimeout(()=>card.remove(),8000);
 }
+/* v12.8：通用「复合分类开屏」——外观 / 小剧场共用，沿用约饭开屏的视觉语言 */
+function renderCompositeLanding(v, cfg){
+  v.innerHTML = `<div class="dt-land dt-land--${cfg.cards.length}">
+    <div class="dt-land-hero">
+      <div class="dt-land-kicker">${esc(cfg.kicker || '')}</div>
+      <div class="dt-land-sub">${esc(cfg.sub || '')}</div>
+      <div class="dt-land-rule"></div>
+    </div>
+    ${cfg.resume ? `<button type="button" class="dt-land-resume" id="${esc(cfg.resume.id)}">
+      <span class="dt-land-resume-ico">▶</span>
+      <span class="dt-land-resume-txt"><b>${esc(cfg.resume.title)}</b><small>${esc(cfg.resume.desc)}</small></span>
+      <span class="dt-land-resume-go">›</span>
+    </button>` : ''}
+    ${cfg.cards.map(c => `<button type="button" class="dt-land-card ${c.tone === 'hist' ? 'dt-land-card--hist' : 'dt-land-card--new'} ${c.disabled ? 'is-disabled' : ''}" id="${esc(c.id)}">
+      <span class="dt-land-card-shine"></span>
+      <span class="dt-land-card-ico">${c.icon}</span>
+      <span class="dt-land-card-body">
+        <span class="dt-land-card-eyebrow">${esc(c.eyebrow || '')}</span>
+        <span class="dt-land-card-title">${esc(c.title)}</span>
+        <span class="dt-land-card-desc">${esc(c.desc || '')}</span>
+      </span>
+      <span class="dt-land-card-arrow">→</span>
+    </button>`).join('')}
+    ${cfg.rail ? `<div class="dt-land-rail" aria-hidden="true">${cfg.rail.map((r,i) => `${i ? '<span class="dt-land-rail-line"></span>' : ''}<span class="dt-land-rail-node"><i>${String(i+1).padStart(2,'0')}</i><b>${esc(r)}</b></span>`).join('')}</div>` : ''}
+    <div class="dt-land-foot">${esc(cfg.foot || '')}</div>
+  </div>`;
+  const rb = cfg.resume && v.querySelector('#' + cfg.resume.id);
+  if (rb) rb.onclick = () => cfg.resume.onClick(rb);
+  cfg.cards.forEach(c => {
+    const el = v.querySelector('#' + c.id);
+    if (!el) return;
+    el.onclick = () => c.disabled ? (c.onDisabled ? c.onDisabled() : toast('当前暂无可用内容')) : c.onClick(el);
+  });
+}
 function openApp(id) {
   $('#appBody').classList.remove('sp-deck-view');
   closeModals();
@@ -8738,6 +9709,10 @@ function openApp(id) {
   body.scrollTop = 0;
   body.innerHTML = '';
 
+  // v12.8：外观 / 小剧场每次从桌面进入都先走复合分类开屏
+  if (id === 'appearance' && apps.appearance) apps.appearance._view = 'landing';
+  if (id === 'theater' && apps.theater) apps.theater._view = 'landing';
+  if (id === 'academy' && apps.academy) { apps.academy._view = 'landing'; apps.academy._group = null; }
   currentApp = id;
   $('#home').classList.remove('active');
   $('#view').classList.add('active');
@@ -8769,7 +9744,7 @@ function goHome() {
   if (apps.mail) { apps.mail.cur = null; apps.mail.folder = 'in'; apps.mail.search = ''; }
   if (apps.news) { apps.news.cur = null; }
   if (apps.theater) { apps.theater.cur = null; }
-  if (apps.dating) { apps.dating._view = 'setup'; }
+  if (apps.dating) { apps.dating._view = 'landing'; }
   if (apps.messages) { apps.messages.view = 'list'; }
 
   currentApp = null;
@@ -13566,8 +14541,42 @@ host.querySelector('#s_file_inp').onchange = (e) => {
 /* ============================================================
    版本检测与更新说明（纯本地常量；可配置远端端点）
    ============================================================ */
-const APP_VERSION = { current:'v10.8', released:'2026-12-17' };
+const APP_VERSION = { current:'v12.0', released:'2026-12-22' };
 const UPDATE_NOTES = [
+{ version:'v12.0', date:'2026-12-22', items:[
+  {tag:'调整',text:'小剧场自定义向导「时间锚点」步骤移除「锁定时间并开场」按钮，仅保留「重新同步主线锚点」；四步填写、进度勾选与底部启动键流程不变，约饭同款锁定按钮不受影响。'},
+  {tag:'重构',text:'小剧场「新开一场」入口改为直接进入自定义剧场向导：沿用约饭同款分步手风琴样式，按「剧目与人选 / 时间锚点 / 剧场基调 / 情境与幕数」四步逐项填写，顶部四格进度与完成勾选、底部 sticky 启动键，填完才点亮开演；出场人物、时间点、基调、情境、幕数等全部字段 ID 与 AI 生成 / 存档 / 覆盖确认逻辑原样保留，功能零改动。'},
+  {tag:'新增',text:'斯塔克工业 App 新增复合分类开屏，分「公司总览 / 议程与答辩 / 部门与档案 / 总裁办公室」四类入口，每个入口只呈现该分类下的功能并归置二级导航；身份切换与全部 tab 按钮 ID、业务逻辑不变，三套外观预设同步适配。'},
+  {tag:'重排',text:'外观与小剧场复合分类开屏的每个入口改为独立分区：外观四个入口分别只呈现「风格预设 / 皮肤与桌面 / 字体与字号 / 密度与图标」对应设置，小剧场四个入口分别只呈现「新开一场 / 继续未完剧场 / 剧场回顾 / 存读档」对应功能，不再把全部功能堆在同一页滚动定位；顶部保留返回分类开屏入口，全部按钮 ID 与业务逻辑不变。'},
+  {tag:'美化',text:'苏黎世静白主题下约饭酒杯与入口卡由淡紫改为正红（#ff0000），渐变薄底、光晕、图标、导轨与向导强调色同步统一。'},
+  {tag:'美化',text:'手绘线稿收尾：杯口改为闭合椭圆，杯座与桌面拉开距离并保留独立倒影；桌面补餐盘、餐具与桌旗线条，整体更完整但仍保持轻量描边风格。'},
+  {tag:'美化',text:'苏黎世静白主题下，约饭开屏手绘酒杯与入口卡、填写向导强调色统一改为淡紫；桌面线条重绘为带厚度的台面与桌腿，酒杯补独立底座与桌面倒影，彻底消除底座与桌面线条重叠。'},
+  {tag:'重排',text:'世界线推进行与工具区重排：「时间跳跃 / 分支树」改为双卡「时间跳转 / 分支回溯」，折叠面板改名「更多回合工具」，五个按钮改为整齐网格并更名「回到上一幕 / 重置本幕 / 设定年代 / 剧情存读档 / 回忆录」；全部按钮 ID 与业务逻辑不变。'},
+  {tag:'新增',text:'外观与小剧场新增复合分类开屏：外观分「风格预设 / 皮肤与桌面 / 字体与字号 / 密度与图标」四类；小剧场分「新开一场 / 继续未完剧场 / 剧场回顾 / 存读档」四类，点击后进入原界面并定位到对应分区或直接触发原有操作，返回键回到开屏。'},
+  {tag:'美化',text:'约饭开屏手绘碰杯精修：杯身加入半透明玻璃底、内缘折射线与高光扫动，酒液带轻微晃动与上升气泡，桌面补双层投影；碰杯改为两段式缓动并让酒液同步晃动，星光闪烁更柔和。布局、触发方式与全部交互不变，纯 SVG + CSS 实现，不使用滤镜，并适配「减少动态效果」。'},
+  {tag:'美化',text:'约饭开屏压缩留白：手绘碰杯线稿略微放大并加柔光，入口区收紧行距，卡片下方加入「时间 · 地点 · 同行」轻提示导轨，背景加入极淡的暖色光晕，首屏不再显得空旷。'},
+  {tag:'美化',text:'两张入口卡改为带光效的半透明卡片：主题色渐变薄底 + 背景模糊 + 内高光 + 缓慢呼吸的径向光斑；新约饭取金调、历史回顾取青调，苏黎世净白取瑞士红调，悬停与减少动态效果均适配。'},
+  {tag:'美化',text:'约饭开屏在「SOCIAL PROTOCOL · 01」上方加入手绘线稿：两只酒杯碰杯与一张小餐桌，线条逐笔绘制、酒杯轻碰、星光闪烁并整体轻微浮动；尺寸与留白适配开屏，三套外观预设分别取青 / 鎏金 / 瑞士红，系统开启「减少动态效果」时静态完整显示。'},
+  {tag:'美化',text:'约饭开屏再调整：移除与顶栏重复的「约饭」大标题，两张入口卡水平居中、垂直居中陈列；「历史约饭回顾」补齐流光扫过、图标浮动与悬停抬升动效，与「新约饭」获得一致的视觉权重。'},
+  {tag:'修复',text:'新约饭顶部进度只显示「0 / 3」这一组计数，去掉重复的「/ 3」；填写界面移除「约饭记录」按钮，历史入口统一留在开屏，减少界面噪音。'},
+  {tag:'新增',text:'约饭「更多设置」新增 ✒️ 文风预设（经典叙事 / 电影镜头 / 温柔日常 / 机锋对白）与自定义文风输入框，选择即时保存并注入开场与续幕生成提示词，与既有字数、约会偏好并存。'},
+  {tag:'美化',text:'全部选项卡重做视觉：去掉渐变灰边与毛玻璃，改为实底面板 + 细实线 + 单侧强调条；城市卡、场所签、字数与文风预设卡同步统一，三套外观预设分别适配鎏金、发丝线与极简红标。'},
+  {tag:'重构',text:'约饭全新开屏：进入 App 先见「新约饭 · 历史约饭回顾」双入口。新约饭采用逐项引导，填写一栏即亮起「✓ 已填写」，三栏（时间节点 / 约会地点 / 同行伙伴）全部完成后「开始约饭」按钮点亮进入约饭界面；历史回顾仍是全屏档案，全程功能不变。'},
+  {tag:'美化',text:'开屏卡片加入错峰浮现、流光扫过、图标轻浮动与悬停抬升；填写向导加入进度条、完成勾选弹跳、展开高度过渡与就绪按钮呼吸光。三套外观预设（默认 / 黄金时代 / 苏黎世净白）分别适配鎏金衬线切角与发丝线极简风格；系统开启「减少动态效果」时全部降级为静态。'},
+  {tag:'优化',text:'世界线状态条重排为三级信息层级：主行（年代 · 日期 · 回合）、焦点行（好感度数值 + 档位 + 进度条）、次行（年龄 / 存档 / 关系 + 语言切换）；日期入口去掉醒目虚线框改为精致轻量按钮，心形图独立为视觉锚点。改日期 / 调好感 / 切语言全部交互原样保留。'},
+  {tag:'优化',text:'社交动态页（Twitter / Instagram）控制区压缩：三个全宽大按钮收成单行工具条，生成条数 / 每帖评论 / 说明文字折叠进「⚙ 设置」弹出面板——推文列表首屏即可见，不再需要下滑。全部按钮与下拉 ID 原样保留。'},
+  {tag:'优化',text:'约饭布局压缩减少下滑：字数区间与约会偏好折叠进「⚙️ 更多设置」，毛玻璃卡片与城市网格间距收紧，「开始这场约会」改为底部常驻 sticky 栏——设置到启动不再一路下滑。'},
+  {tag:'重排',text:'世界线界面重构：剧情正文、A/B/C/D 选项与行动输入框上移为页面绝对重心；「⏩ 时间跳跃」「🌳 分支树」独立成行；回退 / 重置 / 剧情存读档 / 回忆 / 字数区间等低频工具统一收纳进「⚙ 回合工具与生成设置」折叠面板。所有按钮 ID 与业务逻辑原样保留，功能零改动。'},
+  {tag:'重排',text:'信息对话界面重构：聊天顶栏由 5 个按钮收敛为「中 / EN 语言切换 + ⋯ 复合菜单」，全屏翻译、对话字号、总结聊天记录、清空聊天记录四项功能移入弹出菜单；会话列表页按钮压缩为单行，底部快捷操作保持原样。弹出菜单支持点击外部收起与键盘可聚焦。'},
+  {tag:'优化',text:'全局界面规范收敛：标签 / 胶囊尺寸统一，按钮压按反馈、选项入场、气泡淡入与会话行悬停加入克制轻动效（160~220ms 小位移），并在系统开启「减少动态效果」时全部降级；窄屏下菜单自动限宽、按钮自动换行，不同屏幕尺寸表现一致。'},
+  {tag:'优化',text:'周目对比全面重构：移除信任／焦虑／防备／真实四维对比，聚焦真正有叙事意义的三类差异——好感度走向（大号 Δ 速览）、时间坐标（回合 / 年份 / 年龄 / 时间点）、世界状态分歧（小辣椒 · 奥创事件 · 复仇者集结三处开关逐行比对，不一致的行自动标红）；顶部新增三格「差异速览」条（好感走向 / 时间坐标 / 世界分歧数），两端选同一来源时自动提示「同一条世界线」。'},
+  {tag:'优化',text:'全 App 按钮布置与排版布局统一优化（纯视觉，功能零改动）：按钮改为弹性等分布局，行内超长自动换行，长按钮不再挤压错位；单按钮主操作自动占满整行；分段标签栏（各 App 顶部的功能页签）改为自动换行，窄屏不再横向滚动；按钮图标与文字统一居中对齐。所有 App 的弹窗、工具行、表单行同步受益。'},
+  {tag:'新增',text:'版本号常驻可见：桌面左下角新增版本徽标（STARK OS · v12.0），设置 → 系统说明与诊断的版本卡与更新说明同步更新，并补录 v11.7 外观预设与自定义字体的更新条目。'}
+]},
+{ version:'v11.7', date:'2026-12-22', items:[
+{tag:'新增',text:'外观 App 三套全局风格预设：「默认（原版布局）」/「黄金时代」（午夜绿 + 鎏金装饰艺术：日升光芒壁纸、阶梯切角卡片、衬线金标题、信笺式气泡）/「苏黎世静白」（纯白极简：发丝线分隔、墨块主按钮、瑞士红点缀、加大留白）。预设同步重塑桌面与全部内置 App 的界面气质，并带入各自推荐的 UI 密度；支持 ?theme=expo / ?theme=swiss 网址深链直达预览。'},
+{tag:'新增',text:'自定义字体入口：外观 App 支持上传 TTF / OTF / WOFF / WOFF2 字体文件（≤8MB，魔数校验），FontFace 注册后即时全站生效；字体文件存 IndexedDB 离线保存，重启自动加载，跨主题切换保持粘性，可一键移除恢复默认；此前选中后从未真正生效的预设字体现已接通生效管线（默认状态下不写入任何字体栈，原版视觉不变）。'}
+]},
 { version:'v10.8', date:'2026-12-17', items:[
 {tag:'新增',text:'托尼流行文化梗库：让美式快嘴真正有「出处感」——AC/DC（Shoot to Thrill / Back in Black，实验室常驻 BGM）与 Black Sabbath 的 Iron Man、星球大战与银翼杀手、007（自称「Q 的甲方」）、费曼 / 特斯拉 / 霍金等科学家万神殿、阿波罗计划与曼哈顿工程、MIT 岁月、Yippie-ki-yay 与 "Genius, billionaire, playboy, philanthropist"（按时间锚点删减词项）。附调用总则：每段对话至多一个梗；按当前时间锚点裁剪认知范围（2007 年的他不知道灭霸，2012 年没见过奥创）；玩梗密度与情绪成反比——真正谈感情时零玩梗。'},
 {tag:'新增',text:'全 App 人设覆盖：深度人设档案的注入范围从 4 个场景扩展到全部 AI 文本场景——短信（22 处调用）、日记 / 日历 / 笔记等（15 处）、社交动态、群聊全部接入两千余字深度人设（六个面、情感弧光、身体习惯、雷区、配角身体语言）；贾维斯 / 星期五 / 幻视的保密铁律此前同样「编写后从未注入」，现终端模式与 AI 角色对话全部接入完整保密人设。'},
@@ -14035,8 +15044,8 @@ function wipeAllAppData(){
     if(apps.mail){apps.mail.cur=null;apps.mail.folder='in';apps.mail.search='';apps.mail.account='user';}
     if(apps.news)apps.news.cur=null;
     if(apps.theater)apps.theater.cur=null;
-    if(apps.dating){apps.dating._view='setup';apps.dating.spot=null;apps.dating.people=[];}
-    if(apps.academy){apps.academy.tab='overview';apps.academy._view='list';}
+    if(apps.dating){apps.dating._view='landing';apps.dating.spot=null;apps.dating.people=[];apps.dating._dtWizard=null;}
+    if(apps.academy){apps.academy.tab='overview';apps.academy._view='landing';apps.academy._group=null;}
     if(apps.armory){apps.armory.tab='hall';apps.armory.cur=null;}
   }catch(e){}
 }
@@ -14400,9 +15409,9 @@ apps.messages={title:'信息',view:'list',cur:'',last:'',langMode:store.get('cha
         return true;
       });
       const chats=store.chats();
-      v.innerHTML=`<div class="pad"><div class="card" style="padding:12px"><div class="row"><button class="btn" id="m_add">＋ 添加联系人</button><button class="btn ghost" id="m_group">👥 群聊</button></div>
-        <div class="row" style="margin-top:8px"><button class="btn ghost" id="m_fts">🔍 全文检索（IndexedDB）</button><button class="btn ghost" id="m_heart">💭 心声记录</button></div>
-        <div class="hint" style="margin-top:8px">当前宇宙：${esc(eraName())} · 托尼 ${f.tonyAge} 岁 · 好感上限 200</div></div></div>
+      v.innerHTML=`<div class="pad"><div class="card" style="padding:10px 12px">
+        <div class="row" style="margin:0"><button class="btn sm" id="m_add">＋ 联系人</button><button class="btn ghost sm" id="m_group">👥 群聊</button><button class="btn ghost sm" id="m_fts">🔍 检索</button><button class="btn ghost sm" id="m_heart">💭 心声</button></div>
+        <div class="hint" style="margin-top:7px">当前宇宙：${esc(eraName())} · 托尼 ${f.tonyAge} 岁 · 好感上限 200</div></div></div>
         ${cs.map(c=>{const last=(chats[c.name]||[]).slice(-1)[0];
           const previewText = last ? stripSpeakerTag(last.content || (last.isGift ? '［礼物］' + (last.giftName||'') : (last.isPay ? '［转账］' : (last.isRedPacket ? '［红包］' : '')))) : (c.desc || '');
           const _enName = (WORLD.cast[c.name] && WORLD.cast[c.name].en) || c.en || '';
@@ -14510,23 +15519,24 @@ try {
         #thread .hb-card .hb-ico { width: 34px !important; height: 34px !important; font-size: 11px !important; }
       </style>
 
-      <div style="flex-shrink:0;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:4px">
+      <div style="flex-shrink:0;position:relative;padding:6px 10px;background:var(--panel);border-bottom:1px solid var(--line);display:flex;align-items:center;gap:4px">
         <button class="back" id="m_bl" style="color:var(--cyan);font-size:20px;padding:0 2px;line-height:1">‹</button>
                 <div class="av" data-chat-head-av="1" style="width:24px;height:24px;font-size:10.5px">${esc(avatarInitial(self.cur))}</div>
         <div style="flex:1;min-width:0;font-weight:700;font-size:12.5px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis">
           ${esc(topDisplayName)}
         </div>
-        <button class="btn sm ${self.langMode==='en'?'gold':'ghost'}" id="m_lang" style="padding:2px 5px;font-size:9.5px;flex-shrink:0">
+        <button class="btn sm ${self.langMode==='en'?'gold':'ghost'}" id="m_lang" style="padding:2px 6px;font-size:9.5px;flex-shrink:0">
           ${self.langMode==='en' ? '🇺🇸 英文' : '🇨🇳 中文'}
         </button>
-        <button class="btn sm ${self.showInBubbleTrans ? 'gold' : 'ghost'}" id="m_transall" style="padding:2px 6px;font-size:9.5px;flex-shrink:0">
-          ${self.showInBubbleTrans ? '隐藏翻译' : '全屏翻译'}
-        </button>
-        <button class="btn ghost sm" id="m_font_scaler" style="padding:2px 5px;font-size:9.5px;flex-shrink:0">
-          🔤 ${chatFontSize}px
-        </button>
-        <button class="btn ghost sm" id="m_sum" style="padding:2px 5px;font-size:9.5px;flex-shrink:0" title="总结聊天记录">📋</button>
-        <button class="back" id="m_clr" style="color:var(--red);font-size:12px;padding:0 2px" title="清空聊天记录">🗑</button>
+        <button class="btn ghost sm" id="m_more" style="padding:2px 9px;font-size:13px;flex-shrink:0;letter-spacing:1px" title="对话工具：翻译 · 字号 · 总结 · 清空" aria-haspopup="true" aria-expanded="false">⋯</button>
+        <div class="m-pop" id="m_more_pop" role="menu">
+          <button class="btn sm ${self.showInBubbleTrans ? 'gold' : 'ghost'}" id="m_transall" role="menuitem">
+            ${self.showInBubbleTrans ? '👁 气泡内翻译 · 开' : '👁 气泡内翻译 · 关'}
+          </button>
+          <button class="btn ghost sm" id="m_font_scaler" role="menuitem">🔤 对话字号 · ${chatFontSize}px</button>
+          <button class="btn ghost sm" id="m_sum" title="总结聊天记录" role="menuitem">📋 总结聊天记录</button>
+          <button class="btn ghost sm" id="m_clr" style="color:var(--red)" title="清空聊天记录" role="menuitem">🗑 清空聊天记录</button>
+        </div>
       </div>
       ${notice?`<div class="notice">🔒 ${esc(notice)}</div>`:''}
       <div id="thread" style="flex:1"></div>
@@ -14719,6 +15729,28 @@ try {
         btn.classList.toggle('ghost', self.langMode !== 'en');
       }
     };
+
+    // ⋯ 复合菜单：开合 + 点击外部收起（低频工具收纳）
+    const moreBtn = v.querySelector('#m_more');
+    const morePop = v.querySelector('#m_more_pop');
+    const closeMore = () => {
+      if (morePop) morePop.classList.remove('open');
+      if (moreBtn) moreBtn.setAttribute('aria-expanded', 'false');
+    };
+    if (moreBtn && morePop) {
+      moreBtn.onclick = (e) => {
+        e.stopPropagation();
+        const opened = morePop.classList.toggle('open');
+        moreBtn.setAttribute('aria-expanded', opened ? 'true' : 'false');
+      };
+      morePop.onclick = (e) => { e.stopPropagation(); if (e.target.closest('button')) closeMore(); };
+      if (self._moreOutside) document.removeEventListener('click', self._moreOutside);
+      self._moreOutside = (ev) => {
+        if (!v.isConnected) { document.removeEventListener('click', self._moreOutside); self._moreOutside = null; return; }
+        if (!morePop.contains(ev.target) && ev.target !== moreBtn) closeMore();
+      };
+      setTimeout(() => { if (self._moreOutside) document.addEventListener('click', self._moreOutside); }, 0);
+    }
 
     // 调节字号
     v.querySelector('#m_font_scaler').onclick = () => {
@@ -16617,33 +17649,33 @@ function socialApp(platform, title, hasImg) {
           </div>
         ` : ''}
 
-        <div class="pad">
-          <div class="row" style="margin-bottom:8px">
-            <button class="btn" id="p_new">✍️ 发布动态</button>
-            <button class="btn ghost" id="p_rf">🔄 刷新动态</button>
-            <button class="btn ghost" id="p_fts">🔍 检索</button>
-          </div>
-
-          <div class="row" style="margin-bottom:12px; align-items:center">
-            <span class="hint" style="flex:0 0 auto">每次生成</span>
-            <select id="p_cnt" class="inp" style="flex:1">
-              ${[3,5,8,12].map(n=>`<option value="${n}" ${n===cnt?'selected':''}>${n} 条新帖</option>`).join('')}
-            </select>
-            <span class="hint" style="flex:0 0 auto; margin-left:6px">每帖评论</span>
-            <select id="p_ccnt" class="inp" style="flex:1">
-              ${[['rnd','随机 5~10'],['5','固定 5 条'],['8','固定 8 条'],['12','固定 12 条'],['15','固定 15 条']].map(([n,l])=>`<option value="${n}" ${n===ccnt?'selected':''}>${l}</option>`).join('')}
-            </select>
+        <div class="pad soc-feed">
+          <div class="soc-toolbar">
+            <button class="btn soc-tb-main" id="p_rf">🔄 刷新</button>
+            <button class="btn ghost soc-tb" id="p_new">✍️ 发布</button>
+            <button class="btn ghost soc-tb" id="p_fts">🔍 检索</button>
+            <details class="soc-set"><summary class="soc-tb soc-tb-set" title="生成设置">⚙︎</summary>
+              <div class="soc-set-pop">
+                <div class="field"><label>每次生成</label>
+                  <select id="p_cnt" class="inp">
+                    ${[3,5,8,12].map(n=>`<option value="${n}" ${n===cnt?'selected':''}>${n} 条新帖</option>`).join('')}
+                  </select>
+                </div>
+                <div class="field"><label>每帖评论</label>
+                  <select id="p_ccnt" class="inp">
+                    ${[['rnd','随机 5~10'],['5','固定 5 条'],['8','固定 8 条'],['12','固定 12 条'],['15','固定 15 条']].map(([n,l])=>`<option value="${n}" ${n===ccnt?'selected':''}>${l}</option>`).join('')}
+                  </select>
+                </div>
+                <div class="hint" style="font-size:10px;line-height:1.55">${en('What\'s happening in the Stark universe?')} · 动态英文原句自动套用优雅衬线斜体。</div>
+              </div>
+            </details>
           </div>
 
           ${isTopicMode ? `
-            <div class="hint" style="margin-bottom:10px; color:var(--cyan); font-weight:600">
-              📌 当前处于话题【#${esc(self._activeTopic.tag)}#】专区。点击上方「✨ 生成该话题讨论」将立即按设定的【${cnt} 条】唤起全网多方讨论！
+            <div class="hint" style="margin:8px 0 10px; color:var(--cyan); font-weight:600; font-size:11px">
+              📌 话题【#${esc(self._activeTopic.tag)}#】专区 · 点上方「✨ 生成该话题讨论」按设定【${cnt} 条】唤起全网讨论。
             </div>
-          ` : `
-            <div class="hint" style="margin-bottom:12px">
-              ${en('What\'s happening in the Stark universe?')} · 动态里的英文原句会自动套用优雅衬线斜体。
-            </div>
-          `}
+          ` : ''}
 
           <div id="p_list">
             ${posts.length ? '' : '<div class="empty">暂无动态，点「刷新动态」或进入「热搜榜」让世界活起来。</div>'}
@@ -19447,16 +20479,27 @@ apps.worldline = {
     v.innerHTML = `<div class="pad wl-shell">
       <div id="wl_f1"></div>
       <div id="wl_f2"></div>
-      <div id="wl_f3"></div>
-      <div id="wl_f4"></div>
-      <div id="wl_hint"></div>
-            <div class="story" id="wl_story"></div>
+      <div class="story" id="wl_story"></div>
       <div id="w_opts"></div>
       <div class="card" id="wl_f8" style="padding:10px">
         <div id="wl_f8_tip" class="hint" style="font-size:10.5px;margin-bottom:5px;color:var(--gold)">💡 提示：<b>（括号内）</b>输入剧情纠偏/规则指引，<b>括号外</b>输入行动与台词</div>
         <input id="w_act" class="inp" value="（）" placeholder="（纠正或规则）具体行动内容…" style="margin-bottom:8px;font-family:var(--font-body)">
         <button class="btn" id="w_send">执行行动与纠偏</button>
       </div>
+      <div class="wl-quick-row" id="wl_jumprow">
+        <button type="button" class="wl-quick-btn wl-quick-jump" id="w_jump" title="完成关键事件或第 3 回合后解锁">
+          <span class="wl-quick-ico">⏩</span><span class="wl-quick-txt"><b>时间跳转</b><small>推进到新的时间点</small></span><span class="wl-quick-go">›</span>
+        </button>
+        <button type="button" class="wl-quick-btn wl-quick-tree" id="w_tree">
+          <span class="wl-quick-ico">🌳</span><span class="wl-quick-txt"><b>分支回溯</b><small>查看并回到分支节点</small></span><span class="wl-quick-go">›</span>
+        </button>
+      </div>
+      <details class="wl-tools" id="wl_tools">
+        <summary>⚙ 更多回合工具<span class="wl-tools-sub">回退 · 重置 · 年代 · 存档 · 回忆 · 字数</span></summary>
+        <div id="wl_f3"></div>
+        <div id="wl_f4"></div>
+      </details>
+      <div id="wl_hint"></div>
     </div>`;
 
     const fill = (id, make, code) => {
@@ -19860,34 +20903,23 @@ ${userDirectRule}
       const wDate = worldDate();
       const isBilingual = storyBilingualOn();
 
-      return `<div class="statbar" style="padding:10px 14px">
-        <div style="flex:1; min-width:0">
-          <div style="font-size:11px;color:var(--muted); display:flex; align-items:center; flex-wrap:wrap; gap:4px">
-            <b>${esc(f.era.name)}</b>
-            <span class="tag" id="wl_change_date_btn" style="cursor:pointer; border:1px dashed var(--cyan); background:rgba(53,208,255,0.08); color:var(--cyan)" title="点击自定义世界线当前年月日">
-              📅 ${esc(wDate)} ✏
-            </span>
-            <span class="tag">第 ${s.turn} 回合</span>
-            <span class="tag gold">托尼 ${f.tonyAge} 岁</span>
-            <span class="tag">${st.emoji} ${esc(st.label)}</span>
+      return `<div class="wl-statbar">
+        <div class="wl-stat-main">
+          <div class="wl-stat-identity">
+            <span class="wl-stat-era">${esc(f.era.name)}</span>
+            <span class="wl-stat-date" id="wl_change_date_btn" role="button" tabindex="0" title="点击自定义世界线当前年月日">📅 ${esc(wDate)} <span class="wl-stat-pen">✎</span></span>
+            <span class="wl-stat-turn">第 ${s.turn} 回合</span>
           </div>
-          
-          <div style="margin-top:6px; display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:6px">
-            <div style="display:flex; align-items:center; gap:6px">
-              <span class="affval" id="wl_open_aff_editor" style="cursor:pointer; display:inline-flex; align-items:center; gap:4px; background:rgba(245,185,66,.12); border:1px solid rgba(245,185,66,.35); padding:2px 8px; border-radius:8px" title="点击调控托尼·斯塔克的好感度数值">
-                好感度 ${lv}/200 <span style="font-size:10px; color:var(--cyan)">✏ 调整</span>
-              </span>
-              <span class="tag gold" style="font-size:10px; margin:0">${esc(tTier.name)}</span>
-            </div>
-
-            <button class="btn sm ${isBilingual ? 'gold' : 'ghost'}" id="wl_toggle_lang_btn" style="width:auto; padding:3px 9px; font-size:11px; margin:0; border-radius:12px" title="切换世界线对话是对照双语还是纯中文">
-              ${isBilingual ? '🌐 剧情对白：中英双语' : '🇨🇳 剧情对白：纯中文'}
-            </button>
+          <div class="wl-stat-aff">
+            <span class="wl-aff-val" id="wl_open_aff_editor" role="button" tabindex="0" title="点击调控托尼·斯塔克的好感度数值">${lv}<small>/200</small></span>
+            <span class="wl-aff-meta"><b>${esc(tTier.name)}</b><span class="wl-aff-track"><i style="width:${Math.min(100, lv / 2)}%"></i></span></span>
           </div>
-
-          <div class="hint" style="margin-top:4px">上回合变动：${s.lastDelta > 0 ? '+' : ''}${s.lastDelta || 0} · 你 ${userAgeNow()} 岁 · 已存档 ${(s.history || []).length} 幕</div>
+          <div class="wl-stat-foot">
+            <span class="wl-stat-sub">托尼 ${f.tonyAge} 岁 · 你 ${userAgeNow()} 岁${s.lastDelta ? ` · 上回合 ${s.lastDelta > 0 ? '+' : ''}${s.lastDelta}` : ''} · 已存档 ${(s.history || []).length} 幕 · <b>${st.emoji} ${esc(st.label)}</b></span>
+            <button class="wl-lang-btn ${isBilingual ? 'on' : ''}" id="wl_toggle_lang_btn" title="切换世界线对话是对照双语还是纯中文">${isBilingual ? '🌐 中英双语' : '🇨🇳 纯中文'}</button>
+          </div>
         </div>
-        <div style="font-size:24px; flex-shrink:0; margin-left:8px">${icon}</div>
+        <div class="wl-stat-heart">${icon}</div>
       </div>`;
     }, 'E-WL-002');
 
@@ -19920,27 +20952,26 @@ ${userDirectRule}
         </div>`;
     }, 'E-WL-002');
 
-    // F3 控制按钮
-    fill('wl_f3', () => `<div class="row" style="margin-bottom:8px; flex-wrap:wrap; gap:6px">
-      <button class="btn ghost sm" id="w_back" ${(s.history || []).length ? '' : 'disabled'} title="彻底废弃当前回合，回退到前一回合" style="flex:1">↩ 上一回合</button>
-      <button class="btn ghost sm" id="w_reset_turn" title="重新推演当前场景与选项" style="flex:1">↺ 重置本回合</button>
-      <button class="btn ghost sm" id="w_custom_time" style="flex:1; color:var(--cyan); font-weight:700" title="设定世界线年月日">📅 设定时间</button>
-      <button class="btn ghost sm" id="w_save_slot" style="flex:1">💾 存读档</button>
-      <button class="btn ghost sm" id="w_mem" style="flex:0 0 68px">📜 回忆(${(s.history||[]).length})</button>
+    // F3 控制按钮（v12.1：收纳进「回合工具」折叠区）
+    fill('wl_f3', () => `<div class="wl-tool-grid">
+      <button type="button" class="wl-tool-btn" id="w_back" ${(s.history || []).length ? '' : 'disabled'} title="彻底废弃当前回合，回退到前一回合"><span>↩</span>回到上一幕</button>
+      <button type="button" class="wl-tool-btn" id="w_reset_turn" title="重新推演当前场景与选项"><span>↺</span>重置本幕</button>
+      <button type="button" class="wl-tool-btn" id="w_custom_time" title="设定世界线年月日"><span>🕒</span>设定年代</button>
+      <button type="button" class="wl-tool-btn" id="w_save_slot"><span>💾</span>剧情存读档</button>
+      <button type="button" class="wl-tool-btn" id="w_mem"><span>📖</span>回忆录 <em>${(s.history||[]).length}</em></button>
     </div>`, 'E-WL-002');
 
-    // F4 字数区间
-    fill('wl_f4', () => `<div class="card" style="padding:10px;margin-bottom:8px">
+    // F4 字数区间（v12.1：时间跳跃 / 分支树已上移至剧情之后的「推进行」；此处仅保留字数设置）
+    fill('wl_f4', () => {
+      try { const jb = v.querySelector('#w_jump'); if (jb) jb.disabled = !jumpReady(); } catch (e) {}
+      return `<div class="card" style="padding:10px;margin:0">
         <div class="hint" style="font-size:10.5px;margin-bottom:6px">📝 单回合字数区间（<b>${wlWordRange().min}~${wlWordRange().max}</b> 字）</div>
-        <div class="seg" style="flex-wrap:wrap;margin-bottom:8px">
+        <div class="seg" style="flex-wrap:wrap;margin:0">
           ${Object.entries(WL_WORD_PRESETS).map(([k, p]) => `<button data-wlp="${k}" class="${wlWordRange().preset === k ? 'on' : ''}">${p.label} ${p.min}~${p.max}</button>`).join('')}
           <button data-wlp="custom" class="${wlWordRange().preset === 'custom' ? 'on' : ''}">自定义</button>
         </div>
-      </div>
-      <div class="row" style="margin-bottom:12px">
-        <button class="btn gold" id="w_jump" ${jumpReady() ? '' : 'disabled'} title="完成关键事件或第 3 回合后解锁">⏩ 时间跳跃</button>
-        <button class="btn ghost" id="w_tree">🌳 分支树</button>
-      </div>`, 'E-WL-002');
+      </div>`;
+    }, 'E-WL-002');
 
     fill('wl_story', () => wlFailed
       ? `<div class="card" style="border-left:3px solid var(--gold);background:var(--panel2)"><span class="so-err-code">E-WL-001</span> <b>本回合推演未能完成</b><div class="hint" style="margin-top:6px;line-height:1.7">刚才这次推演没能拿到结果，可点「重试」重新推演。</div><button class="btn ghost sm" style="min-height:44px;margin-top:8px" onclick="retryWorldline()">↻ 重新尝试</button></div>`
@@ -22061,6 +23092,86 @@ const AssetUtil={
     return esc(defaultChar || (targetName ? avatarInitial(targetName) : '?'));
   }
 };
+
+/* ============================================================
+   v10.7 自定义字体（玩家上传 · FontFace 即时生效 · IndexedDB 永久离线保存）
+   —— 存 assets 库 font:custom 键，与壁纸 / 头像同一存储层；
+      字体族名固定 STARKOS Custom，经 --font-ui / --font-body / --font-serif 全站生效
+   ============================================================ */
+const CustomFont={
+  FAMILY:'STARKOS Custom',
+  MAX:8*1024*1024,          // 8MB 上限（中文字体建议先子集化再上传）
+  ready:false,fileName:'',_face:null,
+  fallbackSans:'"Source Han Sans SC","Noto Sans SC","PingFang SC","Hiragino Sans GB","Microsoft YaHei",-apple-system,sans-serif',
+  fallbackSerif:'"Source Han Serif SC","Noto Serif SC","Songti SC","STSong",Georgia,"Times New Roman",serif',
+  stack(){return '"'+this.FAMILY+'",'+this.fallbackSans;},
+  stackSerif(){return '"'+this.FAMILY+'",'+this.fallbackSerif;},
+  _sniff(buf){ // 魔数校验：TTF / OTF(OTTO) / WOFF / WOFF2
+    try{
+      const h=new Uint8Array(buf,0,4);
+      if(h[0]===0x00&&h[1]===0x01&&h[2]===0x00&&h[3]===0x00)return true;
+      if(h[0]===0x4F&&h[1]===0x54&&h[2]===0x54&&h[3]===0x4F)return true;
+      if(h[0]===0x77&&h[1]===0x4F&&h[2]===0x46&&h[3]===0x46)return true;
+      if(h[0]===0x77&&h[1]===0x4F&&h[2]===0x46&&h[3]===0x32)return true;
+    }catch(e){}
+    return false;
+  },
+  async register(buf,name){
+    if(!buf||!buf.byteLength)throw new Error('空文件');
+    if(!this._sniff(buf))throw new Error('无法识别的字体格式（支持 TTF / OTF / WOFF / WOFF2）');
+    if(this._face){try{document.fonts.delete(this._face);}catch(e){}}
+    const face=new FontFace(this.FAMILY,buf);
+    await face.load();          // 解析失败会 throw，进入调用方错误分支
+    document.fonts.add(face);   // 注册完成后浏览器自动重排，无需手动刷新
+    this._face=face;this.ready=true;this.fileName=name||'自定义字体';
+  },
+  async save(buf,name){return db.put('assets',{id:'font:custom',data:buf,t:Date.now(),name:name||'自定义字体'});},
+  async remove(){
+    this.ready=false;this.fileName='';
+    if(this._face){try{document.fonts.delete(this._face);}catch(e){}this._face=null;}
+    try{await db.del('assets','font:custom');}catch(e){}
+  },
+  async boot(){ // 开机：IndexedDB → FontFace 注册（静默，失败不阻断启动）
+    try{
+      const r=await db.get('assets','font:custom');
+      if(r&&r.data)await this.register(r.data,r.name);
+    }catch(e){}
+    return this.ready;
+  }
+};
+/* 上传入口：选择文件 → 魔数校验 → 注册 → 持久化 → 设为当前字体并全站生效 */
+function pickCustomFont(){
+  return new Promise(resolve=>{
+    const inp=document.createElement('input');
+    inp.type='file';
+    inp.accept='.ttf,.otf,.woff,.woff2,font/ttf,font/otf,font/woff,font/woff2';
+    inp.onchange=async()=>{
+      const f=inp.files&&inp.files[0];
+      if(!f){resolve(false);return;}
+      try{
+        if(f.size>CustomFont.MAX)throw new Error('文件太大（'+(f.size/1048576).toFixed(1)+'MB），上限 8MB');
+        const buf=await f.arrayBuffer();
+        await CustomFont.register(buf,f.name);
+        await CustomFont.save(buf,f.name);
+        const x=store.get('appearance',{});
+        x.font='custom';x.fontSet=true;
+        store.set('appearance',x);
+        applyAppearance();
+        toast('自定义字体已应用 · '+f.name);
+        resolve(true);
+      }catch(e){toast('字体应用失败：'+((e&&e.message)||'未知错误'));resolve(false);}
+    };
+    inp.click();
+  });
+}
+async function removeCustomFont(){
+  await CustomFont.remove();
+  const x=store.get('appearance',{});
+  x.font=null;x.fontSet=false;
+  store.set('appearance',x);
+  applyAppearance();
+  toast('已移除自定义字体，恢复主题默认字体');
+}
 
 /* 应用自定义壁纸（覆盖 .wall 的 background） */
 async function applyCustomWallpaper(){
@@ -27064,7 +28175,49 @@ apps.theater = {
   _previewOpenIds: new Set(),   // 档案速览展开状态（内存态，key = String(record.id)）
   _descOpenIds: new Set(),      // 卡片描述展开状态（内存态，key = String(quest.id)）
   _briefOpenIds: new Set(),     // 档案背景说明展开状态（内存态，key = String(record.id)）
+  _view:'landing',
 
+  // v12.8 复合分类开屏：复用约饭开屏视觉，所有入口最终都走原有按钮逻辑
+  renderLanding(v){
+    const self=this;
+    const vs=TH.viewState();
+    const canResume=!!(vs && ['live','recoverable','degraded'].includes(vs.cardKind));
+    const resumeDesc=canResume
+      ? (((vs.session && vs.session.title) || '未命名剧场') + ' · 第 ' + (Number(vs.session && vs.session.turn) || 1) + ' 幕')
+      : '暂无进行中的剧场';
+    renderCompositeLanding(v,{
+      kicker:'ONE-ACT PLAY · ENTRY',
+      sub:'选一个入口，开始或回到你的多幕剧场',
+      resume:canResume ? { id:'th_land_resume', title:'继续未完剧场', desc:resumeDesc, onClick:()=>self.enterMain(v,'#th_live_resume','continue',true) } : null,
+      cards:[
+        { id:'th_land_new', icon:'✨', eyebrow:'NEW', title:'新开一场', desc:'自定义剧场或从剧本库选择', tone:'new', onClick:()=>self.enterCustomWizard(v) },
+        { id:'th_land_continue', icon:'▶', eyebrow:'RESUME', title:'继续未完剧场', desc:resumeDesc, tone:'hist', disabled:!canResume, onDisabled:()=>toast('当前没有进行中的剧场，可先新开一场'), onClick:()=>self.enterMain(v,'#th_live_resume','continue',true) },
+        { id:'th_land_mem', icon:'📜', eyebrow:'ARCHIVE', title:'剧场回顾', desc:'逐幕翻阅已归档的剧场', tone:'new', onClick:()=>self.enterMain(v,'#th_mem','mem',true) },
+        { id:'th_land_slots', icon:'📼', eyebrow:'SLOTS', title:'存读档', desc:'AUTO 自动档 + 5 个手动槽位', tone:'hist', onClick:()=>self.enterMain(v,'#th_slots_entry','slots',true) }
+      ],
+      rail:['开场','推演','归档','回顾'],
+      foot:'剧场进度独立保存 · 不影响主线好感度'
+    });
+  },
+  enterMain(v,target,sec,clickIt){
+    this._view='main';
+    this._section=sec||'new';
+    this.render(v);
+    setTimeout(()=>{
+      const el=v.querySelector(target);
+      if(!el) return;
+      if(clickIt && typeof el.click==='function') el.click();
+      else if(el.scrollIntoView) el.scrollIntoView({behavior:'smooth',block:'start'});
+    },90);
+  },
+  enterCustomWizard(v){
+    this._view='custom';
+    this.cur=null;
+    this._ctWizard={ basic:false, time:false, style:false, scene:false };
+    this._ctStepOpen='basic';
+    Promise.resolve(this.render(v)).catch(e=>showErr('E-RENDER-001',{err:e}));
+    setTimeout(()=>{const t=v.querySelector('.dt-wiz-top');if(t)t.scrollIntoView({behavior:'smooth',block:'start'});},80);
+  },
   render(v) {
     const self = this, f = flags();
     $('#actBtn').style.display = 'none';
@@ -27074,6 +28227,8 @@ apps.theater = {
     }
     const vs = TH.viewState();
 
+    if (this._view === 'landing') { this.renderLanding(v); return; }
+    if (this._view === 'custom') { this.renderCustomWizard(v); return; }
     if (this.cur) {
       Promise.resolve(this.renderQuest(v)).catch(() => {});   // renderQuest 已 async，避免未处理 rejection
       return;
@@ -27083,31 +28238,34 @@ apps.theater = {
     const list = allTheaterQuests().filter(q => !q.eras || q.eras.includes(f.era.id) || q.eras.includes(f.year));
     self._hallSeq = (self._hallSeq || 0) + 1; // 异步档案刷新的竞态令牌：只认最后一次 render 的结果
     const hallSeq = self._hallSeq;
+    const sec=this._section||'new';
+    const SEC_TITLE={new:'新开一场',continue:'继续未完剧场',mem:'剧场回顾',slots:'存读档'};
 
     v.innerHTML = `<div class="pad">
+      <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:2px 0 12px;padding:8px 12px;border-left:3px solid var(--gold);background:var(--panel2);border-radius:8px"><span style="font-family:var(--font-mono);font-size:9.5px;letter-spacing:.12em;color:var(--muted)">ONE-ACT PLAY · ${sec.toUpperCase()}</span><b style="font-family:var(--font-serif);font-size:15px;color:var(--text)">${SEC_TITLE[sec]}</b><small style="font-size:10.5px;color:var(--muted)">本页只呈现该分类下的功能</small></div>
       <div class="card" style="padding:12px"><div class="eyebrow">STARK OS · ONE-ACT PLAY</div>
         <div style="font-family:var(--font-serif);font-size:15px;font-weight:700;margin:6px 0">🎭 独立小剧场</div>
         <div class="hint">中长剧情模式：多幕电影感推演，支持独立存读档、回退与重置，收束后永久归档至 IndexedDB 历史。${en('No retcons, no spell, just a scene.')}</div></div>
-      ${TH.liveCardHtml(vs)}
-      <div class="row" style="margin-bottom:8px;gap:8px">
+      <div data-sec="continue">${TH.liveCardHtml(vs)}</div>
+      <div class="row" data-sec="new" style="margin-bottom:8px;gap:8px">
         <button class="btn gold sm" id="th_custom_create" style="flex:1;font-weight:700">✨ 自定义开一场 (自定剧名/人设/背景)</button>
       </div>
       <div class="row th-entry-row" style="margin-bottom:12px;gap:8px">
-        <button class="btn ghost sm" id="th_slots_entry" style="flex:1;min-height:40px">${TH.entryHtml()}</button>
-        <button class="btn ghost sm" id="th_mem" title="已归档剧场记录" style="flex:1;min-height:40px">📜 剧场回顾（…）</button>
+        <button class="btn ghost sm" data-sec="slots" id="th_slots_entry" style="flex:1;min-height:40px">${TH.entryHtml()}</button>
+        <button class="btn ghost sm" data-sec="mem" id="th_mem" title="已归档剧场记录" style="flex:1;min-height:40px">📜 剧场回顾（…）</button>
       </div>
-      <div class="th-hall">
+      <div class="th-hall" data-sec="mem">
         <div class="th-foldbar">
           <button type="button" class="th-hall-head" id="th_hall_toggle" aria-expanded="${self._hallOpen ? 'true' : 'false'}" aria-controls="th_hall_body">📜 我的剧场档案 <span id="th_hall_count">（…）</span> <span class="th-arch-caret" aria-hidden="true" style="${self._hallOpen ? 'transform:rotate(180deg)' : ''}">▾</span></button>
           <span class="th-hall-tip">点标题展开/收起 · 单条可删</span>
         </div>
         <div id="th_hall_body" class="th-hall-body" ${self._hallOpen ? '' : 'hidden'}></div>
       </div>
-      <div class="th-foldbar" style="margin-top:4px">
+      <div class="th-foldbar" data-sec="new" style="margin-top:4px">
         <div style="font-size:11.5px;font-weight:700;color:var(--cyan)">◉ 剧本库与专属里程碑：</div>
         <button type="button" class="btn ghost sm th-fold-all" id="th_lib_toggle" aria-expanded="${self._libOpen === false ? 'false' : 'true'}">${self._libOpen === false ? '展开' : '收起'}</button>
       </div>
-      <div id="th_lib_list" ${self._libOpen === false ? 'hidden' : ''}>
+      <div id="th_lib_list" data-sec="new" ${self._libOpen === false ? 'hidden' : ''}>
       ${list.map(q => {
         const isCustom = String(q.id).startsWith('custom_quest_');
         const descOpen = self._descOpenIds.has(String(q.id));
@@ -27437,6 +28595,7 @@ apps.theater = {
     TH.bindLiveCard(v, self, vs);
     const slotsEntry = v.querySelector('#th_slots_entry');
     if (slotsEntry) slotsEntry.onclick = () => TH.openSlotManager({ v, self, trigger: slotsEntry });
+    v.querySelectorAll('[data-sec]').forEach(el=>{ if(el.dataset.sec!==sec) el.remove(); });
   },
 
   // 档案计数唯一口径：IndexedDB archive（与档案弹窗一致），不再用 theaterDone 剧本库 id
@@ -27608,7 +28767,7 @@ apps.theater = {
   },
 
   // 1. 自定义小剧场创作：增加剧本名称输入框 + 闭合完整
-  openCustomTheaterModal(v) {
+  renderCustomWizard(v) {
     const self = this;
     const f = flags();
     const contacts = store.contacts().filter(c => !isAI(c.name) || c.name === '贾维斯' || c.name === '幻视');
@@ -27626,87 +28785,114 @@ apps.theater = {
     const draft = self._ctSceneDraft && typeof self._ctSceneDraft === 'object'
       ? self._ctSceneDraft : (self._ctSceneDraft = defaultSceneDraft());
 
-    const d = modal(`
-      <h2 style="color:var(--gold);margin-top:0;font-size:16px;display:flex;align-items:center;gap:6px">
-        <span>✨</span> <span>自定义独立小剧场</span>
-      </h2>
-      <div style="max-height:68vh;overflow-y:auto;padding-right:2px">
-        <!-- 剧名输入框 -->
-        <div class="field" style="margin-bottom:10px">
-          <label style="font-size:11.5px;font-weight:700;color:var(--text);margin-bottom:4px;display:block">
-            🎬 剧本名称（留空则根据内容自动生成）：
-          </label>
-          <input id="ct_custom_title" class="inp" placeholder="例如：暴雨夜的未接电缆 / 双人飞行测绘" style="font-size:13px;font-weight:700">
+    this._view='custom';
+    if (!self._ctWizard || typeof self._ctWizard!=='object') self._ctWizard={ basic:false, time:false, style:false, scene:false };
+    if (!self._ctStepOpen) self._ctStepOpen='basic';
+    const wiz = self._ctWizard;
+    const wizOpen = self._ctStepOpen;
+    const wizHead = (key,num,ico,title,sub) => `
+      <button type="button" class="dt-wiz-head" data-wiz-toggle="${key}" aria-expanded="${wizOpen === key}">
+        <span class="dt-wiz-num">${num}</span>
+        <span class="dt-wiz-ico">${ico}</span>
+        <span class="dt-wiz-meta"><b>${title}</b><small>${sub}</small></span>
+        <span class="dt-wiz-badge ${wiz[key] ? 'ok' : ''}">${wiz[key] ? '✓ 已填写' : '待填写'}</span>
+        <span class="dt-wiz-chev">⌄</span>
+      </button>`;
+    const wizDone = (key,label) => `
+      <button type="button" class="dt-wiz-ok" data-wiz-ok="${key}">${wiz[key] ? '✓ 已填写 · 点击重新编辑' : '✓ 完成本项 · ' + label}</button>`;
+    const allReady = ['basic','time','style','scene'].every(k => wiz[k]);
+    v.innerHTML = `
+      <div class="pad" style="padding-bottom:26px">
+        <div class="dt-wiz-top">
+          <div class="dt-wiz-top-row">
+            <div>
+              <div class="dt-wiz-kicker">NEW ONE-ACT PLAY · SETUP</div>
+              <div class="dt-wiz-title">构思这一场剧场</div>
+              <div class="dt-wiz-sub">逐项填写，全部完成后即可开演</div>
+            </div>
+            <div class="dt-wiz-count"><b id="ct_wiz_count">0</b><span> / 4</span></div>
+          </div>
+          <div class="dt-wiz-bar"><i id="ct_wiz_bar" style="width:0%"></i></div>
         </div>
 
-        <!-- 选出场人物 -->
-        <div class="field" style="margin-bottom:10px">
-          <label style="font-size:11.5px;font-weight:700;color:var(--text);margin-bottom:5px;display:block">
-            👥 出场人物（可多选）：
-          </label>
-          <div style="display:flex;flex-wrap:wrap;gap:5px" id="ct_peer_box">
-            ${contacts.map(c => `
-              <span class="chip ${selectedPeers.includes(c.name) ? 'on' : ''}" data-ct-peer="${esc(c.name)}" style="cursor:pointer">
-                ${esc(c.name)}
-              </span>
-            `).join('')}
-          </div>
-          <div class="hint" style="font-size:10.5px;margin-top:4px" id="ct_peer_hint">
-            已选出场角色：<b style="color:var(--cyan)">${selectedPeers.join('、')}</b>
-          </div>
-        </div>
-
-        <!-- 时间点（独立场景模式） -->
-        ${renderSceneTimePicker(draft)}
-
-        <!-- 选风格 -->
-        <div class="field" style="margin-bottom:10px">
-          <label style="font-size:11.5px;font-weight:700;color:var(--text);margin-bottom:5px;display:block">
-            🎭 剧场基调：
-          </label>
-          <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px" id="ct_style_box">
-            ${STYLES.map(st => `
-              <div class="card ${selectedStyle === st.k ? 'on' : ''}" data-ct-style="${st.k}" style="padding:8px;margin:0;cursor:pointer;border:1.5px solid ${selectedStyle === st.k ? 'var(--gold)' : 'var(--line)'};background:var(--panel2)">
-                <div style="font-size:12px;font-weight:700;color:var(--text)">${st.n}</div>
-                <div style="font-size:10px;color:var(--muted);margin-top:2px;line-height:1.3">${st.desc}</div>
+        <section class="dt-wiz-step ${wizOpen === 'basic' ? 'is-open' : ''} ${wiz.basic ? 'is-done' : ''}" data-wiz-step="basic">
+          ${wizHead('basic','01','🎬','剧目与人选','剧本名称 · 出场人物')}
+          <div class="dt-wiz-body"><div class="dt-wiz-inner">
+            <div class="card" style="padding:12px;margin-bottom:9px">
+              <div class="eyebrow">TITLE · 剧目名称</div>
+              <input id="ct_custom_title" class="inp" placeholder="例如：暴雨夜的未接电缆（留空则自动生成）" style="font-size:13px;font-weight:700">
+            </div>
+            <div class="card" style="padding:12px;margin-bottom:9px">
+              <div class="eyebrow">CAST · 出场人物（可多选）</div>
+              <div style="display:flex;flex-wrap:wrap;gap:5px" id="ct_peer_box">
+                ${contacts.map(c => `<span class="chip ${selectedPeers.includes(c.name) ? 'on' : ''}" data-ct-peer="${esc(c.name)}" style="cursor:pointer">${esc(c.name)}</span>`).join('')}
               </div>
-            `).join('')}
-          </div>
+              <div class="hint" style="font-size:10.5px;margin-top:6px" id="ct_peer_hint">已选出场角色：<b style="color:var(--cyan)">${selectedPeers.join('、')}</b></div>
+            </div>
+            ${wizDone('basic','下一项：时间锚点')}
+          </div></div>
+        </section>
+
+        <section class="dt-wiz-step ${wizOpen === 'time' ? 'is-open' : ''} ${wiz.time ? 'is-done' : ''}" data-wiz-step="time">
+          ${wizHead('time','02','⏱','时间锚点','跟随主线 · 独立剧情 · 自定义年份')}
+          <div class="dt-wiz-body"><div class="dt-wiz-inner">
+            <div class="card" style="padding:12px;margin-bottom:9px">
+              ${renderSceneTimePicker(draft, { hideLock: true })}
+            </div>
+            ${wizDone('time','下一项：剧场基调')}
+          </div></div>
+        </section>
+
+        <section class="dt-wiz-step ${wizOpen === 'style' ? 'is-open' : ''} ${wiz.style ? 'is-done' : ''}" data-wiz-step="style">
+          ${wizHead('style','03','🎭','剧场基调','选择叙事气质与节奏')}
+          <div class="dt-wiz-body"><div class="dt-wiz-inner">
+            <div class="card" style="padding:12px;margin-bottom:9px">
+              <div class="eyebrow">STYLE · 剧场基调</div>
+              <div style="display:grid;grid-template-columns:1fr 1fr;gap:6px" id="ct_style_box">
+                ${STYLES.map(st => `
+                  <div class="card ${selectedStyle === st.k ? 'on' : ''}" data-ct-style="${st.k}" style="padding:8px;margin:0;cursor:pointer;border:1.5px solid ${selectedStyle === st.k ? 'var(--gold)' : 'var(--line)'};background:var(--panel2)">
+                    <div style="font-size:12px;font-weight:700;color:var(--text)">${st.n}</div>
+                    <div style="font-size:10px;color:var(--muted);margin-top:2px;line-height:1.3">${st.desc}</div>
+                  </div>`).join('')}
+              </div>
+            </div>
+            ${wizDone('style','下一项：情境与幕数')}
+          </div></div>
+        </section>
+
+        <section class="dt-wiz-step ${wizOpen === 'scene' ? 'is-open' : ''} ${wiz.scene ? 'is-done' : ''}" data-wiz-step="scene">
+          ${wizHead('scene','04','📍','情境与幕数','剧情冲突 · 计划总幕数')}
+          <div class="dt-wiz-body"><div class="dt-wiz-inner">
+            <div class="card" style="padding:12px;margin-bottom:9px">
+              <div class="eyebrow">SCENE · 场景背景与剧情冲突</div>
+              <div class="tm-notice">本剧场独立于世界线主线。你写的背景就是最高设定，AI 不会被当前主线剧情拉回。</div>
+              <div style="display:flex;flex-wrap:wrap;gap:4px;margin:7px 0">
+                <button type="button" class="btn ghost sm" data-ct-pre="暴雨深夜，基地大停电，只能靠反应堆微光照明核对旧图纸" style="font-size:10px;padding:3px 7px">🌧 停电夜烛光</button>
+                <button type="button" class="btn ghost sm" data-ct-pre="在某次任务负伤后，在无人的天台避风处撞见他正在偷偷换药" style="font-size:10px;padding:3px 7px">🩹 天台撞见负伤</button>
+                <button type="button" class="btn ghost sm" data-ct-pre="某人未经允许擅自优化了你的战甲代码，结果在测试时搞出了大乌龙" style="font-size:10px;padding:3px 7px">🤖 代码越权测试</button>
+                <button type="button" class="btn ghost sm" data-ct-pre="假装在一场极其无聊的慈善晚宴上彼此不认识，用只有两个人懂的暗号打配合" style="font-size:10px;padding:3px 7px">🥂 晚宴假装陌生</button>
+              </div>
+              <textarea id="ct_scene_desc" class="inp" rows="3" style="font-size:12px;line-height:1.6" placeholder="输入你想推演的任意具体情境、地点、冲突或心照不宣的秘密……">${esc(draft.brief || '')}</textarea>
+            </div>
+            <div class="card" style="padding:10px 12px;margin-bottom:9px">
+              <div class="eyebrow">TURNS · 计划总幕数</div>
+              <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
+                <input type="number" id="ct_turns" class="inp" min="1" step="1" inputmode="numeric" value="5" aria-describedby="ct_turns_hint" placeholder="1"
+                  style="flex:0 0 84px;width:84px;padding:8px 6px;text-align:center;font-family:var(--font-mono);font-size:var(--fs-lg);font-weight:700;color:var(--gold)">
+                <span style="font-size:var(--fs-xs);color:var(--muted)">幕</span>
+              </div>
+              <div id="ct_turns_hint" class="hint" style="margin-top:4px">填多少就在多少幕自动收束大结局（1 幕 = 开场 + 大结局）</div>
+            </div>
+            ${wizDone('scene','完成并返回清单顶部')}
+          </div></div>
+        </section>
+
+        <div class="dt-start-bar" style="position:sticky;bottom:0;z-index:5;display:flex;gap:8px;padding:10px 0 2px;margin-top:4px;background:linear-gradient(180deg,transparent,var(--bg) 32%)">
+          <button class="btn gold dt-start-cta ${allReady ? 'is-ready' : ''}" id="ct_start_btn" style="flex:1;font-weight:700;background:linear-gradient(135deg,#ffd9a0,#ff9e6d);color:#2b1808;border:none;box-shadow:0 8px 22px rgba(255,158,109,.35),inset 0 1px 0 rgba(255,255,255,.55);border-radius:12px">${allReady ? '▶ 立即开启新剧场' : '▶ 填写完成后开启'}</button>
         </div>
-
-        <!-- 剧情情境 -->
-        <div class="field" style="margin-bottom:12px">
-          <label style="font-size:11.5px;font-weight:700;color:var(--text);margin-bottom:5px;display:block">
-            📍 场景背景与剧情冲突（可自定义或点选灵感）：
-          </label>
-          <div class="tm-notice">本剧场独立于世界线主线。你写的背景就是最高设定，AI 不会被当前主线剧情拉回。</div>
-          <div style="display:flex;flex-wrap:wrap;gap:4px;margin-bottom:6px">
-            <button type="button" class="btn ghost sm" data-ct-pre="暴雨深夜，基地大停电，只能靠反应堆微光照明核对旧图纸" style="font-size:10px;padding:3px 7px">🌧 停电夜烛光</button>
-            <button type="button" class="btn ghost sm" data-ct-pre="在某次任务负伤后，在无人的天台避风处撞见他正在偷偷换药" style="font-size:10px;padding:3px 7px">🩹 天台撞见负伤</button>
-            <button type="button" class="btn ghost sm" data-ct-pre="某人未经允许擅自优化了你的战甲代码，结果在测试时搞出了大乌龙" style="font-size:10px;padding:3px 7px">🤖 代码越权测试</button>
-            <button type="button" class="btn ghost sm" data-ct-pre="假装在一场极其无聊的慈善晚宴上彼此不认识，用只有两个人懂的暗号打配合" style="font-size:10px;padding:3px 7px">🥂 晚宴假装陌生</button>
-          </div>
-          <textarea id="ct_scene_desc" class="inp" rows="3" style="font-size:12px;line-height:1.6" placeholder="输入你想推演的任意具体情境、地点、冲突或心照不宣的秘密……">${esc(draft.brief || '')}</textarea>
-        </div>
-
-        <!-- 计划总幕数：任意正整数 -->
-        <div class="field" style="margin-bottom:14px;background:var(--panel2);padding:10px 12px;border-radius:10px;border:1px solid var(--line)">
-          <label for="ct_turns" style="font-size:11.5px;font-weight:700;color:var(--text);margin:0">⏳ 计划总幕数</label>
-          <div style="display:flex;align-items:center;gap:8px;margin-top:6px">
-            <input type="number" id="ct_turns" class="inp" min="1" step="1" inputmode="numeric" value="5" aria-describedby="ct_turns_hint" placeholder="1"
-              style="flex:0 0 84px;width:84px;padding:8px 6px;text-align:center;font-family:var(--font-mono);font-size:var(--fs-lg);font-weight:700;color:var(--gold)">
-            <span style="font-size:var(--fs-xs);color:var(--muted)">幕</span>
-          </div>
-          <div id="ct_turns_hint" class="hint" style="margin-top:4px">填多少就在多少幕自动收束大结局（1 幕 = 开场 + 大结局）</div>
-        </div>
-      </div>
-
-      <div style="display:flex;gap:8px;margin-top:10px">
-        <button class="btn gold sm" id="ct_start_btn" style="flex:1;font-weight:700">🎬 立即开启新剧场</button>
-        <button class="btn ghost sm" data-close style="flex:0 0 65px">取消</button>
-      </div>
-    `);
-
+      </div>`;
+    // 向导已内嵌渲染到 appBody：容器直接指向 v（保留原有 d.* 绑定写法，零改动业务逻辑）
+    const d = v;
     // 绑定共用时间点选择器（草稿变更实时回写到 self._ctSceneDraft）
     bindSceneTimePicker(d, draft, () => { self._ctSceneDraft = draft; });
     const ctDesc = d.querySelector('#ct_scene_desc');
@@ -27763,6 +28949,9 @@ apps.theater = {
     const startBtn = d.querySelector('#ct_start_btn');
     const tmLockBtn = d.querySelector('#tm_lock_btn');
     const doStart = async () => {
+      const reqSteps=['basic','time','style','scene'];
+      const miss=reqSteps.find(k=>!wiz[k]);
+      if(miss){ toast('请先完成「'+({basic:'剧目与人选',time:'时间锚点',style:'剧场基调',scene:'情境与幕数'}[miss])+'」'); self._ctStepOpen=miss; syncOpen(); const ms=v.querySelector('[data-wiz-step="'+miss+'"]'); if(ms)ms.scrollIntoView({behavior:'smooth',block:'center'}); return; }
       // 幕数：任意正整数，非法输入不静默回退，就地给出校验态
       const raw = String(d.querySelector('#ct_turns').value || '').trim();
       const n = Number(raw);
@@ -27877,7 +29066,7 @@ D. [必须是玩家第一人称行动/对话]
           sceneBrief
         }, 'new');
 
-        d.remove();
+        self._view='main';
         self.cur = questId;
         toast(`🎉 剧场${questTitle}已创作就绪！`);
         const hostBody = document.getElementById('appBody') || v;
@@ -27894,9 +29083,62 @@ D. [必须是玩家第一人称行动/对话]
       draft.locked = true;
       draft.lockedAt = Date.now();
       self._ctSceneDraft = draft;
-      doStart();
+      _ctMark('time', true);
+      self._ctStepOpen='style'; syncOpen();
+      const ns=v.querySelector('[data-wiz-step="style"]'); if(ns)ns.scrollIntoView({behavior:'smooth',block:'center'});
     };
+
+    // 分步向导：展开/收起 + 完成本项 + 进度（与约饭 setup 一致的交互）
+    const wizOrder = ['basic','time','style','scene'];
+    const syncOpen = () => {
+      v.querySelectorAll('.dt-wiz-step').forEach(sec => {
+        const on = sec.dataset.wizStep === self._ctStepOpen;
+        sec.classList.toggle('is-open', on);
+        const h = sec.querySelector('.dt-wiz-head');
+        if (h) h.setAttribute('aria-expanded', on ? 'true' : 'false');
+      });
+    };
+    const _ctMark = (key, done) => {
+      wiz[key] = !!done;
+      const sec = v.querySelector('[data-wiz-step="'+key+'"]');
+      if (sec) {
+        sec.classList.toggle('is-done', !!done);
+        const badge = sec.querySelector('.dt-wiz-badge');
+        if (badge) { badge.textContent = done ? '✓ 已填写' : '待填写'; badge.classList.toggle('ok', !!done); }
+      }
+      const n = wizOrder.filter(k => wiz[k]).length;
+      const bar = v.querySelector('#ct_wiz_bar'); if (bar) bar.style.width = Math.round(n / wizOrder.length * 100) + '%';
+      const cnt = v.querySelector('#ct_wiz_count'); if (cnt) cnt.textContent = String(n);
+      const start = v.querySelector('#ct_start_btn');
+      if (start) {
+        const ready = n === wizOrder.length;
+        start.classList.toggle('is-ready', ready);
+        start.textContent = ready ? '▶ 立即开启新剧场' : '▶ 填写完成后开启';
+      }
+    };
+    v.querySelectorAll('[data-wiz-toggle]').forEach(head => {
+      head.onclick = () => {
+        const key = head.dataset.wizToggle;
+        self._ctStepOpen = (self._ctStepOpen === key) ? null : key;
+        syncOpen();
+      };
+    });
+    v.querySelectorAll('[data-wiz-ok]').forEach(btn => {
+      btn.onclick = () => {
+        const key = btn.dataset.wizOk;
+        if (key === 'basic' && !selectedPeers.length) { toast('请至少保留一位出场人物'); return; }
+        _ctMark(key, true);
+        const sec = v.querySelector('[data-wiz-step="'+key+'"]');
+        if (sec) { sec.classList.add('just-done'); setTimeout(() => sec.classList.remove('just-done'), 900); }
+        const next = wizOrder[wizOrder.indexOf(key) + 1];
+        if (next) { self._ctStepOpen = next; syncOpen(); const ns = v.querySelector('[data-wiz-step="'+next+'"]'); if (ns) ns.scrollIntoView({ behavior:'smooth', block:'center' }); }
+        else { const top = v.querySelector('.dt-wiz-top'); if (top) top.scrollIntoView({ behavior:'smooth', block:'start' }); }
+      };
+    });
+    _ctMark('basic', wiz.basic); _ctMark('time', wiz.time); _ctMark('style', wiz.style); _ctMark('scene', wiz.scene);
   },
+
+  openCustomTheaterModal(v) { return this.renderCustomWizard(v); },
 
   // 2. 剧场推演主界面：带“上一幕 / 重置本幕 / 存读档 / 回忆”四合一控制条
   async renderQuest(v) {
@@ -28434,6 +29676,7 @@ ${pacingInstruction}
   },
 
   onBack() {
+    if (this._view === 'custom') { this._view='landing'; Promise.resolve(this.render($('#appBody'))).catch(e=>showErr('E-RENDER-001',{err:e})); return true; }
     const s = store.get('theaterSession', null);
     if (this.cur && (s && !s.ended)) {
       this.cur = null;
@@ -28442,6 +29685,13 @@ ${pacingInstruction}
     }
     if (this.cur) {
       this.cur = null;
+      Promise.resolve(this.render($('#appBody'))).catch(e => showErr('E-RENDER-001', { err: e }));
+      return true;
+    }
+    // v12.8：从分类入口进入的主界面，返回键回到复合分类开屏
+    if (this._view === 'main') {
+      this._view = 'landing';
+      this._section = null;
       Promise.resolve(this.render($('#appBody'))).catch(e => showErr('E-RENDER-001', { err: e }));
       return true;
     }
@@ -29736,10 +30986,39 @@ function siValuation(){
 apps.academy={
   title:'斯塔克工业',
   tab:'overview',
-  _view:'list',
+  _view:'landing',
+  _group:null,
+  // v12.0 复合分类开屏：四入口，各入口只呈现对应业务板块
+  renderLanding(v){
+    const self=this;
+    renderCompositeLanding(v,{
+      kicker:'STARK INDUSTRIES · ENTRY',
+      sub:'选择一个业务板块，进入你的斯塔克工业日常',
+      cards:[
+        { id:'si_land_overview', icon:'🏢', eyebrow:'OVERVIEW', title:'公司总览', desc:'股价估值 · 六大部门 · 本期概况', tone:'new', onClick:()=>self.enterGroup(v,'overview') },
+        { id:'si_land_agenda', icon:'📋', eyebrow:'AGENDA', title:'议程与答辩', desc:'多轮议程推进 · 技术答辩评审', tone:'hist', onClick:()=>self.enterGroup(v,'agenda') },
+        { id:'si_land_archive', icon:'🗄', eyebrow:'ARCHIVE', title:'部门与档案', desc:'部门简报 · 会议纪要 · 季度复盘', tone:'new', onClick:()=>self.enterGroup(v,'archive') },
+        { id:'si_land_exec', icon:'👑', eyebrow:'EXECUTIVE', title:'总裁办公室', desc:'报销审批 · 董事局 · 公关终审 · 行政令', tone:'hist', onClick:()=>self.enterGroup(v,'exec') }
+      ],
+      rail:['总览','议程','档案','决策'],
+      foot:'经营数据独立保存 · 身份可在页内自由切换'
+    });
+  },
+  enterGroup(v,group){
+    const self=this, a=siData();
+    const wantCeo=(group==='exec');
+    if((a.role==='ceo')!==wantCeo){ a.role=wantCeo?'ceo':'worker'; siSaveData(a); }
+    self._view='main';
+    self._group=group;
+    const first={overview:'overview',agenda:'agenda',archive:'dept',exec:'ceo_bills'}[group]||'overview';
+    self.tab=first;
+    Promise.resolve(self.render(v)).catch(e=>showErr('E-RENDER-001',{err:e}));
+    setTimeout(()=>{const b=v.querySelector('.si-group-bar');if(b)b.scrollIntoView({behavior:'smooth',block:'start'});},60);
+  },
   render(v){
     const self=this;
     $('#actBtn').style.display='none';
+    if(this._view==='landing'){ this.renderLanding(v); return; }
     const f=flags(), a=siData();
     const p=store.profile()||{};
     const isCeo = a.role === 'ceo';
@@ -29799,13 +31078,29 @@ apps.academy={
     v.querySelector('#si_switch_role').onclick=()=>{
       a.role = isCeo ? 'worker' : 'ceo';
       self.tab = isCeo ? 'overview' : 'ceo_bills';
-      self._view = 'list';
+      self._view = 'main';
+      self._group = isCeo ? 'overview' : 'exec';
       siSaveData(a);
       toast(`已就任：${isCeo ? '技术顾问（职场人视角）' : '执行总裁 · 执掌斯塔克工业'}`);
       self.render(v);
     };
 
-    v.querySelectorAll('[data-sit]').forEach(b=>b.onclick=()=>{self.tab=b.dataset.sit;self._view='list';self.render(v);});
+    // v12.0 复合分类：按当前分组归置二级导航，并加分类标题条（先渲染全部按钮，绑定完成后裁剪）
+    if(self._group){
+      const GROUP_TABS={overview:['overview'],agenda:['agenda','exam'],archive:['dept','archive','review'],exec:['ceo_bills','ceo_board','ceo_pr','ceo_orders']};
+      const allow=GROUP_TABS[self._group]||[];
+      const pad=v.querySelector('.pad');
+      if(pad){
+        const TITLES={overview:'公司总览',agenda:'议程与答辩',archive:'部门 · 档案 · 复盘',exec:'总裁办公室'};
+        const bar=document.createElement('div');
+        bar.className='si-group-bar';
+        bar.setAttribute('style','display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:0 0 12px;padding:8px 12px;border-left:3px solid var(--gold);background:var(--panel2);border-radius:8px');
+        bar.innerHTML='<span style="font-family:var(--font-mono);font-size:9.5px;letter-spacing:.12em;color:var(--muted)">STARK INDUSTRIES · '+String(self._group).toUpperCase()+'</span><b style="font-family:var(--font-serif);font-size:15px;color:var(--text)">'+(TITLES[self._group]||'')+'</b><small style="font-size:10.5px;color:var(--muted)">本页只呈现该分类下的功能</small>';
+        pad.insertBefore(bar,pad.firstChild);
+      }
+      v.querySelectorAll('[data-sit]').forEach(b=>{ if(allow.indexOf(b.dataset.sit)<0) b.remove(); });
+    }
+    v.querySelectorAll('[data-sit]').forEach(b=>b.onclick=()=>{self.tab=b.dataset.sit;self._view='main';self.render(v);});
     const body=v.querySelector('#si_body');
 
     // 路由分发
@@ -30791,11 +32086,12 @@ D. 换一个角度质疑整份材料的前提`,'story');
   },
 
   onBack(){
-    if(this.tab==='agenda'&&this._view==='story'){this._view='list';Promise.resolve(this.render($('#appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));return true;}
-    if(this.tab!=='overview'&&this.tab!=='ceo_bills'){
-      const isCeo = siData().role === 'ceo';
-      this.tab=isCeo?'ceo_bills':'overview';
-      this._view='list';
+    if(this.tab==='agenda'&&this._view==='story'){this._view='main';Promise.resolve(this.render($('#appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));return true;}
+    // v12.0：分类板块内返回键回到复合分类开屏
+    if(this._view==='main'||this._view==='list'){
+      this._view='landing';
+      this._group=null;
+      this.tab='overview';
       Promise.resolve(this.render($('#appBody'))).catch(e=>showErr('E-RENDER-001',{err:e}));
       return true;
     }
@@ -31936,7 +33232,7 @@ apps.calendar={title:'日历',ym:null,sel:null,render(v){
    draft: {mode:'follow'|'free',year,eraId,customYear,brief,locked,extraHtml}
    ============================================================ */
 function tmEraShort(e){return String((e&&e.name)||'').split('·')[1]?.trim()||(e&&e.name)||'';}
-function renderSceneTimePicker(draft){
+function renderSceneTimePicker(draft, opts){
   draft=draft||defaultSceneDraft();
   const f=flags();
   const year=Number(draft.customYear ?? draft.year)||f.year;
@@ -31977,7 +33273,7 @@ function renderSceneTimePicker(draft){
     <div id="tm_echo" class="tm-echo" role="status" aria-live="polite" data-mode="${mode}"></div>
     ${draft.extraHtml||''}
     <div class="tm-actions">
-      <button type="button" id="tm_lock_btn" class="tm-lock btn">${draft.locked ? '🔒 ' + (draft.lockedLabel || '时间点已锁定') : (draft.lockLabel || '⚡ 锁定时间点并开场')}</button>
+      ${opts && opts.hideLock ? '' : `<button type="button" id="tm_lock_btn" class="tm-lock btn">${draft.locked ? '🔒 ' + (draft.lockedLabel || '时间点已锁定') : (draft.lockLabel || '⚡ 锁定时间点并开场')}</button>`}
       <button type="button" id="tm_follow_btn" class="btn ghost sm" data-synced="${mode==='follow'&&year===f.year&&draft.eraId===f.era.id?'true':'false'}">⟳ 重新同步主线锚点</button>
     </div>
     <div id="tm_live" class="tm-sr" aria-live="polite"></div>
@@ -32272,6 +33568,32 @@ function setDtWordRange(r){
   const max = Math.max(min + 100, Math.min(6000, Math.round(+r.max || min + 400)));
   store.set('dt_words', { min, max, preset: r.preset || 'custom' });
 }
+/* v12.4：约饭文风预设 + 自定义文风（同时用于开场与续幕提示词） */
+const DT_STYLE_PRESETS = [
+  { k:'classic', emoji:'📖', label:'经典叙事', desc:'经典综英美小说质感：克制、有画面感，重人物性格与含蓄张力。' },
+  { k:'cinematic', emoji:'🎬', label:'电影镜头', desc:'镜头剪辑式推进，动作、光线与感官细节密集，场景切换利落。' },
+  { k:'warm', emoji:'☕', label:'温柔日常', desc:'松弛温暖的日常流水，轻声细语与生活细节，节奏舒缓。' },
+  { k:'witty', emoji:'⚡', label:'机锋对白', desc:'对白优先，机锋与幽默密集，人物口吻鲜明，推进轻快。' }
+];
+function dtStyleCfg(){
+  const s = store.get('dt_style', null);
+  if (s && typeof s === 'object') return { preset: s.preset || 'classic', custom: String(s.custom || '') };
+  return { preset:'classic', custom:'' };
+}
+function setDtStyleCfg(p){
+  const s = dtStyleCfg();
+  if (p && Object.prototype.hasOwnProperty.call(p, 'preset')) s.preset = p.preset;
+  if (p && Object.prototype.hasOwnProperty.call(p, 'custom')) s.custom = String(p.custom || '').slice(0, 600);
+  store.set('dt_style', s);
+}
+function dtStylePromptBlock(){
+  const s = dtStyleCfg();
+  const preset = DT_STYLE_PRESETS.find(x => x.k === s.preset);
+  const custom = (s.custom || '').trim();
+  if (!preset && !custom) return '';
+  const base = preset ? preset.desc : '';
+  return `【本场文风偏好】${base}${base && custom ? '；' : ''}${custom ? ('额外遵循玩家自定义文风：' + custom.replace(/[\r\n]+/g, ' ')) : ''}。在不违反人设与对白语言铁律的前提下执行。\n`;
+}
 
 function dtGetAllPlaces() {
   const presets = datePlacesFor();
@@ -32422,7 +33744,7 @@ function dtGetHomeProfile(ownerName) {
 
 apps.dating = {
   title: '约饭',
-  _view: 'setup',
+  _view: 'landing',
   cityKey: 'home',
   homeOwner: 'me',
   spotIdx: 0,
@@ -32524,12 +33846,159 @@ apps.dating = {
 
   onBack() {
     const s = store.get('dateSession', null);
-    if (s && this._view !== 'setup') {
+    // v12.3：新增开屏层。date/result → 复合选项；复合选项 → 开屏；开屏 → 交给系统返回桌面
+    if (s && (this._view === 'date' || this._view === 'result')) {
       this._view = 'setup';
       Promise.resolve(this.render(document.getElementById('appBody'))).catch(e => showErr('E-RENDER-001', { err: e }));
       return true;
     }
+    if (this._view === 'setup') {
+      this._view = 'landing';
+      Promise.resolve(this.render(document.getElementById('appBody'))).catch(e => showErr('E-RENDER-001', { err: e }));
+      return true;
+    }
     return false;
+  },
+
+  // ====== v12.3 开屏：新约饭 / 历史约饭回顾 ======
+  renderLanding(v) {
+    const self = this;
+    const session = self._safeSession(store.get('dateSession', null));
+    $('#actBtn').style.display = 'none';
+    v.innerHTML = `
+      <div class="dt-land">
+        <div class="dt-land-hero">
+          <svg class="dt-land-sketch" viewBox="0 0 160 96" role="img" aria-label="两只酒杯碰杯的手绘线稿">
+            <g class="dt-sk-table">
+              <ellipse class="dt-sk-shadow" cx="80" cy="92" rx="52" ry="3"/>
+              <path class="dt-sk-line" pathLength="1" d="M26 72 C52 70 78 72 104 70 C118 69 126 71 134 72"/>
+              <path class="dt-sk-line dt-sk-table-edge" pathLength="1" d="M29 75 C55 78 79 79 103 78 C117 77 125 75 131 74"/>
+              <path class="dt-sk-line" pathLength="1" d="M26 72 L29 75 M134 72 L131 74 M45 78 L41 91 M115 78 L119 91"/>
+              <path class="dt-sk-line dt-sk-table-ref" pathLength="1" d="M36 74 C58 76 80 77 103 76 C115 75 123 74 128 73"/>
+              <path class="dt-sk-line dt-sk-runner" pathLength="1" d="M38 72 L36 78 M122 72 L124 78"/>
+              <ellipse class="dt-sk-plate" cx="30" cy="74" rx="9" ry="2.6"/>
+              <ellipse class="dt-sk-plate" cx="130" cy="74" rx="9" ry="2.6"/>
+            </g>
+            <g class="dt-sk-glass dt-sk-glass-l">
+              <path class="dt-sk-fill" d="M47 26 C46 39 51 47 58 47 C65 47 70 39 69 26 Z"/>
+              <path class="dt-sk-liquid" d="M49 37 Q58 40 67 36 C66 44 62 49 58 49 C54 49 50 44 49 37 Z"/>
+              <path class="dt-sk-line" pathLength="1" d="M47 26 C46 39 51 47 58 47 C65 47 70 39 69 26"/>
+              <path class="dt-sk-line" pathLength="1" d="M58 47 L58 64"/>
+              <ellipse class="dt-sk-base" cx="58" cy="66" rx="9" ry="2.2"/>
+              <path class="dt-sk-glass-ref" pathLength="1" d="M51 69 Q58 71 65 69"/>
+              <ellipse class="dt-sk-line dt-sk-rim" pathLength="1" cx="58" cy="26" rx="11" ry="2.6"/>
+              <path class="dt-sk-refract" pathLength="1" d="M50 30 C50 39 53 44 57 45"/>
+              <path class="dt-sk-shine" pathLength="1" d="M49 29 C49 36 51 40 53 43"/>
+              <path class="dt-sk-line dt-sk-wave" pathLength="1" d="M50 36 Q58 39 66 35"/>
+              <circle class="dt-sk-bubble" cx="55" cy="43" r="1"/>
+              <circle class="dt-sk-bubble" cx="61" cy="45" r=".75"/>
+            </g>
+            <g class="dt-sk-glass dt-sk-glass-r">
+              <path class="dt-sk-fill" d="M91 26 C92 39 96 47 103 47 C110 47 113 39 112 26 Z"/>
+              <path class="dt-sk-liquid" d="M93 36 Q102 40 110 35 C109 44 106 49 102 49 C98 49 94 44 93 36 Z"/>
+              <path class="dt-sk-line" pathLength="1" d="M91 26 C92 39 96 47 103 47 C110 47 113 39 112 26"/>
+              <path class="dt-sk-line" pathLength="1" d="M103 47 L102 64"/>
+              <ellipse class="dt-sk-base" cx="102" cy="66" rx="9" ry="2.2"/>
+              <path class="dt-sk-glass-ref" pathLength="1" d="M95 69 Q102 71 109 69"/>
+              <ellipse class="dt-sk-line dt-sk-rim" pathLength="1" cx="102" cy="26" rx="11" ry="2.6"/>
+              <path class="dt-sk-refract" pathLength="1" d="M94 30 C94 39 97 44 101 45"/>
+              <path class="dt-sk-shine" pathLength="1" d="M93 29 C93 36 95 40 97 43"/>
+              <path class="dt-sk-line dt-sk-wave" pathLength="1" d="M94 35 Q102 39 110 36"/>
+              <circle class="dt-sk-bubble" cx="99" cy="43" r="1"/>
+              <circle class="dt-sk-bubble" cx="105" cy="45" r=".75"/>
+            </g>
+            <g class="dt-sk-spark">
+              <path class="dt-sk-line" pathLength="1" d="M80 12 L82 21 L90 23 L82 25 L80 33 L78 25 L70 23 L78 21 Z"/>
+              <path class="dt-sk-line dt-sk-spark-mini" pathLength="1" d="M118 14 L118 20 M115 17 L121 17"/>
+            </g>
+          </svg>
+          <div class="dt-land-kicker">SOCIAL PROTOCOL · 01</div>
+          <div class="dt-land-sub">与重要的人，共赴一场恰逢其时的相聚</div>
+          <div class="dt-land-rule"></div>
+        </div>
+
+        ${session ? `
+        <button type="button" class="dt-land-resume" id="dt_land_resume">
+          <span class="dt-land-resume-ico">▶</span>
+          <span class="dt-land-resume-txt"><b>继续未完成的约饭</b><small>${esc(session.place || '')} · ${esc(session.spot || '')} · 第 ${session.turn || 1} 幕</small></span>
+          <span class="dt-land-resume-go">›</span>
+        </button>` : ''}
+
+        <button type="button" class="dt-land-card dt-land-card--new" id="dt_land_new">
+          <span class="dt-land-card-shine"></span>
+          <span class="dt-land-card-ico">✦</span>
+          <span class="dt-land-card-body">
+            <span class="dt-land-card-eyebrow">NEW DATE</span>
+            <span class="dt-land-card-title">新约饭</span>
+            <span class="dt-land-card-desc">设定时间 · 地点 · 同行人</span>
+          </span>
+          <span class="dt-land-card-arrow">→</span>
+        </button>
+
+        <button type="button" class="dt-land-card dt-land-card--hist" id="dt_land_hist">
+          <span class="dt-land-card-shine"></span>
+          <span class="dt-land-card-ico">◷</span>
+          <span class="dt-land-card-body">
+            <span class="dt-land-card-eyebrow">ARCHIVE</span>
+            <span class="dt-land-card-title">历史约饭回顾</span>
+            <span class="dt-land-card-desc">翻看每一次相聚的全过程</span>
+          </span>
+          <span class="dt-land-card-arrow">→</span>
+        </button>
+
+        <div class="dt-land-rail" aria-hidden="true">
+          <span class="dt-land-rail-node"><i>01</i><b>时间</b></span>
+          <span class="dt-land-rail-line"></span>
+          <span class="dt-land-rail-node"><i>02</i><b>地点</b></span>
+          <span class="dt-land-rail-line"></span>
+          <span class="dt-land-rail-node"><i>03</i><b>同行</b></span>
+        </div>
+
+        <div class="dt-land-foot">所有相聚都由你亲手安排 · 记录仅保存在本机</div>
+      </div>`;
+
+    v.querySelector('#dt_land_new').onclick = () => {
+      self._view = 'setup';
+      self._dtWizard = self._dtWizard || { time: false, place: false, people: false, extra: false };
+      self._dtStepOpen = null;
+      self.render(v);
+      const top = v.querySelector('.dt-wiz-top');
+      if (top) top.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    const histBtn = v.querySelector('#dt_land_hist');
+    if (histBtn) histBtn.onclick = () => self.openHistoryModal(v);
+    const resumeBtn = v.querySelector('#dt_land_resume');
+    if (resumeBtn) resumeBtn.onclick = () => { self._view = 'date'; self.renderDate(v, session); };
+  },
+
+  // 复合选项：某一栏完成后的状态刷新（只动标记，不重排 DOM，保证动效不被打断）
+  _dtStepMark(v, key, done) {
+    const self = this;
+    self._dtWizard = self._dtWizard || { time: false, place: false, people: false, extra: false };
+    self._dtWizard[key] = !!done;
+    const sec = v.querySelector(`[data-wiz-step="${key}"]`);
+    if (sec) {
+      sec.classList.toggle('is-done', !!done);
+      const badge = sec.querySelector('.dt-wiz-badge');
+      if (badge) badge.textContent = done ? '✓ 已填写' : '待填写';
+    }
+    self._dtUpdateProgress(v);
+  },
+
+  _dtUpdateProgress(v) {
+    const self = this;
+    const w = self._dtWizard || {};
+    const req = ['time', 'place', 'people'];
+    const n = req.filter(k => w[k]).length;
+    const bar = v.querySelector('#dt_wiz_bar');
+    if (bar) bar.style.width = Math.round(n / req.length * 100) + '%';
+    const cnt = v.querySelector('#dt_wiz_count');
+    if (cnt) cnt.textContent = String(n);
+    const start = v.querySelector('#dt_start_btn');
+    if (start) {
+      start.classList.toggle('is-ready', n === req.length);
+      start.textContent = n === req.length ? '▶ 开始约饭' : '▶ 填写完成后开始';
+    }
   },
 
   render(v) {
@@ -32577,6 +34046,10 @@ apps.dating = {
     $('#actBtn').style.display = 'none';
 
     // 路由分发
+    if (this._view === 'landing') {
+      this.renderLanding(v);
+      return;
+    }
     if (this._view === 'date' && session) {
       this.renderDate(v, session);
       return;
@@ -32608,6 +34081,20 @@ apps.dating = {
     const curSpot = displaySpots[self.spotIdx] || displaySpots[0] || { name: '舒适一角', emoji: '🛋️' };
     const names = activeNames().filter(n => !isAI(n));
     const wr = dtWordRange();
+
+    // v12.3 复合选项向导：状态存实例，重渲染不丢失
+    const wiz = self._dtWizard || (self._dtWizard = { time: false, place: false, people: false, extra: false });
+    const wizOpen = self._dtStepOpen;
+    const wizHead = (key, num, ico, title, sub) => `
+      <button type="button" class="dt-wiz-head" data-wiz-toggle="${key}" aria-expanded="${wizOpen === key}">
+        <span class="dt-wiz-num">${num}</span>
+        <span class="dt-wiz-ico">${ico}</span>
+        <span class="dt-wiz-meta"><b>${title}</b><small>${sub}</small></span>
+        <span class="dt-wiz-badge ${wiz[key] ? 'ok' : ''}">${wiz[key] ? '✓ 已填写' : '待填写'}</span>
+        <span class="dt-wiz-chev">⌄</span>
+      </button>`;
+    const wizDone = (key, label) => `
+      <button type="button" class="dt-wiz-ok" data-wiz-ok="${key}">${wiz[key] ? '✓ 已填写 · 点击重新编辑' : '✓ 完成本项 · ' + label}</button>`;
 
     v.innerHTML = `
       <style>
@@ -32732,11 +34219,36 @@ apps.dating = {
               <button class="btn ghost sm" id="dt_live_drop" style="flex:0 0 86px;color:var(--red)">放弃本场</button>
             </div>
           </div>` : ''}
-        <!-- v10.2：时间与背景 / 场景配置合并为同一栏目 · 单栏流式 · 毛玻璃多色系 -->
+
+        <!-- v12.3 复合选项向导头 -->
+        <div class="dt-wiz-top">
+          <div class="dt-wiz-top-row">
+            <div>
+              <div class="dt-wiz-kicker">NEW DATE · SETUP</div>
+              <div class="dt-wiz-title">安排这一场相聚</div>
+              <div class="dt-wiz-sub">逐项填写，全部完成后即可开始约饭</div>
+            </div>
+            <div class="dt-wiz-count"><b id="dt_wiz_count">0</b><span> / 3</span></div>
+          </div>
+          <div class="dt-wiz-bar"><i id="dt_wiz_bar" style="width:0%"></i></div>
+        </div>
+
+        <!-- 步骤 1 · 时间节点 -->
+        <section class="dt-wiz-step ${wizOpen === 'time' ? 'is-open' : ''} ${wiz.time ? 'is-done' : ''}" data-wiz-step="time">
+          ${wizHead('time', '01', '⏱', '时间节点', '年份 · 日期 · 专属背景')}
+          <div class="dt-wiz-body"><div class="dt-wiz-inner">
         <div class="dt-glass dt-g-cyan dt-time-wrap">
           <div class="dt-sec-head"><span>⏱</span><span>时间与背景 · 日期</span></div>
           ${dtSceneHtml}
         </div>
+          ${wizDone('time', '下一项：约会地点')}
+          </div></div>
+        </section>
+
+        <!-- 步骤 2 · 约会地点 -->
+        <section class="dt-wiz-step ${wizOpen === 'place' ? 'is-open' : ''} ${wiz.place ? 'is-done' : ''}" data-wiz-step="place">
+          ${wizHead('place', '02', '📍', '约会地点', '城市 · 聚落 · 具体场所')}
+          <div class="dt-wiz-body"><div class="dt-wiz-inner">
 
         <!-- 城市选择 -->
         <div class="dt-glass dt-g-violet">
@@ -32794,6 +34306,14 @@ apps.dating = {
             当前选中场所：<b>${esc(curSpot ? curSpot.name : '')}</b>
           </div>
         </div>
+          ${wizDone('place', '下一项：同行伙伴')}
+          </div></div>
+        </section>
+
+        <!-- 步骤 3 · 同行伙伴 -->
+        <section class="dt-wiz-step ${wizOpen === 'people' ? 'is-open' : ''} ${wiz.people ? 'is-done' : ''}" data-wiz-step="people">
+          ${wizHead('people', '03', '👥', '同行伙伴', '至少选择一位同行人')}
+          <div class="dt-wiz-body"><div class="dt-wiz-inner">
 
         <!-- 邀约伙伴 -->
         <div class="dt-glass dt-g-rose" id="dt_peer_card">
@@ -32809,7 +34329,30 @@ apps.dating = {
             已选同行人：<b>${esc(self.people.join('、') || '（请至少选择一位）')}</b>
           </div>
         </div>
+          ${wizDone('people', '下一项：更多设置')}
+          </div></div>
+        </section>
 
+        <!-- 步骤 4 · 更多设置（选填） -->
+        <section class="dt-wiz-step dt-wiz-optional ${wizOpen === 'extra' ? 'is-open' : ''} ${wiz.extra ? 'is-done' : ''}" data-wiz-step="extra">
+          ${wizHead('extra', '04', '⚙️', '更多设置', '文风 · 字数 · 约会偏好（选填）')}
+          <div class="dt-wiz-body"><div class="dt-wiz-inner">
+        <details class="dt-advanced">
+          <summary class="dt-adv-sum"><span>⚙️ 更多设置</span><span class="dt-adv-sub">文风 · 字数 · 约会偏好</span></summary>
+          <div class="dt-adv-body">
+        <!-- v12.4 文风预设 + 自定义文风 -->
+        <div class="dt-glass dt-g-violet" id="dt_style_card">
+          <div class="dt-sec-head"><span>✒️</span><span>文风预设</span></div>
+          <div class="dt-style-chips">
+            ${DT_STYLE_PRESETS.map(ps => `
+              <button type="button" class="dt-style-chip ${dtStyleCfg().preset === ps.k ? 'on' : ''}" data-dt-style="${ps.k}" title="${esc(ps.desc)}">
+                <b>${ps.emoji} ${ps.label}</b><small>${esc(ps.desc)}</small>
+              </button>`).join('')}
+          </div>
+          <div style="font-size:10.5px;font-weight:700;color:var(--muted);margin-top:10px">✏️ 自定义文风（与预设叠加，可留空）</div>
+          <textarea id="dt_style_custom" class="dt-style-custom" maxlength="600" placeholder="例如：短句、留白多、少用比喻；托尼的台词带一点自嘲的机锋……">${esc(dtStyleCfg().custom)}</textarea>
+          <div class="hint" id="dt_style_echo" style="font-size:10px;margin-top:5px;line-height:1.55">当前生效：${esc((DT_STYLE_PRESETS.find(x => x.k === dtStyleCfg().preset) || {}).label || '经典叙事')}${dtStyleCfg().custom ? ' + 自定义文风' : ''}</div>
+        </div>
         <!-- v10.2 输出字数区间（预设 / 自定义） -->
         <div class="dt-glass dt-g-gold" id="dt_word_card">
           <div class="dt-sec-head"><span>✍️</span><span>输出字数区间</span></div>
@@ -32859,16 +34402,62 @@ apps.dating = {
           </div>
           <input type="range" id="dt_pap_slider" min="0" max="100" step="5" value="${store.get('dt_paparazzi_chance',30)}" style="width:100%;accent-color:var(--gold)">
         </div>
+          </div>
+        </details>
+          ${wizDone('extra', '回到清单顶部')}
+          </div></div>
+        </section>
 
-        <!-- 启动按键 -->
-        <div class="row" style="gap: 8px; margin-bottom: 12px">
-          <button class="btn gold" id="dt_start_btn" style="flex: 1; font-weight: 700">▶ 开始这场约会</button>
-          <button class="btn ghost sm" id="dt_hist_btn" style="flex: 0 0 85px">📜 约饭记录</button>
+        <!-- v12.3 启动键：sticky 常驻，全部填写完成后点亮 -->
+        <div class="dt-start-bar">
+          <button class="btn gold dt-start-cta ${['time', 'place', 'people'].every(k => wiz[k]) ? 'is-ready' : ''}" id="dt_start_btn" style="flex: 1; font-weight: 700">${['time', 'place', 'people'].every(k => wiz[k]) ? '▶ 开始约饭' : '▶ 填写完成后开始'}</button>
         </div>
       </div>
     `;
 
-    bindSceneTimePicker(v, dtDraft, () => { self._dtSceneDraft = dtDraft; });
+    bindSceneTimePicker(v, dtDraft, () => { self._dtSceneDraft = dtDraft; wiz.time = true; self._dtStepMark(v, 'time', true); });
+
+    // v12.3 向导：展开/收起 + 完成本项（直接改类，保留高度过渡动效）
+    const wizOrder = ['time', 'place', 'people', 'extra'];
+    const syncOpen = () => {
+      v.querySelectorAll('.dt-wiz-step').forEach(sec => {
+        const on = sec.dataset.wizStep === self._dtStepOpen;
+        sec.classList.toggle('is-open', on);
+        const h = sec.querySelector('.dt-wiz-head');
+        if (h) h.setAttribute('aria-expanded', on ? 'true' : 'false');
+      });
+    };
+    v.querySelectorAll('[data-wiz-toggle]').forEach(head => {
+      head.onclick = () => {
+        const key = head.dataset.wizToggle;
+        self._dtStepOpen = (self._dtStepOpen === key) ? null : key;
+        syncOpen();
+      };
+    });
+    v.querySelectorAll('[data-wiz-ok]').forEach(btn => {
+      btn.onclick = () => {
+        const key = btn.dataset.wizOk;
+        if (key === 'people' && !self.people.length) {
+          toast('请先勾选至少一位同行伙伴');
+          self._dtStepOpen = 'people'; syncOpen();
+          const pc = v.querySelector('#dt_peer_card');
+          if (pc) { pc.classList.remove('dt-peer-pulse'); void pc.offsetWidth; pc.classList.add('dt-peer-pulse'); }
+          return;
+        }
+        self._dtStepMark(v, key, true);
+        const sec = v.querySelector(`[data-wiz-step="${key}"]`);
+        if (sec) { sec.classList.add('just-done'); setTimeout(() => sec.classList.remove('just-done'), 900); }
+        const next = wizOrder[wizOrder.indexOf(key) + 1];
+        if (next) { self._dtStepOpen = next; syncOpen();
+          const ns = v.querySelector(`[data-wiz-step="${next}"]`);
+          if (ns) ns.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        } else {
+          const top = v.querySelector('.dt-wiz-top');
+          if (top) top.scrollIntoView({ behavior: 'smooth', block: 'start' });
+        }
+      };
+    });
+    self._dtUpdateProgress(v);
 
     // v10.2：具体日期（月/日）选择 —— 草稿保存在实例上，重渲染不丢失
     const dtMonthSel = v.querySelector('#dt_month');
@@ -32878,12 +34467,32 @@ apps.dating = {
       if (!dtDraft.month) dtDraft.day = null;
       else if (dtDraft.day && dtDraft.day > dtDaysInMonth(dtDraft.month, Number(dtDraft.customYear) || Number(dtDraft.year) || f.year)) dtDraft.day = null;
       self._dtSceneDraft = dtDraft;
+      wiz.time = true;
       self.render(v);
     };
     if (dtDaySel) dtDaySel.onchange = () => {
       dtDraft.day = Number(dtDaySel.value) || null;
       self._dtSceneDraft = dtDraft;
+      wiz.time = true;
       self.render(v);
+    };
+
+    // v12.4：文风预设 + 自定义文风（即时落盘，下一幕生成即生效）
+    v.querySelectorAll('[data-dt-style]').forEach(chip => {
+      chip.onclick = () => {
+        setDtStyleCfg({ preset: chip.dataset.dtStyle });
+        v.querySelectorAll('[data-dt-style]').forEach(c => c.classList.toggle('on', c === chip));
+        const echo = v.querySelector('#dt_style_echo');
+        if (echo) echo.textContent = '当前生效：' + (DT_STYLE_PRESETS.find(x => x.k === chip.dataset.dtStyle) || {}).label + (dtStyleCfg().custom ? ' + 自定义文风' : '');
+        wiz.extra = true; self._dtStepMark(v, 'extra', true);
+      };
+    });
+    const styleCustom = v.querySelector('#dt_style_custom');
+    if (styleCustom) styleCustom.onchange = () => {
+      setDtStyleCfg({ custom: styleCustom.value });
+      const echo = v.querySelector('#dt_style_echo');
+      if (echo) echo.textContent = '当前生效：' + ((DT_STYLE_PRESETS.find(x => x.k === dtStyleCfg().preset) || {}).label || '经典叙事') + (dtStyleCfg().custom ? ' + 自定义文风' : '');
+      wiz.extra = true; self._dtStepMark(v, 'extra', true);
     };
 
     // v10.2：输出字数区间（预设 + 自定义）
@@ -32919,10 +34528,14 @@ apps.dating = {
     };
 
     const dtDesc = v.querySelector('#dt_scene_desc');
-    if (dtDesc) dtDesc.oninput = () => { dtDraft.brief = dtDesc.value; self._dtSceneDraft = dtDraft; };
+    if (dtDesc) dtDesc.oninput = () => {
+      dtDraft.brief = dtDesc.value; self._dtSceneDraft = dtDraft;
+      if (dtDesc.value.trim()) { wiz.time = true; self._dtStepMark(v, 'time', true); }
+    };
 
     v.querySelector('#dt_auto_msg_cb').onchange = e => {
       dtSetAutoMsg(e.target.checked);
+      wiz.extra = true; self._dtStepMark(v, 'extra', true);
       toast(e.target.checked ? '已开启约饭后角色主动发短信' : '已关闭约饭后主动消息');
     };
 
@@ -32930,6 +34543,7 @@ const papSlider = v.querySelector('#dt_pap_slider');
 if (papSlider) papSlider.oninput = e => {
   const val = +e.target.value;
   store.set('dt_paparazzi_chance', val);
+  wiz.extra = true; self._dtStepMark(v, 'extra', true);
   const lab = v.querySelector('#dt_pap_val'); if (lab) lab.textContent = val + '%';
 };
 
@@ -32937,6 +34551,7 @@ if (papSlider) papSlider.oninput = e => {
       card.onclick = () => {
         self.cityKey = card.dataset.cityK;
         self.spotIdx = 0;
+        wiz.place = true;
         self.render(v);
       };
     });
@@ -32945,6 +34560,7 @@ if (papSlider) papSlider.oninput = e => {
       btn.onclick = () => {
         self.homeOwner = btn.dataset.setHome;
         self.spotIdx = 0;
+        wiz.place = true;
         self.render(v);
       };
     });
@@ -32952,6 +34568,7 @@ if (papSlider) papSlider.oninput = e => {
     v.querySelectorAll('[data-spot-idx]').forEach(chip => {
       chip.onclick = () => {
         self.spotIdx = +chip.dataset.spotIdx;
+        wiz.place = true;
         self.render(v);
       };
     });
@@ -32964,6 +34581,7 @@ if (papSlider) papSlider.oninput = e => {
           self.homeOwner = 'me';
           self.spotIdx = 0;
         }
+        if (self.people.length) wiz.people = true; else wiz.people = false;
         self.render(v);
       };
     });
@@ -33054,6 +34672,21 @@ if (papSlider) papSlider.oninput = e => {
     };
 
     const startDate = () => {
+      // v12.3：三栏必填全部标记完成后才允许开场，未完成时定位到第一处未完成栏
+      const missing = ['time', 'place', 'people'].filter(k => !wiz[k]);
+      if (missing.length) {
+        const label = { time: '时间节点', place: '约会地点', people: '同行伙伴' }[missing[0]];
+        toast('请先完成：' + label);
+        self._dtStepOpen = missing[0];
+        v.querySelectorAll('.dt-wiz-step').forEach(sec => {
+          const on = sec.dataset.wizStep === self._dtStepOpen;
+          sec.classList.toggle('is-open', on);
+          const h = sec.querySelector('.dt-wiz-head'); if (h) h.setAttribute('aria-expanded', on ? 'true' : 'false');
+        });
+        const ms = v.querySelector(`[data-wiz-step="${missing[0]}"]`);
+        if (ms) ms.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        return;
+      }
       if (!self.people.length) {
         toast('请至少勾选一位同行伙伴');
         const pc = v.querySelector('#dt_peer_card');
@@ -33103,9 +34736,10 @@ if (papSlider) papSlider.oninput = e => {
       self._dtSceneDraft = dtDraft;
       tmLock.textContent = '🔒 ' + (dtDraft.lockedLabel || '新约会时间已锁定');
       tmLock.classList.add('is-locked');
+      wiz.time = true; self._dtStepMark(v, 'time', true);
       const lockYear = Number(dtDraft.customYear) || Number(dtDraft.year) || f.year;
       const eff = sceneEraById(dtDraft.eraId, lockYear);
-      toast(`✅ 约会时间已锁定：${lockYear} 年 · ${tmEraShort(eff)}${dtDraft.month ? (' · ' + dtDraft.month + ' 月' + (dtDraft.day ? (dtDraft.day + ' 日') : '')) : ''}；点击底部「开始这场约会」正式开场`);
+      toast(`✅ 约会时间已锁定：${lockYear} 年 · ${tmEraShort(eff)}${dtDraft.month ? (' · ' + dtDraft.month + ' 月' + (dtDraft.day ? (dtDraft.day + ' 日') : '')) : ''}；三栏填写完成后点击「开始约饭」正式开场`);
     };
 
     const resumeBtn = v.querySelector('#dt_resume');
@@ -33119,7 +34753,8 @@ if (papSlider) papSlider.oninput = e => {
       toast('已取消当前约会');
     };
 
-   v.querySelector('#dt_hist_btn').onclick = () => self.openHistoryModal(v);
+   const setupHistBtn = v.querySelector('#dt_hist_btn');
+   if (setupHistBtn) setupHistBtn.onclick = () => self.openHistoryModal(v);
   },
 
   // ====== 约会推演主界面：彻底消除嵌套、全控制按钮归位、防丢骨架 ======
@@ -33363,7 +34998,7 @@ if (papSlider) papSlider.oninput = e => {
           const sys = buildSystem('scene', `这是一场在【${session.place} · ${session.spot}】的约会聚餐/相处场景。
 同行人物：${(session.people || []).join('、')}。
 本场专属背景：${session.sceneBrief || '（未指定，按场所点位自然演绎）'}。
-${dtDatePromptBlock(session)}【文风与节奏要求】：
+${dtDatePromptBlock(session)}${dtStylePromptBlock()}【文风与节奏要求】：
 1. 篇幅：单次输出正文严格控制在 ${dtWordRange().min}~${dtWordRange().max} 字之间（不含选项部分）；
 2. 细腻描摹私密环境、食物香气、入座与微小肢体动作；
 3. 角色说话必须带有符合人设的特征与口吻；
@@ -33423,7 +35058,7 @@ D. ...`, { independentScene: true, sceneTime: session.sceneTime });
 
       const sys = buildSystem('scene', `继续约会。地点：${s.place} · ${s.spot}。同行：${(s.people || []).join('、')}。
 本场专属背景：${s.sceneBrief || '（未指定，按场所点位自然演绎）'}。
-${dtDatePromptBlock(s)}玩家本轮行动：${choice}。
+${dtDatePromptBlock(s)}${dtStylePromptBlock()}玩家本轮行动：${choice}。
 【篇幅铁律】单次输出正文严格控制在 ${dtWordRange().min}~${dtWordRange().max} 字之间（不含选项部分）。
 【对白语言铁律】每句出声台词必须写成："English"（中文翻译）。
 【格式铁律】正文中严禁出现 A. B. C. D. 选项！
@@ -34584,6 +36219,28 @@ const THEMES = {
       wall: "radial-gradient(circle at 50% 20%,rgba(95,230,210,.2),transparent 50%),radial-gradient(circle at 12% 88%,rgba(232,201,138,.14),transparent 52%),linear-gradient(170deg,#0c171b,#070b0e 62%,#040708)",
       iconBg: "linear-gradient(150deg,#183037,#0d1a1f)", outer: "#030607", brandTint: "rgba(95,230,210,.13)" },
     sw: ["#070b0e", "#5fe6d2", "#e8c98a"]
+  },
+
+  // ==================== 全局风格预设（设计语言级 · App 内界面同步重塑） ====================
+  expo: {
+    label: '黄金时代', en: 'Stark Expo Deco', light: false,
+    desc: '全局风格预设 · 装饰艺术：午夜绿与鎏金、阶梯切角与日升光芒，所有 App 界面同步换装',
+    font: 'elegant', size: 15, enDecor: true,
+    ui: {cardPad:15, cardGap:12, pad:14, lineH:2.05, bubPadY:9, bubPadX:14, radius:2, bubRadius:2, preset:'spacious'},
+    v: { bg:"#10201f", panel:"#152828", panel2:"#1b3330", line:"rgba(201,162,94,.24)", text:"#efe6d2", muted:"#a89b7e", cyan:"#c9a25e", cyanGlow:"rgba(201,162,94,.4)", gold:"#e6c987", red:"#c05a50", green:"#7fae8c",
+      wall:"repeating-conic-gradient(from 176deg at 50% -70px,rgba(201,162,94,.055) 0deg 2.2deg,transparent 2.2deg 9deg),radial-gradient(circle at 50% 20%,rgba(201,162,94,.13),transparent 46%),linear-gradient(175deg,#142a2b,#10201f 58%,#0b1716)",
+      iconBg:"linear-gradient(160deg,rgba(201,162,94,.17),rgba(201,162,94,.05))", outer:"#07100f", brandTint:"rgba(201,162,94,.12)" },
+    sw: ["#10201f", "#c9a25e", "#e6c987"]
+  },
+  swiss: {
+    label: '苏黎世静白', en: 'Swiss Quiet', light: true,
+    desc: '全局风格预设 · 瑞士极简：黑白红、发丝线与极端留白，所有 App 界面同步换装',
+    font: 'modern', size: 14, enDecor: false,
+    ui: {cardPad:16, cardGap:10, pad:16, lineH:1.95, bubPadY:9, bubPadX:14, radius:3, bubRadius:3, preset:'spacious'},
+    v: { bg:"#ffffff", panel:"#ffffff", panel2:"#f4f4f3", line:"#e9e9e8", text:"#141414", muted:"#8a8a8a", cyan:"#e63329", cyanGlow:"rgba(230,51,41,.22)", gold:"#b98a1e", red:"#c62d2d", green:"#1d8a55",
+      wall:"linear-gradient(180deg,#ffffff 0%,#f8f8f7 100%)",
+      iconBg:"#ffffff", outer:"#ececea", brandTint:"rgba(20,20,20,.05)" },
+    sw: ["#ffffff", "#141414", "#e63329"]
   }
 };
 const THEME_VARS={bg:'--bg',panel:'--panel',panel2:'--panel2',line:'--line',text:'--text',muted:'--muted',cyan:'--cyan',cyanGlow:'--cyanGlow',gold:'--gold',red:'--red',green:'--green',wall:'--wall',iconBg:'--icon-bg',outer:'--outer',brandTint:'--brand-tint'};
@@ -34592,6 +36249,26 @@ function applyAppearance(){
   const a=store.get('appearance',{}),id=currentThemeId(),t=THEMES[id];
   const f=FONT_PRESETS[a.font||t.font]||FONT_PRESETS.elegant;
   const st=document.body.style;
+  /* v10.7 字体真正生效（含玩家上传的自定义字体）：
+     a.fontSet＝玩家在「字体」里明确选择过；未选择时移除覆盖，
+     维持原版默认字体栈——「默认（原文件布局）」的视觉与原版完全一致 */
+  (function(){
+    const rootStyle=document.documentElement.style;
+    const keys=['--font-ui','--font-body','--font-serif'];
+    const clear=()=>keys.forEach(k=>{st.removeProperty(k);rootStyle.removeProperty(k);});
+    try{
+      if(a.font==='custom'){
+        const s=CustomFont.stack(),ss=CustomFont.stackSerif();
+        st.setProperty('--font-ui',s);st.setProperty('--font-body',s);st.setProperty('--font-serif',ss);
+        rootStyle.setProperty('--font-ui',s);rootStyle.setProperty('--font-body',s);rootStyle.setProperty('--font-serif',ss);
+      }else if(a.fontSet&&a.font&&FONT_PRESETS[a.font]){
+        const p=FONT_PRESETS[a.font];
+        st.setProperty('--font-ui',p.ui);st.setProperty('--font-body',p.body);
+        rootStyle.setProperty('--font-ui',p.ui);rootStyle.setProperty('--font-body',p.body);
+        st.removeProperty('--font-serif');rootStyle.removeProperty('--font-serif');
+      }else clear();
+    }catch(e){clear();}
+  })();
   Object.keys(THEME_VARS).forEach(k=>st.setProperty(THEME_VARS[k],t.v[k]));
   /* 反应堆配色：自动根据当前主题的青色 / 背景 / 深浅模式做深度适配推导 */
 (function(){
@@ -34701,7 +36378,12 @@ function applyTheme(id){
   if(!THEMES[id])return;
   if(!themeUnlocked(id)){const need=THEMES[id].unlock;toast('该皮肤需好感 '+need+' 解锁 · 当前 '+((store.state()||{}).affinity||0));return;}
   const t=THEMES[id],x=store.get('appearance',{});
-  x.theme=id;x.font=t.font;x.size=t.size;x.enDecor=t.enDecor;
+  x.theme=id;
+  x.font=(x.font==='custom')?'custom':t.font;   /* v10.7：自定义字体跨主题切换保持粘性 */
+  x.size=t.size;x.enDecor=t.enDecor;
+  /* 全局风格预设（expo / swiss）：同时带入该设计语言的推荐 UI 密度；
+     旧皮肤无 t.ui 字段，不触碰用户已有的密度设置（行为与原来完全一致） */
+  if(t.ui){x.ui={...t.ui};}
   store.set('appearance',x);applyAppearance();
   if($('#skinPanel').style.display!=='none')renderSkinPanel();
   if(currentApp==='appearance')safeRender('appearance', $('#appBody'));
@@ -34872,7 +36554,7 @@ function renderSkinPanel(){
       <div class="swatches">${t.sw.map(c=>`<i style="background:${c}"></i>`).join('')}</div></div>`).join('')}</div>
     <div class="card" style="margin:12px 0 0;padding:11px"><h3 style="margin-bottom:8px">◉ 微调</h3>
       <div class="hint" style="margin-bottom:6px">字体</div>
-      <div class="seg" style="flex-wrap:wrap;margin-bottom:9px">${Object.entries(FONT_PRESETS).map(([k,f])=>`<button data-skf="${k}" class="${(a.font||THEMES[cur].font)===k?'on':''}">${f.label.split('（')[0]}</button>`).join('')}</div>
+      <div class="seg" style="flex-wrap:wrap;margin-bottom:9px"><button data-skf="__default__" class="${(!a.fontSet&&a.font!=='custom')?'on':''}">默认</button>${Object.entries(FONT_PRESETS).map(([k,f])=>`<button data-skf="${k}" class="${(a.fontSet&&a.font===k)?'on':''}">${f.label.split('（')[0]}</button>`).join('')}<button data-skf="__custom__" class="${a.font==='custom'?'on':''}">⬆ 自定义</button></div>
       <div class="field" style="margin-bottom:9px"><label>字号 ${a.size||THEMES[cur].size}px</label><input id="sk_size" type="range" min="11" max="20" step="0.5" value="${a.size||THEMES[cur].size}"></div>
       <div class="srow" style="padding:6px 0;border-bottom:none"><div><div class="t" style="font-size:12.5px">英文装饰</div></div>
         <label class="switch"><input type="checkbox" id="sk_en" ${a.enDecor!==false?'checked':''}><span class="slider"></span></label></div></div>
@@ -34880,7 +36562,13 @@ function renderSkinPanel(){
   const q=s=>p.querySelector(s);
   q('#sk_close').onclick=closeSkinPanel;
   p.querySelectorAll('[data-sk]').forEach(el=>el.onclick=()=>applyTheme(el.dataset.sk));
-  p.querySelectorAll('[data-skf]').forEach(el=>el.onclick=()=>{const x=store.get('appearance',{});x.font=el.dataset.skf;store.set('appearance',x);applyAppearance();renderSkinPanel();if(currentApp==='appearance')safeRender('appearance', $('#appBody'));});
+  p.querySelectorAll('[data-skf]').forEach(el=>el.onclick=()=>{
+    const k=el.dataset.skf,x=store.get('appearance',{});
+    if(k==='__custom__'){pickCustomFont().then(()=>{renderSkinPanel();if(currentApp==='appearance')safeRender('appearance', $('#appBody'));});return;}
+    if(k==='__default__'){x.font=null;x.fontSet=false;}
+    else{x.font=k;x.fontSet=true;}
+    store.set('appearance',x);applyAppearance();renderSkinPanel();if(currentApp==='appearance')safeRender('appearance', $('#appBody'));
+  });
   q('#sk_size').oninput=e=>{
   const v0=+e.target.value;
   const x=store.get('appearance',{});
@@ -34904,8 +36592,41 @@ function toggleSkinPanel(){
   $('#deskSkinBar').querySelector('.ar').textContent='▴';
 }
 $('#deskSkinBar').onclick=toggleSkinPanel;
-apps.appearance={title:'外观',render(v){
+apps.appearance={title:'外观',_view:'landing',
+  renderLanding(v){
+    const self=this;
+    renderCompositeLanding(v,{
+      kicker:'APPEARANCE · CONTROL',
+      sub:'从这里进入外观设置，逐项调整你的 STARK OS',
+      cards:[
+        { id:'ap_land_style', icon:'🎨', eyebrow:'STYLE', title:'风格预设', desc:'默认 · 黄金时代 · 苏黎世静白', tone:'new', onClick:()=>self.enterMain(v,'style') },
+        { id:'ap_land_skin', icon:'🖥', eyebrow:'SKIN', title:'皮肤与桌面', desc:'主题换肤 · 桌面外观面板', tone:'hist', onClick:()=>self.enterMain(v,'skin') },
+        { id:'ap_land_font', icon:'✒️', eyebrow:'TYPE', title:'字体与字号', desc:'字体预设 · 上传字体 · 全站字号', tone:'new', onClick:()=>self.enterMain(v,'font') },
+        { id:'ap_land_density', icon:'📐', eyebrow:'LAYOUT', title:'密度与图标', desc:'间距 · 行高 · 圆角 · 桌面图标', tone:'hist', onClick:()=>self.enterMain(v,'density') }
+      ],
+      rail:['风格','皮肤','字体','密度'],
+      foot:'所有设置即时生效 · 数据仅保存在本机'
+    });
+  },
+  enterMain(v,sec){
+    this._view='main';
+    this._section=sec||'style';
+    this.render(v);
+  },
+  onBack(){
+    if(this._view==='main'){
+      this._view='landing';
+      this._section=null;
+      Promise.resolve(this.render(document.getElementById('appBody'))).catch(()=>{});
+      return true;
+    }
+    return false;
+  },
+  render(v){
+  if(this._view==='landing'){ this.renderLanding(v); return; }
   const self=this,a=store.get('appearance',{font:'elegant',size:12.5,enDecor:true,css:''}),cur=currentThemeId();
+  const sec=self._section||'style';
+  const SEC_TITLE={style:'风格预设',skin:'皮肤与桌面',font:'字体与字号',density:'密度与图标'};
   const hidden=store.get('hiddenApps',[]);
   const ui=(a.ui||{});
   const UI_DENSITY_PRESETS={
@@ -34915,15 +36636,43 @@ apps.appearance={title:'外观',render(v){
   };
   $('#actBtn').style.display='none';
   v.innerHTML=`<div class="pad">
-    <div class="card"><h3>◉ 外观预设 · 一键换肤</h3>
+    <div style="display:flex;align-items:baseline;gap:10px;flex-wrap:wrap;margin:2px 0 12px;padding:8px 12px;border-left:3px solid var(--gold);background:var(--panel2);border-radius:8px"><span style="font-family:var(--font-mono);font-size:9.5px;letter-spacing:.12em;color:var(--muted)">APPEARANCE · ${sec.toUpperCase()}</span><b style="font-family:var(--font-serif);font-size:15px;color:var(--text)">${SEC_TITLE[sec]}</b><small style="font-size:10.5px;color:var(--muted)">本页只呈现该分类下的设置</small></div>
+    <div class="card" data-sec="style" id="ap_sec_style"><h3>◉ 全局风格预设 · 设计语言</h3>
+      <div class="hint" style="margin-bottom:10px">三套「设计语言级」预设：<b>默认</b>（原文件布局）、<b>黄金时代</b>、<b>苏黎世静白</b>。后两套除配色与壁纸外，会同步重塑所有 App 内的界面气质（标题字距、卡片形态、气泡、圆角、行韵与密度），并带入各自推荐的 UI 密度；「默认」一键恢复原版布局与标准密度。所有功能与数据保持不变。</div>
+      <div class="gs-grid">
+        <div class="gs-tile gs-default ${cur==='graphite'?'on':''}" data-gstyle="default">
+          <div class="gs-vis gs-vis-default"><i></i></div>
+          <div class="gs-main">
+            <div class="gs-t"><b>默认 · 原版布局</b><em>ORIGINAL STARK OS</em></div>
+            <div class="gs-d">原文件视觉：石墨夜配色、圆角卡片、电光蓝反应堆与既定密度。点此恢复原版布局。</div>
+            <div class="gs-go">${cur==='graphite'?'✓ 当前使用':'恢复原版 →'}</div>
+          </div>
+        </div>
+        <div class="gs-tile ${cur==='expo'?'on':''}" data-gstyle="expo">
+          <div class="gs-vis gs-vis-expo"></div>
+          <div class="gs-t"><b>黄金时代</b><em>STARK EXPO DECO</em></div>
+          <div class="gs-d">装饰艺术 · 午夜绿与鎏金 · 阶梯切角 · 日升光芒 · 衬线字距</div>
+          <div class="gs-sw"><i style="background:#10201f"></i><i style="background:#c9a25e"></i><i style="background:#e6c987"></i><i style="background:#efe6d2"></i></div>
+          <div class="gs-go">${cur==='expo'?'✓ 当前使用':'一键换装 →'}</div>
+        </div>
+        <div class="gs-tile ${cur==='swiss'?'on':''}" data-gstyle="swiss">
+          <div class="gs-vis gs-vis-swiss"></div>
+          <div class="gs-t"><b>苏黎世静白</b><em>SWISS QUIET</em></div>
+          <div class="gs-d">瑞士极简 · 黑白红 · 发丝线 · 极端留白 · 近零圆角</div>
+          <div class="gs-sw"><i style="background:#ffffff"></i><i style="background:#141414"></i><i style="background:#e63329"></i><i style="background:#f4f4f3"></i></div>
+          <div class="gs-go">${cur==='swiss'?'✓ 当前使用':'一键换装 →'}</div>
+        </div>
+      </div>
+      <div class="hint" style="margin-top:8px">换装后仍可在下方「UI 密度 / 字体 / 字号」里逐项微调；本卡片只做一键预设，不新增任何设置项。</div></div>
+    <div class="card" data-sec="skin" id="ap_sec_skin"><h3>◉ 外观预设 · 一键换肤</h3>
       <div class="hint" style="margin-bottom:9px">共 ${Object.keys(THEMES).length} 套完整预设，每套同时决定配色、桌面壁纸、图标底色、字体、字号与英文装饰。桌面顶部的「外观」条也能直接切换。🔒 标记的皮肤需高好感解锁。</div>
       <div class="skin-grid">${Object.entries(THEMES).map(([k,t])=>`<div class="skin-card ${k===cur?'on':''} ${themeUnlocked(k)?'':'locked'}" data-apth="${k}" title="${themeUnlocked(k)?esc(t.desc):'好感 '+t.unlock+' 解锁'}">
               <div class="sn">${themeUnlocked(k)?'':'🔒 '}${esc(t.label)}<em>${esc(t.en)}</em></div>
         <div class="sd">${esc(t.desc)}</div>
         <div class="swatches">${t.sw.map(c=>`<i style="background:${c}"></i>`).join('')}</div></div>`).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn ghost" id="ap_desk">🖥 在桌面打开外观面板</button></div></div>
-    <div class="card"><h3>◉ 快捷主题</h3><div class="row"><button class="btn ghost" id="ap_dark">🌙 石墨夜</button><button class="btn ghost" id="ap_light">☀️ 晨雾白</button></div></div>
-    <div class="card"><h3>◉ 全屏沉浸模式</h3>
+    <div class="card" data-sec="skin"><h3>◉ 快捷主题</h3><div class="row"><button class="btn ghost" id="ap_dark">🌙 石墨夜</button><button class="btn ghost" id="ap_light">☀️ 晨雾白</button></div></div>
+    <div class="card" data-sec="skin"><h3>◉ 全屏沉浸模式</h3>
       <div class="srow"><div><div class="t">全屏沉浸模式</div><div class="d">开启一次即永久记住。自动隐藏手机外壳、铺满屏幕；下次打开无需重新开启。</div></div>
         <label class="switch"><input type="checkbox" id="ap_fullscreen" aria-label="全屏沉浸模式" ${store.get('fullscreen',false)?'checked':''}><span class="slider"></span></label></div>
       <div class="hint" style="margin-top:8px">浏览器要求"隐藏地址栏"必须由你亲手点一次开关才允许；冷启动会自动恢复铺满外观。按 Esc 退出原生全屏不会清除设置，随时可点「进入原生全屏」恢复。</div>
@@ -34931,9 +36680,18 @@ apps.appearance={title:'外观',render(v){
         <span class="fs-status-t" id="fsStatusTxt">已关闭 · 手机外壳</span>
         <button type="button" class="fs-native-btn" id="fsNativeBtn">⛶ 进入原生全屏</button>
       </div></div>
-    <div class="card"><h3>◉ 字体（整体美化）</h3>
-      <div class="hint" style="margin-bottom:9px">所有叙述、对话、报纸与英文原句都会使用所选字体；英文独立套用 <span class="en">Iowan / Palatino 优雅衬线斜体</span> 与金色微光。</div>
-      <div class="seg" style="flex-wrap:wrap">${Object.entries(FONT_PRESETS).map(([k,p])=>`<button data-font="${k}" class="${a.font===k?'on':''}">${p.label}</button>`).join('')}</div>
+    <div class="card" data-sec="font" id="ap_sec_font"><h3>◉ 字体（整体美化 · 支持上传）</h3>
+      <div class="hint" style="margin-bottom:9px">所有叙述、对话、报纸与英文原句都会使用所选字体；英文独立套用 <span class="en">Iowan / Palatino 优雅衬线斜体</span> 与金色微光。也可上传自己的字体文件，全站即时生效。</div>
+      <div class="seg" style="flex-wrap:wrap"><button data-font="__default__" class="${(!a.fontSet&&a.font!=='custom')?'on':''}">主题默认</button>${Object.entries(FONT_PRESETS).map(([k,p])=>`<button data-font="${k}" class="${(a.fontSet&&a.font===k)?'on':''}">${p.label}</button>`).join('')}<button data-font="__custom__" class="${a.font==='custom'?'on':''}">⬆ 自定义</button></div>
+      <div class="cf-box">
+        <div class="cf-head"><span class="cf-t">⬆ 自定义字体 · 上传即应用</span><span class="cf-tag ${a.font==='custom'?'on':''}">${a.font==='custom'?'✓ 已启用':'未启用'}</span></div>
+        <div class="cf-prev" style="${a.font==='custom'?('font-family:'+CustomFont.stack().replace(/"/g,'&quot;')):''}">马里布的落日把影子拉得很长 — Stark OS · 09:41</div>
+        <div class="row" style="flex-wrap:wrap;gap:6px">
+          <button class="btn ghost sm" id="cf_pick" style="flex:1">📁 上传字体文件</button>
+          ${a.font==='custom'?'<button class="btn red sm" id="cf_del" style="flex:1">✕ 移除并恢复默认</button>':''}
+        </div>
+        <div class="hint" style="margin-top:8px">${a.font==='custom'?('当前：'+esc(CustomFont.fileName||'自定义字体')+(CustomFont.ready?'':'（字体文件将在重启后注册）')):'支持 TTF / OTF / WOFF / WOFF2，≤ 8MB；存入本机 IndexedDB，永久离线生效。中文字体体积较大，推荐先子集化再上传。'}</div>
+      </div>
       <div class="field"><label>字号 ${a.size||14}px（11–20 · 全站缩放）</label><input id="ap_size" type="range" min="11" max="20" step="0.5" value="${a.size||14}"></div>
       <div class="srow"><div><div class="t">英文装饰（斜体 / 字距 / 微光）</div><div class="d">对话中的英文原句会自动美化，如 <span class="en">"I am Iron Man."</span></div></div>
         <label class="switch"><input type="checkbox" id="ap_en" ${a.enDecor?'checked':''}><span class="slider"></span></label></div>
@@ -34941,7 +36699,7 @@ apps.appearance={title:'外观',render(v){
         <label class="switch"><input type="checkbox" id="ap_ob" ${store.get('alwaysOnboard',false)?'checked':''}><span class="slider"></span></label></div>
       <div class="srow"><div><div class="t">每次启动都显示操作说明</div><div class="d">关闭后仅首次自动显示；任何时候都可在「设置 → 关于 / 帮助」重看。</div></div>
         <label class="switch"><input type="checkbox" id="ap_gd" ${store.get('alwaysGuide',false)?'checked':''}><span class="slider"></span></label></div></div>
-    <div class="card"><h3>◉ UI 密度 / 间距 / 行高 / 圆角</h3>
+    <div class="card" data-sec="density" id="ap_sec_density"><h3>◉ UI 密度 / 间距 / 行高 / 圆角</h3>
       <div class="hint" style="margin-bottom:9px">统一控制卡片内边距、卡片间距、页面边距、正文行高、气泡内边距与圆角。先选预设密度，再逐项微调。所有数值实时预览，点「保存外观」持久化。</div>
       <div class="seg" style="flex-wrap:wrap;margin-bottom:10px">${Object.entries(UI_DENSITY_PRESETS).map(([k,p])=>`<button data-uid="${k}" class="${(ui.preset||'standard')===k?'on':''}">${p.label}</button>`).join('')}</div>
       <div class="field"><label>卡片内边距 <b id="ui_cp_v">${ui.cardPad||12}</b>px</label><input id="ui_cp" type="range" min="6" max="24" value="${ui.cardPad||12}"></div>
@@ -34953,9 +36711,9 @@ apps.appearance={title:'外观',render(v){
       <div class="field"><label>卡片圆角 <b id="ui_r_v">${ui.radius||12}</b>px</label><input id="ui_r" type="range" min="0" max="28" value="${ui.radius||12}"></div>
       <div class="field"><label>气泡圆角 <b id="ui_br_v">${ui.bubRadius||13}</b>px</label><input id="ui_br" type="range" min="0" max="24" value="${ui.bubRadius||13}"></div>
       <div class="row" style="margin-top:6px"><button class="btn ghost sm" id="ui_reset">↺ 恢复标准密度</button></div></div>
-    <div class="card"><h3>◉ 桌面图标显隐</h3><div>${ICONS.map(i=>`<span class="chip ${hidden.includes(i.id)?'':'on'}" data-h="${i.id}">${esc(i.label)}</span>`).join('')}</div>
+    <div class="card" data-sec="density"><h3>◉ 桌面图标显隐</h3><div>${ICONS.map(i=>`<span class="chip ${hidden.includes(i.id)?'':'on'}" data-h="${i.id}">${esc(i.label)}</span>`).join('')}</div>
       <div class="hint" style="margin-top:8px">只隐藏图标，功能与数据一律保留（对应「不得删减」）。</div></div>
-    <div class="card"><h3>◉ 自定义资源（壁纸 / 头像 / 生图提示词）</h3>
+    <div class="card" data-sec="skin"><h3>◉ 自定义资源（壁纸 / 头像 / 生图提示词）</h3>
   <div class="hint" style="margin-bottom:9px">所有图片均存入本机 IndexedDB，绝不挤占 LocalStorage 空间，离线永久保存。</div>
   <div class="row" style="margin-bottom:8px;flex-wrap:wrap;gap:6px">
     <button class="btn gold sm" id="rs_user_avatar" style="flex:1 1 calc(50% - 6px)">👑 我的头像</button>
@@ -34968,10 +36726,10 @@ apps.appearance={title:'外观',render(v){
     · <b>壁纸</b>：建议 <b>1080 × 1920 以上</b>、JPG/PNG、<b>≤ 3 MB</b>
   </div>
 </div>
-    <div class="card"><h3>◉ 自定义 CSS（进阶）</h3>
+    <div class="card" data-sec="skin"><h3>◉ 自定义 CSS（进阶）</h3>
       <div class="field"><textarea id="ap_css" rows="4" placeholder="例如：.bub.them{background:#1a2430}">${esc(a.css||'')}</textarea></div>
       <div class="row"><button class="btn" id="ap_save">保存外观</button><button class="btn ghost" id="ap_reset">↺ 恢复默认</button></div></div>
-    <div class="card"><h3>◉ 预览</h3>
+    <div class="card" data-sec="font"><h3>◉ 预览</h3>
       <div class="story" style="font-size:13.5px">他把杯子转了半圈，让缺口朝里。"别搞得跟什么大事似的。"<br><br><span class="en">"I am Iron Man."</span></div></div>
   </div>`;
   v.querySelector('#ap_dark').onclick=()=>applyTheme('graphite');
@@ -34980,7 +36738,25 @@ apps.appearance={title:'外观',render(v){
   fsReconcile(); // 外观页重渲染后同步状态行 / 原生入口按钮
   v.querySelector('#ap_desk').onclick=()=>{goHome();setTimeout(()=>{if($('#skinPanel').style.display==='none')toggleSkinPanel();},60);};
   v.querySelectorAll('[data-apth]').forEach(el=>el.onclick=()=>applyTheme(el.dataset.apth));
-  v.querySelectorAll('[data-font]').forEach(b=>b.onclick=()=>{const x=store.get('appearance',{});x.font=b.dataset.font;store.set('appearance',x);applyAppearance();self.render(v);});
+  v.querySelectorAll('[data-gstyle]').forEach(el=>el.onclick=()=>{
+    const gs=el.dataset.gstyle;
+    if(gs==='default'){
+      /* 「默认 · 原版布局」：回到石墨夜原版视觉 + 原文件标准密度（不改动其他外观偏好） */
+      const x=store.get('appearance',{});
+      x.ui={...UI_DENSITY_PRESETS.standard};
+      store.set('appearance',x);
+      applyTheme('graphite');
+    }else applyTheme(gs);
+  });
+  v.querySelectorAll('[data-font]').forEach(b=>b.onclick=()=>{
+    const k=b.dataset.font,x=store.get('appearance',{});
+    if(k==='__custom__'){pickCustomFont().then(()=>self.render(v));return;}
+    if(k==='__default__'){x.font=null;x.fontSet=false;}
+    else{x.font=k;x.fontSet=true;}
+    store.set('appearance',x);applyAppearance();self.render(v);
+  });
+  v.querySelector('#cf_pick').onclick=()=>pickCustomFont().then(()=>self.render(v));
+  const cfDel=v.querySelector('#cf_del');if(cfDel)cfDel.onclick=async()=>{await removeCustomFont();self.render(v);};
   v.querySelector('#ap_size').oninput=e=>{
   const v0=+e.target.value;
   const x=store.get('appearance',{});
@@ -35019,6 +36795,7 @@ apps.appearance={title:'外观',render(v){
   v.querySelector('#rs_user_avatar').onclick = () => openUserAvatarDialog();
   v.querySelector('#rs_avatar').onclick=()=>openAvatarDialog();
   v.querySelector('#rs_prompt').onclick=()=>openPromptDialog();
+  v.querySelectorAll('[data-sec]').forEach(el=>{ if(el.dataset.sec!==sec) el.remove(); });
 }};
 /* ---------- 壁纸 ---------- */
 async function openWallpaperDialog(){
@@ -36739,33 +38516,37 @@ apps.parallel={title:'周目对比',a:'current',b:'',render(v){
   const B=ParallelData.normalize(this.b)||ParallelData.normalize('current');
   const sel=(id,cur)=>`<select id="${id}" class="inp">${opts.map(o=>`<option value="${esc(o.value)}" ${o.value===cur?'selected':''}>${o.label}</option>`).join('')}</select>`;
   const delta=(a,b)=>{const d=(+b||0)-(+a||0);return `<span class="cmp-delta ${d>0?'plus':d<0?'minus':''}">${d>0?'+':''}${d}</span>`;};
+  /* v12：世界状态三开关（小辣椒 / 奥创 / 复联1），逐行比对，分歧行高亮 */
+  const UNI=[['pepper','小辣椒',x=>x?'存在':'不存在'],['ultron','奥创事件',x=>x?'之后':'之前'],['av1','复仇者集结',x=>x?'已集结':'未集结']];
+  const uniRows=UNI.map(([k,n,f])=>({n,a:A.universe[k],b:B.universe[k],fa:f(A.universe[k]),fb:f(B.universe[k])}));
+  const uniDiffN=uniRows.filter(u=>u.a!==u.b).length;
   const col=(x,tag)=>`<div class="cmp-col ${tag}">
       <h4>${esc(x.label)}</h4>
-      <div class="cmp-line"><span>好感度</span><b>${x.affinity}/200</b></div>
+      <div class="cmp-line"><span>好感度</span><b>${x.affinity}<em class="sm">/200</em></b></div>
       <div class="cmp-bar"><i style="width:${Math.min(100,x.affinity/2)}%"></i></div>
-      ${REL_DIMS.map(([k,n,c])=>`<div class="cmp-line"><span>${n}</span><b style="color:${c}">${x.rel[k]??0}</b></div><div class="cmp-bar"><i style="width:${x.rel[k]??0}%;background:${c}"></i></div>`).join('')}
       <div class="cmp-line"><span>回合</span><b>T${x.turn}</b></div>
       <div class="cmp-line"><span>年份 / 年龄</span><b>${x.year} / ${esc(String(x.age))}</b></div>
       <div class="cmp-line"><span>时间点</span><b style="font-family:var(--font-serif);font-size:10.5px">${esc(x.eraName)}</b></div>
-      <div class="cmp-line"><span>小辣椒</span><b>${x.universe.pepper?'存在':'不存在'}</b></div>
-      <div class="cmp-line"><span>奥创 / 复联1</span><b>${x.universe.ultron?'后':'前'} / ${x.universe.av1?'已':'未'}</b></div>
+      ${uniRows.map(u=>`<div class="cmp-line${u.a!==u.b?' diff':''}"><span>${u.n}</span><b>${tag==='a'?u.fa:u.fb}</b></div>`).join('')}
       <div class="cmp-choices"><b>关键选择：</b><br>${x.choices.length?x.choices.map(c=>'· '+esc(c)).join('<br>'):'· 暂无关键选择记录'}</div>
     </div>`;
   $('#actBtn').style.display='none';
+  const same=this.a===this.b;
   v.innerHTML=`<div class="pad">
     <div class="card"><h3>◉ 选择两个存档并排比较</h3>
-      <div class="hint" style="margin-bottom:9px">纯本地读取：当前进度 / 人设档（设置 10 格）/ 剧情槽（世界线 5 槽）/ 分支节点（分支树）/ 自存快照。不会上传、不会改动任何存档。</div>
+      <div class="hint" style="margin-bottom:9px">纯本地读取：当前进度 / 人设档（设置 10 格）/ 剧情槽（世界线 5 槽）/ 分支节点（分支树）/ 自存快照（12 格）。不会上传、不会改动任何存档。</div>
       <div class="cmp-pick"><div><div class="hint" style="margin-bottom:4px">A · 基准</div>${sel('cmp_a',this.a)}</div>
         <div><div class="hint" style="margin-bottom:4px">B · 对照</div>${sel('cmp_b',this.b)}</div></div>
       <div class="row"><button class="btn ghost sm" id="cmp_snap">💾 把当前进度存为快照</button><button class="btn ghost sm" id="cmp_swap">⇄ 交换 A / B</button></div>
     </div>
-    <div class="card" style="padding:11px"><h3 style="margin-bottom:8px">◉ 差异速览</h3>
-      <div class="cmp-line"><span>好感度</span><b>${A.affinity} → ${B.affinity} ${delta(A.affinity,B.affinity)}</b></div>
-      ${REL_DIMS.map(([k,n])=>`<div class="cmp-line"><span>${n}</span><b>${A.rel[k]??0} → ${B.rel[k]??0} ${delta(A.rel[k],B.rel[k])}</b></div>`).join('')}
-      <div class="cmp-line"><span>回合 / 年份</span><b>T${A.turn} · ${A.year} → T${B.turn} · ${B.year}</b></div>
+    <div class="cmp-hero${same?' same':''}">
+      <div class="cell"><div class="k">好感度走向</div><div class="v">${A.affinity}<span class="arr">→</span>${B.affinity}${delta(A.affinity,B.affinity)}</div></div>
+      <div class="cell"><div class="k">时间坐标</div><div class="v">T${A.turn}·${A.year}<span class="arr">→</span>T${B.turn}·${B.year}</div></div>
+      <div class="cell"><div class="k">世界分歧</div><div class="v">${uniDiffN?`<b class="dn">${uniDiffN} 处</b>`:'同一条世界线'}</div></div>
     </div>
     <div class="cmp-grid">${col(A,'a')}${col(B,'b')}</div>
-    <div class="card" style="margin-top:12px"><h3>◉ 动线</h3>
+    <div class="cmp-legend">${uniDiffN?'■ 标红的行为 A / B 两端不一致的世界状态（小辣椒 · 奥创 · 复联1）':'两端世界状态完全一致 · 差异只在好感与时间坐标'}</div>
+    <div class="card" style="margin-top:2px"><h3>◉ 动线</h3>
       <div class="hint">设置里「人设存档」存一格 → 世界线里「剧情存读档」存一槽 / 分支树里回溯生成平行分支 → 回到这里选 A、B → 看 Δ 差值与关键选择 → 需要时回世界线分支树回溯。</div>
       <div class="row" style="margin-top:9px"><button class="btn ghost sm" id="cmp_tree">🌳 打开分支树</button><button class="btn ghost sm" id="cmp_settings">⚙️ 去设置存档</button></div>
     </div>
@@ -37704,6 +39485,15 @@ setTimeout(() => {
 
     SFX.on = store.get('sfxOn', true);
     applyAppearance();
+    /* v12.0 桌面版本徽标：与 APP_VERSION 常量保持同步 */
+    try{const _vc=document.getElementById('deskVerChip');if(_vc)_vc.textContent='STARK OS · '+APP_VERSION.current;}catch(e){}
+    /* v10.7 自定义字体：开机从 IndexedDB 注册 FontFace；注册完成后浏览器自动重排 */
+    CustomFont.boot().catch(()=>{});
+    /* v10.7 主题深链预览：?theme=expo / ?theme=swiss 等直达（分享与快速预览用） */
+    try{
+      const _tm=(location.search.match(/[?&]theme=([A-Za-z0-9_]+)/)||[])[1];
+      if(_tm&&THEMES[_tm]&&themeUnlocked(_tm)&&_tm!==currentThemeId())applyTheme(_tm);
+    }catch(e){}
     initFsQuick();
     fsReconcile(); // 幂等兜底：授权成功后再同步一次，不申请原生
     FX.scan(store.get('fxOn', true));
