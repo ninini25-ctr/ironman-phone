@@ -2874,10 +2874,10 @@ body.theme-light{
 .th-arch-brief{margin-top:6px;min-width:0;}
 .th-arch-brief .th-desc{margin-top:0;}
 .th-arch-brief .th-desc b{color:var(--cyan);font-weight:600;}   /* 「背景：」前缀 */
-/* 展开态封顶：显式 .is-open，带作用域，勿污染剧本库不封顶的展开态 */
-.th-arch-brief .th-desc.is-open{max-height:min(180px,30vh);overflow-y:auto;overscroll-behavior:contain;}
-/* 背景输入：固定高度不自动增高 */
-#ct_scene_desc{max-height:120px;overflow-y:auto;resize:none;}
+/* 展开态显示全文：解除高度封顶，带作用域，勿污染剧本库 */
+.th-arch-brief .th-desc.is-open{max-height:none;overflow:visible;}
+/* 背景输入：解除字数/高度上限，随内容自动增高，不截断、不出现滚动条 */
+#ct_scene_desc{min-height:92px;height:auto;max-height:none;overflow:hidden;resize:none;}
 /* 通用校验态：提高特异性压过 .inp:focus，红框不被 cyan ring 覆盖 */
 input.inp[aria-invalid="true"]{border-color:var(--red);box-shadow:0 0 0 1px var(--red);}
 .th-quest-del{flex:0 0 auto;min-height:32px;padding:0 7px;font-size:var(--fs-xs);}
@@ -3819,9 +3819,172 @@ body[data-theme="swiss"] #appBody .dt-start-cta.is-ready{outline-color:#ff0000}
 body[data-theme="swiss"] #appBody .th-word-panel,body[data-theme="swiss"] #appBody .th-word-chip{border-radius:0}
 body[data-theme="swiss"] #appBody .th-word-chip.on{border-color:#ff0000;color:#ff0000;background:color-mix(in srgb,#ff0000 10%,var(--panel))}
 body[data-theme="swiss"] #appBody .th-word-chip.on small,body[data-theme="swiss"] #appBody .th-word-panel summary .th-w-sum-b{color:#ff0000}
+/* ===== v12.0 小剧场：套用过往背景 + 站外指令一键套用 ===== */
+#appBody .th-quick-bar,.so-modal .th-quick-bar{display:flex;align-items:center;gap:7px;flex-wrap:wrap;margin-bottom:10px;padding:9px 11px;border:1px solid var(--line);border-radius:10px;background:var(--panel2)}
+#appBody .th-quick-bar .btn,.so-modal .th-quick-bar .btn{font-size:11px;min-height:36px;white-space:nowrap}
+#appBody .th-quick-tip,.so-modal .th-quick-tip{font-size:10px;color:var(--muted);line-height:1.4;flex:1;min-width:140px}
+#appBody .th-applied-summary,.so-modal .th-applied-summary{border:1px solid color-mix(in srgb,var(--gold) 40%,var(--line));border-left:3px solid var(--gold);background:color-mix(in srgb,var(--gold) 8%,var(--panel));border-radius:9px;padding:9px 11px;margin-bottom:10px}
+#appBody .th-applied-summary .th-ap-kicker,.so-modal .th-applied-summary .th-ap-kicker{font-family:var(--font-mono);font-size:9px;letter-spacing:.12em;color:var(--gold)}
+#appBody .th-applied-summary .th-ap-title,.so-modal .th-applied-summary .th-ap-title{font-family:var(--font-serif);font-size:13.5px;font-weight:700;color:var(--text);margin-top:3px}
+#appBody .th-applied-summary .th-ap-meta,.so-modal .th-applied-summary .th-ap-meta{font-size:10.5px;color:var(--muted);margin-top:4px;line-height:1.6}
+#appBody .th-reuse-btn,.so-modal .th-reuse-btn{font-size:10px;min-height:28px;padding:2px 7px;border-radius:6px;border:1px solid color-mix(in srgb,var(--gold) 35%,var(--line));background:color-mix(in srgb,var(--gold) 10%,var(--panel2));color:var(--gold);cursor:pointer;transition:.15s;white-space:nowrap}
+#appBody .th-reuse-btn:hover,.so-modal .th-reuse-btn:hover{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 20%,var(--panel2))}
+#appBody .th-cmd-ta,.so-modal .th-cmd-ta{width:100%;min-height:200px;font-size:12px;line-height:1.65;resize:vertical}
+#appBody .th-cmd-preview,.so-modal .th-cmd-preview{border:1px solid var(--line);border-radius:9px;background:var(--panel2);padding:9px 11px;margin-top:8px;font-size:11px;color:var(--text);line-height:1.7;max-height:190px;overflow-y:auto}
+#appBody .th-cmd-preview b,.so-modal .th-cmd-preview b{color:var(--gold)}
+#appBody .th-wreq-text,.so-modal .th-wreq-text{font-size:11.5px;line-height:1.75;color:var(--text);white-space:pre-wrap;max-height:260px;overflow-y:auto;padding:6px 0 2px}
+body[data-theme="swiss"] #appBody .th-quick-bar,body[data-theme="swiss"] #appBody .th-applied-summary,body[data-theme="swiss"] #appBody .th-cmd-preview,body[data-theme="swiss"] #appBody .th-reuse-btn,body[data-theme="swiss"] .so-modal .th-quick-bar,body[data-theme="swiss"] .so-modal .th-applied-summary,body[data-theme="swiss"] .so-modal .th-cmd-preview,body[data-theme="swiss"] .so-modal .th-reuse-btn{border-radius:0}
+body[data-theme="swiss"] #appBody .th-applied-summary,body[data-theme="swiss"] .so-modal .th-applied-summary{border-left-color:#ff0000;background:color-mix(in srgb,#ff0000 6%,var(--panel))}
+body[data-theme="swiss"] #appBody .th-applied-summary .th-ap-kicker,body[data-theme="swiss"] #appBody .th-reuse-btn,body[data-theme="swiss"] .so-modal .th-applied-summary .th-ap-kicker,body[data-theme="swiss"] .so-modal .th-reuse-btn{color:#ff0000;border-color:#ff0000}
+#appBody .th-actor-bar,.so-modal .th-actor-bar{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:9px;padding:9px 10px;border:1px solid color-mix(in srgb,var(--gold) 35%,var(--line));border-radius:10px;background:color-mix(in srgb,var(--gold) 6%,var(--panel))}
+#appBody .th-actor-row,.so-modal .th-actor-row{display:flex;flex-direction:column;gap:4px;min-width:0}
+#appBody .th-actor-lab,.so-modal .th-actor-lab{font-family:var(--font-mono);font-size:9px;letter-spacing:.08em;color:var(--gold);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#appBody .th-actor-row input,.so-modal .th-actor-row input,#appBody .th-actor-row select,.so-modal .th-actor-row select{width:100%;min-height:34px;padding:5px 8px;font-size:11.5px;color:var(--text);background:var(--panel2);border:1px solid var(--line);border-radius:8px}
+#appBody .th-cmd-sample,.so-modal .th-cmd-sample{font-size:10px;min-height:28px;padding:2px 8px}
+body[data-theme="swiss"] #appBody .th-actor-bar,body[data-theme="swiss"] .so-modal .th-actor-bar,body[data-theme="swiss"] #appBody .th-actor-row input,body[data-theme="swiss"] #appBody .th-actor-row select,body[data-theme="swiss"] .so-modal .th-actor-row input,body[data-theme="swiss"] .so-modal .th-actor-row select{border-radius:0}
+
+/* ===== v12.0 全局图标归一化：统一线性 SVG 图标族（currentColor 自适应三主题） ===== */
+.so-ic{display:inline-block;width:1.08em;height:1.08em;flex:none;vertical-align:-0.16em;margin:0 .06em;color:inherit;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round;overflow:visible}
+.so-ic:focus-visible{outline:2px solid currentColor;outline-offset:2px}
+body[data-theme="swiss"] .so-ic{stroke-width:1.55}
 </style>
 </head>
 <body>
+<svg id="soIconSprite" aria-hidden="true" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none">
+  <symbol id="soi-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 6 9 17l-5-5"/></symbol>
+  <symbol id="soi-check-circle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m8.5 12.5 2.5 2.5 4.5-5"/></symbol>
+  <symbol id="soi-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0Z"/><path d="M12 9v4M12 17h.01"/></symbol>
+  <symbol id="soi-bolt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M13 2 4 14h7l-1 8 10-12h-7l0-8Z"/></symbol>
+  <symbol id="soi-book" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20"/><path d="M6.5 2H20v20H6.5A2.5 2.5 0 0 1 4 19.5v-15A2.5 2.5 0 0 1 6.5 2Z"/></symbol>
+  <symbol id="soi-trash" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M8 6V4h8v2M19 6l-1 14H6L5 6M10 11v6M14 11v6"/></symbol>
+  <symbol id="soi-save" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2Z"/><path d="M17 21v-8H7v8M7 3v5h8"/></symbol>
+  <symbol id="soi-settings" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M12 2v3M12 19v3M2 12h3M19 12h3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M19.1 4.9 17 7M7 17l-2.1 2.1"/></symbol>
+  <symbol id="soi-sparkle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 1.8 6.2L20 10l-6.2 1.8L12 18l-1.8-6.2L4 10l6.2-1.8L12 2ZM19 16l.8 2.2L22 19l-2.2.8L19 22l-.8-2.2L16 19l2.2-.8L19 16Z"/></symbol>
+  <symbol id="soi-lock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4M12 15v2"/></symbol>
+  <symbol id="soi-unlock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 7.5-2"/></symbol>
+  <symbol id="soi-clipboard" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="12" height="18" rx="2"/><path d="M9 4V2h6v2M9 10h6M9 14h6M9 18h4"/></symbol>
+  <symbol id="soi-coffee" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 8h13v6a5 5 0 0 1-5 5H9a5 5 0 0 1-5-5V8ZM17 9h2a3 3 0 0 1 0 6h-2M7 2v3M11 2v3M15 2v3"/></symbol>
+  <symbol id="soi-chat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a8 8 0 0 1-8 8H5l-2 2V12a8 8 0 0 1 8-8h2a8 8 0 0 1 8 8Z"/><path d="M8 11h8M8 15h5"/></symbol>
+  <symbol id="soi-edit" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20h9M4 20l4.5-1 11-11a2.1 2.1 0 0 0-3-3L5 16 4 20Z"/></symbol>
+  <symbol id="soi-film" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="4" width="20" height="16" rx="2"/><path d="M7 4v16M17 4v16M2 9h5M2 15h5M17 9h5M17 15h5"/></symbol>
+  <symbol id="soi-theater" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 5h16v10a3 3 0 0 1-3 3H7a3 3 0 0 1-3-3V5ZM9 18l-2 3M15 18l2 3M9 9l4 2-4 2V9ZM16 10v4"/></symbol>
+  <symbol id="soi-close" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 6 6 18M6 6l12 12"/></symbol>
+  <symbol id="soi-scroll" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 4h11a3 3 0 0 1 3 3v10a3 3 0 0 1-3 3H8a3 3 0 0 1-3-3V6a2 2 0 0 0-2-2H2M9 9h7M9 13h7M9 17h4"/></symbol>
+  <symbol id="soi-search" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="11" cy="11" r="7"/><path d="m20 20-4-4"/></symbol>
+  <symbol id="soi-pin" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21s7-6.2 7-11a7 7 0 1 0-14 0c0 4.8 7 11 7 11Z"/><circle cx="12" cy="10" r="2.5"/></symbol>
+  <symbol id="soi-bulb" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18h6M10 21h4M12 3a6 6 0 0 0-3.5 10.9c.7.5 1.1 1.3 1.2 2.1h4.6c.1-.8.5-1.6 1.2-2.1A6 6 0 0 0 12 3Z"/></symbol>
+  <symbol id="soi-download" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12m0 0-4-4m4 4 4-4M4 17v3h16v-3"/></symbol>
+  <symbol id="soi-upload" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21V9m0 0-4 4m4-4 4 4M4 7V4h16v3"/></symbol>
+  <symbol id="soi-wine" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 3h10l-1 7a4 4 0 0 1-8 0L7 3ZM12 14v6M8 20h8"/></symbol>
+  <symbol id="soi-users" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="9" cy="8" r="3.2"/><path d="M3 20v-1a6 6 0 0 1 12 0v1M16 5.5a3 3 0 0 1 0 5.8M18 14a5 5 0 0 1 3 4.6V20"/></symbol>
+  <symbol id="soi-user" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="8" r="3.5"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/></symbol>
+  <symbol id="soi-star" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 3 6.3 7 1-5 4.9 1.2 7L12 18l-6.2 3.2L7 14.2 2 9.3l7-1L12 2Z"/></symbol>
+  <symbol id="soi-shield" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5.5v6c0 5 3.4 9.2 8 10.5 4.6-1.3 8-5.5 8-10.5v-6L12 2Z"/><path d="m9 12 2 2 4-4"/></symbol>
+  <symbol id="soi-palette" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3a9 9 0 0 0 0 18h1.5a2 2 0 0 0 1.6-3.2 2 2 0 0 1 1.6-3.2H19a2 2 0 0 0 2-2A9 9 0 0 0 12 3Z"/><circle cx="7.5" cy="11" r="1"/><circle cx="10" cy="7.5" r="1"/><circle cx="14.5" cy="7.5" r="1"/></symbol>
+  <symbol id="soi-food" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 3v7a3 3 0 0 0 6 0V3M7 3v18M17 3c-2 2-3 5-3 9h6c0-4-1-7-3-9ZM17 12v9"/></symbol>
+  <symbol id="soi-drink" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 4h14l-2 8a5 5 0 0 1-10 0L5 4ZM12 17v4M8 21h8"/></symbol>
+  <symbol id="soi-globe" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.5 3.5 5.5 3.5 9S14.5 18.5 12 21c-2.5-2.5-3.5-5.5-3.5-9S9.5 5.5 12 3Z"/></symbol>
+  <symbol id="soi-mail" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="14" rx="2"/><path d="m3 7 9 6 9-6"/></symbol>
+  <symbol id="soi-mic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M9 21h6"/></symbol>
+  <symbol id="soi-music" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></symbol>
+  <symbol id="soi-headphones" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 14v-2a8 8 0 0 1 16 0v2"/><rect x="2" y="13" width="4" height="7" rx="1.5"/><rect x="18" y="13" width="4" height="7" rx="1.5"/></symbol>
+  <symbol id="soi-robot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="4" y="8" width="16" height="12" rx="3"/><path d="M12 4v4M9 13h.01M15 13h.01M9 17h6M2 12h2M20 12h2"/></symbol>
+  <symbol id="soi-lab" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 3h6M10 3v6l-5 8a2 2 0 0 0 1.8 3h10.4a2 2 0 0 0 1.8-3l-5-8V3M7 15h10"/></symbol>
+  <symbol id="soi-atom" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="1.8"/><ellipse cx="12" cy="12" rx="9" ry="4"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(60 12 12)"/><ellipse cx="12" cy="12" rx="9" ry="4" transform="rotate(120 12 12)"/></symbol>
+  <symbol id="soi-gift" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M5 12v9h14v-9M12 8v13M12 8S9 3 7 5s2 3 5 3ZM12 8s3-5 5-3-2 3-5 3Z"/></symbol>
+  <symbol id="soi-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 15.5A8.5 8.5 0 0 1 8.5 4 8.5 8.5 0 1 0 20 15.5Z"/></symbol>
+  <symbol id="soi-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M2 12h2M20 12h2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M19.1 4.9l-1.4 1.4M6.3 17.7l-1.4 1.4"/></symbol>
+  <symbol id="soi-cloud" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 18a4 4 0 0 1-.4-8A6 6 0 0 1 17.3 9a3.5 3.5 0 0 1 .7 9H6Z"/></symbol>
+  <symbol id="soi-rain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 15a4 4 0 0 1-.4-8A6 6 0 0 1 17.3 6a3.5 3.5 0 0 1 .7 9H6ZM8 18l-1 3M12 18l-1 3M16 18l-1 3"/></symbol>
+  <symbol id="soi-snow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2v20M3.3 7l17.4 10M20.7 7 3.3 17"/></symbol>
+  <symbol id="soi-calendar" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18M8 14h3M8 17h3M14 14h3"/></symbol>
+  <symbol id="soi-clock" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></symbol>
+  <symbol id="soi-brain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 4a3 3 0 0 0-3 3 3 3 0 0 0-1 5.8V16a3 3 0 0 0 3 3h1V4H9ZM15 4a3 3 0 0 1 3 3 3 3 0 0 1 1 5.8V16a3 3 0 0 1-3 3h-1V4h1ZM9 9h6M9 13h6"/></symbol>
+  <symbol id="soi-arrow-right" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14m0 0-6-6m6 6-6 6"/></symbol>
+  <symbol id="soi-arrow-left" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M19 12H5m0 0 6-6m-6 6 6 6"/></symbol>
+  <symbol id="soi-arrow-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 19V5m0 0-6 6m6-6 6 6"/></symbol>
+  <symbol id="soi-arrow-down" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14m0 0-6-6m6 6 6-6"/></symbol>
+  <symbol id="soi-refresh" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 11a8 8 0 1 0-2 6.5M20 4v7h-7"/></symbol>
+  <symbol id="soi-repeat" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M17 2l4 4-4 4M3 11V9a3 3 0 0 1 3-3h15M7 22l-4-4 4-4M21 13v2a3 3 0 0 1-3 3H3"/></symbol>
+  <symbol id="soi-box" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m12 2 9 5v10l-9 5-9-5V7l9-5ZM3 7l9 5 9-5M12 12v10"/></symbol>
+  <symbol id="soi-folder" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V7Z"/></symbol>
+  <symbol id="soi-archive" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="4" rx="1"/><path d="M5 8v11a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8M10 12h4"/></symbol>
+  <symbol id="soi-dice" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="18" height="18" rx="3"/><circle cx="8" cy="8" r="1"/><circle cx="16" cy="8" r="1"/><circle cx="12" cy="12" r="1"/><circle cx="8" cy="16" r="1"/><circle cx="16" cy="16" r="1"/></symbol>
+  <symbol id="soi-target" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1.5"/></symbol>
+  <symbol id="soi-pen" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20l4-1L20 7a2.1 2.1 0 0 0-3-3L5 16l-1 4ZM15 6l3 3"/></symbol>
+  <symbol id="soi-building" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 21V5a2 2 0 0 1 2-2h8a2 2 0 0 1 2 2v16M16 9h3a2 2 0 0 1 2 2v10M2 21h20M8 7h2M8 11h2M8 15h2M12 7h1M12 11h1M12 15h1"/></symbol>
+  <symbol id="soi-house" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 11 9-8 9 8M5 10v10h14V10M10 20v-6h4v6"/></symbol>
+  <symbol id="soi-landmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m3 10 9-7 9 7M4 10h16M6 10v9M10 10v9M14 10v9M18 10v9M3 19h18"/></symbol>
+  <symbol id="soi-image" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><circle cx="8.5" cy="9" r="1.5"/><path d="m3 17 5-5 4 4 3-3 6 5"/></symbol>
+  <symbol id="soi-teapot" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 9h11v6a5 5 0 0 1-5 5h-1a5 5 0 0 1-5-5V9ZM16 10h2a3 3 0 0 1 0 6h-2M3 12H1M7 6c0-1.5 1-2 1-3M11 6c0-1.5 1-2 1-3"/></symbol>
+  <symbol id="soi-heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-8-4.8-8-10.5A4.5 4.5 0 0 1 12 6a4.5 4.5 0 0 1 8 3.5C20 15.2 12 20 12 20Z"/></symbol>
+  <symbol id="soi-eye" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12s3.5-6 10-6 10 6 10 6-3.5 6-10 6S2 12 2 12Z"/><circle cx="12" cy="12" r="2.5"/></symbol>
+  <symbol id="soi-fire" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 22a6 6 0 0 0 6-6c0-3-2-5-3-7-1 2-2 2-2 2s0-4-3-7c-1 4-4 6-4 12a6 6 0 0 0 6 6Z"/></symbol>
+  <symbol id="soi-camera" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 7h3l2-3h6l2 3h3a1 1 0 0 1 1 1v11a1 1 0 0 1-1 1H4a1 1 0 0 1-1-1V8a1 1 0 0 1 1-1Z"/><circle cx="12" cy="13" r="3.5"/></symbol>
+  <symbol id="soi-news" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 8h5v6H7zM15 8h3M15 12h3M7 17h11"/></symbol>
+  <symbol id="soi-money" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2.5"/><path d="M6 10h.01M18 14h.01"/></symbol>
+  <symbol id="soi-card" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="5" width="20" height="14" rx="2"/><path d="M2 10h20M6 15h4"/></symbol>
+  <symbol id="soi-ban" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m5.6 5.6 12.8 12.8"/></symbol>
+  <symbol id="soi-volume" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 9v6h4l5 4V5L8 9H4ZM17 9a4 4 0 0 1 0 6M19.5 6.5a7.5 7.5 0 0 1 0 11"/></symbol>
+  <symbol id="soi-chart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V4M4 20h17M8 16v-4M12 16V8M16 16v-6M20 16v-9"/></symbol>
+  <symbol id="soi-candle" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 11h6v10H9V11ZM12 3v8M12 3c1.5 1.5 1.5 3 0 4-1.5-1-1.5-2.5 0-4Z"/></symbol>
+  <symbol id="soi-sofa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 11V8a3 3 0 0 1 3-3h10a3 3 0 0 1 3 3v3M2 12a2 2 0 0 1 4 0v4h12v-4a2 2 0 0 1 4 0v6H2v-6ZM5 18v2M19 18v2"/></symbol>
+  <symbol id="soi-tree" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 21v-6M12 3 6 12h12L12 3ZM12 8 5 17h14L12 8Z"/></symbol>
+  <symbol id="soi-wrench" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M15 3a6 6 0 0 0-5.5 8.4L3 18a2 2 0 0 0 3 3l6.6-6.5A6 6 0 0 0 21 9l-3 3-3-3 3-3a6 6 0 0 0-3-3Z"/></symbol>
+  <symbol id="soi-broom" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m14 3 7 7-6 6-7-7 6-6ZM8 9 3 20l9-2"/></symbol>
+  <symbol id="soi-shopping" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 4h2l2.5 11h11L21 7H6M9 20h.01M17 20h.01"/></symbol>
+  <symbol id="soi-link" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M10 13a5 5 0 0 0 7.5.5l2-2a5 5 0 0 0-7-7l-1 1M14 11a5 5 0 0 0-7.5-.5l-2 2a5 5 0 0 0 7 7l1-1"/></symbol>
+  <symbol id="soi-phone" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2" width="12" height="20" rx="2"/><path d="M10 18h4"/></symbol>
+  <symbol id="soi-monitor" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="3" width="20" height="14" rx="2"/><path d="M8 21h8M12 17v4"/></symbol>
+  <symbol id="soi-plane" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m21 3-8.5 8.5M21 3l-6.5 18-4-7.5L3 9.5 21 3Z"/></symbol>
+  <symbol id="soi-car" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 17H3v-5l2-5h14l2 5v5h-2M5 17h14M7 17v2M17 17v2M7 12h10M7 12h.01M17 12h.01"/></symbol>
+  <symbol id="soi-ship" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17h18l-2 4H5l-2-4ZM5 17V9h14v8M12 3v6M8 9V6h8v3"/></symbol>
+  <symbol id="soi-medal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14" r="5"/><path d="m9 9-2-6h4l1 4M15 9l2-6h-4l-1 4M12 12v4l2-1"/></symbol>
+  <symbol id="soi-crown" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 18h18l-1-11-5 4-3-6-3 6-5-4-1 11ZM5 21h14"/></symbol>
+  <symbol id="soi-info" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></symbol>
+  <symbol id="soi-question" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M9.5 9a2.5 2.5 0 1 1 4 2c-1 .7-1.5 1.2-1.5 2.5M12 17h.01"/></symbol>
+  <symbol id="soi-thumbs-up" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 10v11H4V10h3ZM7 10l4-7a2 2 0 0 1 3 2l-1 5h6a2 2 0 0 1 2 2.4l-1.4 6a2 2 0 0 1-2 1.6H7"/></symbol>
+  <symbol id="soi-key" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="8" cy="15" r="4"/><path d="m11 12 9-9M17 6l2 2M14 9l2 2"/></symbol>
+  <symbol id="soi-bell" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M18 9a6 6 0 0 0-12 0c0 6-3 7-3 7h18s-3-1-3-7ZM10 20a2 2 0 0 0 4 0"/></symbol>
+  <symbol id="soi-pill" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="9" width="18" height="6" rx="3" transform="rotate(-45 12 12)"/><path d="M8.5 8.5 15.5 15.5"/></symbol>
+  <symbol id="soi-plus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 5v14M5 12h14"/></symbol>
+  <symbol id="soi-minus" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 12h14"/></symbol>
+  <symbol id="soi-heart-pulse" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-8-4.8-8-10.5A4.5 4.5 0 0 1 12 6a4.5 4.5 0 0 1 8 3.5C20 15.2 12 20 12 20Z"/><path d="M7.5 12h2l1.5-2.5 2 5 1.5-2.5h2"/></symbol>
+  <symbol id="soi-flag" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 22V4M5 4h13l-2 4 2 4H5"/></symbol>
+  <symbol id="soi-compass" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="m15.5 8.5-2 5-5 2 2-5 5-2Z"/></symbol>
+  <symbol id="soi-paw" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="7" cy="9" r="1.4"/><circle cx="11" cy="6" r="1.4"/><circle cx="15" cy="6" r="1.4"/><circle cx="19" cy="9" r="1.4"/><path d="M12 12c-3 0-5 2.5-5 4.5 0 1.7 1.2 2.5 2.6 2.5 1 0 1.5-.5 2.4-.5s1.4.5 2.4.5c1.4 0 2.6-.8 2.6-2.5 0-2-2-4.5-5-4.5Z"/></symbol>
+  <symbol id="soi-smile" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M8 14s1.5 2.5 4 2.5 4-2.5 4-2.5M9 9h.01M15 9h.01"/></symbol>
+  <symbol id="soi-suitcase" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="14" rx="2"/><path d="M9 7V4h6v3M3 12h18"/></symbol>
+  <symbol id="soi-shirt" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m8 3 4 2 4-2 5 3-2 4-2-1v12H7V9l-2 1-2-4 5-3Z"/></symbol>
+  <symbol id="soi-dna" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3c0 5 12 5 12 10s-12 5-12 8M18 3c0 5-12 5-12 10s12 5 12 8M7 7h10M7 17h10"/></symbol>
+  <symbol id="soi-infinity" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 12c-2 0-3-1.5-3-3s1-3 3-3 3 1.5 6 6 4 6 6 6 3-1.5 3-3-1-3-3-3-3 1.5-6 6-4 6-6 6Z"/></symbol>
+  <symbol id="soi-grid" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="3" width="7" height="7"/><rect x="14" y="3" width="7" height="7"/><rect x="3" y="14" width="7" height="7"/><rect x="14" y="14" width="7" height="7"/></symbol>
+  <symbol id="soi-wave" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M2 12c2 0 2-4 4-4s2 8 4 8 2-10 4-10 2 10 4 10 2-4 4-4"/></symbol>
+  <symbol id="soi-leaf" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M20 4C9 4 4 9 4 16a4 4 0 0 0 4 4c7 0 12-5 12-16ZM4 20c3-5 7-9 12-12"/></symbol>
+  <symbol id="soi-diamond" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m6 3 12 0 4 6-10 12L2 9l4-6ZM2 9h20M6 3l2 6 4 12 4-12 2-6"/></symbol>
+  <symbol id="soi-ring" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="14" r="5"/><path d="m9 9 1.5-6h3L15 9"/></symbol>
+  <symbol id="soi-siren" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M5 18a7 7 0 0 1 14 0H5ZM4 21h16M12 4v3M4.5 7.5 6.5 9.5M19.5 7.5 17.5 9.5"/></symbol>
+  <symbol id="soi-ambulance" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="2" y="6" width="13" height="10" rx="1"/><path d="M15 9h4l3 3v4h-7V9ZM6 9h5M8.5 6.5v5M6 16v2M19 16v2"/></symbol>
+  <symbol id="soi-candy" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="9" width="12" height="6" rx="3"/><path d="m6 12-3-3v6l3-3ZM18 12l3-3v6l-3-3ZM9 9l3 6M15 9l-3 6"/></symbol>
+  <symbol id="soi-cake" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20h16v-7H4v7ZM4 16c2 0 2 2 4 2s2-2 4-2 2 2 4 2 2-2 4-2M8 13V9M12 13V9M16 13V9M8 6h.01M12 6h.01M16 6h.01"/></symbol>
+  <symbol id="soi-bookmark" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M6 3h12v18l-6-4-6 4V3Z"/></symbol>
+  <symbol id="soi-sliders" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="9" cy="6" r="2"/><circle cx="15" cy="12" r="2"/><circle cx="10" cy="18" r="2"/></symbol>
+  <symbol id="soi-logout" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4M16 17l5-5-5-5M21 12H9"/></symbol>
+  <symbol id="soi-swap" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M7 7h13l-3-3M17 17H4l3 3"/></symbol>
+  <symbol id="soi-play" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m7 4 13 8-13 8V4Z"/></symbol>
+  <symbol id="soi-pause" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="4" width="4" height="16"/><rect x="14" y="4" width="4" height="16"/></symbol>
+  <symbol id="soi-eye-off" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 3l18 18M10.6 6.2A10 10 0 0 1 12 6c6.5 0 10 6 10 6a17 17 0 0 1-3.2 3.8M6.6 6.6A17 17 0 0 0 2 12s3.5 6 10 6a10 10 0 0 0 3.4-.6"/></symbol>
+  <symbol id="soi-star-heart" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 20s-8-4.8-8-10.5A4.5 4.5 0 0 1 12 6a4.5 4.5 0 0 1 8 3.5C20 15.2 12 20 12 20Z"/><path d="m12 9 1 2 2 1-2 1-1 2-1-2-2-1 2-1 1-2Z"/></symbol>
+  <symbol id="soi-shield-alert" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 2 4 5.5v6c0 5 3.4 9.2 8 10.5 4.6-1.3 8-5.5 8-10.5v-6L12 2Z"/><path d="M12 8v5M12 16h.01"/></symbol>
+  <symbol id="soi-calendar-check" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M8 3v4M16 3v4M3 10h18m-9 3 2 2 3-3"/></symbol>
+  <symbol id="soi-scale" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M5 21h14M4 7h16M6 7 3 14h6L6 7ZM18 7l-3 7h6l-3-7Z"/></symbol>
+  <symbol id="soi-rainbow" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M3 17a9 9 0 0 1 18 0M6 17a6 6 0 0 1 12 0M9 17a3 3 0 0 1 6 0"/></symbol>
+  <symbol id="soi-graduation" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m2 9 10-5 10 5-10 5L2 9ZM6 11v5c0 1.5 2.7 3 6 3s6-1.5 6-3v-5M22 9v6"/></symbol>
+  <symbol id="soi-mountain" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m2 20 7-12 4 6 3-4 6 10H2Z"/></symbol>
+  <symbol id="soi-disc" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.5"/><path d="M12 3a9 9 0 0 1 9 9"/></symbol>
+  <symbol id="soi-signal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="M4 18a12 12 0 0 1 16 0M7 15a8 8 0 0 1 10 0M10 12a4 4 0 0 1 4 0M12 18h.01"/></symbol>
+</svg>
+
 <div class="device">
   <div class="statusbar">
     <span id="clock">10:00</span>
@@ -6245,6 +6408,171 @@ function bindThWordBar(root, onChange){
     if (b < a + 100) { toast('最长字数需比最短字数至少多 100 字'); return; }
     setThWordRange({ min:a, max:b, preset:'custom' });
     if (typeof onChange === 'function') onChange(thWordRange());
+  };
+}
+/* ===== v12.0 小剧场：套用过往剧场背景开新场 + 站外指令一键套用（适应性拆分） ===== */
+const TH_ROMAN_DIRECT = ['', '', 'Ⅱ','Ⅲ','Ⅳ','Ⅴ','Ⅵ','Ⅶ','Ⅷ','Ⅸ','Ⅹ','Ⅺ','Ⅻ'];
+const TH_ROMAN_ASCII = [[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']];
+const TH_ROMAN_GLYPH = { I:'Ⅰ', V:'Ⅴ', X:'Ⅹ', L:'Ⅼ', C:'Ⅽ', D:'Ⅾ', M:'Ⅿ' };
+function thRomanNumeral(n){
+  n = Math.max(2, Math.floor(Number(n) || 2));
+  if (n <= 12) return TH_ROMAN_DIRECT[n];   // ⅡⅢⅣⅤⅥⅦⅧⅨⅩⅪⅫ 单字形
+  let x = n, out = '';
+  for (const pair of TH_ROMAN_ASCII) { while (x >= pair[0]) { out += pair[1]; x -= pair[0]; } }
+  return out.replace(/[IVXLCDM]/g, c => TH_ROMAN_GLYPH[c]);
+}
+function thNormTitle(t){ return String(t || '').replace(/[《》]/g, '').replace(/\s+/g, ' ').trim(); }
+function thBaseTitle(t){
+  return thNormTitle(t).replace(/\s*[ⅠⅡⅢⅣⅤⅥⅦⅧⅨⅩⅪⅫⅭⅮⅬⅯ]+\s*$/, '').trim() || '未命名剧场';
+}
+/* 同名顺延 ⅡⅢⅣⅤⅥ…，仅在已有标题集合上递增，绝不改写原剧场记录 */
+function thNextVariantTitle(base, extraTitles){
+  const root = thBaseTitle(base);
+  const used = new Set();
+  const add = t => { const s = thNormTitle(t); if (s) used.add(s); };
+  try {
+    const dyn = store.get('dynamicMilestoneQuests', {}) || {};
+    Object.keys(dyn).forEach(k => add(dyn[k] && dyn[k].title));
+    const live = store.get('theaterSession', null);
+    if (live && live.title) add(live.title);
+  } catch (_) {}
+  if (Array.isArray(extraTitles)) extraTitles.forEach(add);
+  let n = 2;
+  while (used.has(root + ' ' + thRomanNumeral(n)) || used.has(root + thRomanNumeral(n))) n++;
+  return `《${root} ${thRomanNumeral(n)}》`;
+}
+/* 文本域随内容自动增高：场景背景不设字数或高度上限，全文可见可改 */
+function thAutoGrow(ta){
+  if (!ta) return;
+  const fit = () => {
+    if (!ta.isConnected) return;
+    ta.style.height = 'auto';
+    ta.style.height = Math.max(ta.scrollHeight + 4, 92) + 'px';
+  };
+  fit();
+  requestAnimationFrame(fit);
+}
+/* 原样提取历史剧场的全部填写设定（背景/时间/人物/基调/幕数/写作要求/字数），不摘要、不截断、不注入额外文案 */
+function thReuseSource(r){
+  const rec = r || {};
+  let q = null;
+  try {
+    const dyn = store.get('dynamicMilestoneQuests', {}) || {};
+    if (rec.qid && dyn[rec.qid]) q = dyn[rec.qid];
+  } catch (_) {}
+  const rawDesc = String((q && q.desc) || '');
+  let descBrief = '';
+  if (rawDesc && !rawDesc.startsWith('（由存档快照重建）')) {
+    const dm = rawDesc.match(/^【[^】]*】[^：]*：(?:[\s\S]*?：)?([\s\S]*)$/);
+    descBrief = (dm ? dm[1] : rawDesc).trim();
+  }
+  const sceneBrief = String(rec.sceneBrief || (q && q.sceneBrief) || descBrief || '');
+  let sceneTime = rec.sceneTime || (q && q.sceneTime) || null;
+  if (!sceneTime) {
+    try {
+      const live = store.get('theaterSession', null);
+      if (live && live.qid === rec.qid && live.sceneTime) sceneTime = live.sceneTime;
+    } catch (_) {}
+  }
+  let style = rec.style || (q && q.style) || '';
+  if (!style) {
+    const sn = rawDesc.match(/^【[^】]*】([^：]+)：/);
+    if (sn) {
+      const map = { '电影正剧':'movie', '深夜密谈':'late_night', '损友互怼':'snark', '战前高压':'crisis', '独处微醺':'intimate', '轻松整活':'humor' };
+      for (const k in map) if (sn[1].includes(k)) { style = map[k]; break; }
+    }
+  }
+  const peers = (Array.isArray(rec.peers) && rec.peers.length) ? rec.peers.slice()
+    : ((q && Array.isArray(q.peers) && q.peers.length) ? q.peers.slice() : ['托尼·斯塔克']);
+  return {
+    sceneBrief,
+    sceneTime,
+    style: style || 'movie',
+    peers,
+    turns: Number(rec.plannedTurns || (q && q.maxTurns) || rec.turnsCount) || 5,
+    writingReq: String(rec.writingReq || (q && q.writingReq) || ''),
+    commandNote: String(rec.commandNote || (q && q.commandNote) || ''),
+    wordRange: rec.wordRange || (q && q.wordRange) || null,
+    timeLabel: String(rec.time || '')
+  };
+}
+function thBuildReuseBrief(r){
+  return String((r && r.sceneBrief) || '');
+}
+/* 玩家站外指令解析：$剧情设定/元指令$写作要求… —— 自适应拆分为向导字段 */
+function thParseExternalCommand(raw){
+  const text = String(raw || '').trim();
+  if (!text) return null;
+  const dollars = [];
+  for (let i = 0; i < text.length; i++) if (text[i] === '$') dollars.push(i);
+  let premise = text, writingReq = '';
+  if (dollars.length >= 2) {
+    premise = text.slice(dollars[0] + 1, dollars[1]).trim();
+    writingReq = text.slice(dollars[1] + 1).replace(/^\s*写作要求\s*[:：]?\s*/, '').replace(/\$+\s*$/, '').trim();
+  } else {
+    if (dollars.length === 1) premise = text.slice(dollars[0] + 1).trim();
+    const m = premise.match(/(?:^|\n)\s*写作要求\s*[:：]?\s*/);
+    if (m) { writingReq = premise.slice(m.index + m[0].length).trim(); premise = premise.slice(0, m.index).trim(); }
+  }
+  const metaRe = /(暂停(?:目前|当前)?的?主线剧情|不计入主线|番外(?:小)?剧场|独立(?:于)?主线|不(?:改变|影响)主线|支线剧情)/g;
+  const metaHits = [];
+  let mm;
+  while ((mm = metaRe.exec(premise))) metaHits.push(mm[0]);
+  let body = premise;
+  const lines = premise.split('\n');
+  if (metaHits.length && /暂停|不计入主线|番外/.test(lines[0])) {
+    const first = lines[0].split(/(?<=[。！？!?])/)[0] || '';
+    if (/(暂停|不计入主线|番外)/.test(first)) lines[0] = lines[0].slice(first.length).trim();
+    if (!lines[0]) lines.shift();
+    body = lines.join('\n').trim();
+  }
+  const independent = /暂停.*主线|不计入主线|独立于主线|不改变.*主线|不影响.*主线|番外/.test(metaHits.join(' '));
+  const firstSentence = (body.split(/[。！？\n]/)[0] || '').replace(/^(某天|有一天|一天|夜里|深夜|忽然|突然)[，,\s]*/, '').trim();
+  const seedAll = firstSentence || premise.split(/[。！？\n]/)[0] || '站外指令剧场';
+  const clause = seedAll.split(/[，,]/)[0].trim();
+  const cleanTitle = (((clause.length >= 5 ? clause : seedAll)
+    .replace(/^[《》「」"'“”\s]+|[《》「」"'“”\s]+$/g, '').slice(0, 16)
+    .replace(/[一，,在与和的了是把被向对是有到着]$/, '')) || '站外指令剧场');
+  const hasUser = /\buser\b|玩家|你/i.test(premise);
+  const hasChar = /\bchar\b/i.test(premise);
+  let named = [];
+  try { named = store.contacts().map(c => c.name).filter(n => premise.includes(n)); } catch (_) {}
+  let style = 'movie';
+  if (/番外|整活|荒唐|搞笑|闹剧|河神|喜剧|轻快/.test(premise)) style = 'humor';
+  else if (/深夜|密谈|坦白|心事|低语/.test(premise)) style = 'late_night';
+  else if (/互怼|抬杠|拆台/.test(premise)) style = 'snark';
+  else if (/警报|战前|生死|危机/.test(premise)) style = 'crisis';
+  else if (/独处|暧昧|靠近|微醺|亲密/.test(premise)) style = 'intimate';
+  const qCount = (premise.match(/[？?]/g) || []).length;
+  const turns = Math.max(3, Math.min(12, Math.round(qCount / 2) + 3));
+  const placeholders = [hasUser ? 'user' : null, hasChar ? 'char' : null].filter(Boolean);
+  const commandNote = (independent ? '【暂停主线 · 不计入主线 · 独立番外】' : '【玩家站外指令】')
+    + (placeholders.length ? ` 原指令采用占位称谓：${placeholders.join('、')}；请沿用指令中的称谓写作，user 指玩家本人，char 指出场角色。` : '');
+  return { raw:text, premise, body: body || premise, writingReq, metaHits, independent,
+    title: cleanTitle, hasUser, hasChar, named, style, turns, placeholders, commandNote };
+}
+/* 玩家姓名与联系人映射：user=玩家姓名，char=玩家自选联系人 */
+function thPlayerName(){ try { return String((store.profile()||{}).name||'').trim() || '你'; } catch(_) { return '你'; } }
+function thWizardContacts(){
+  try { return store.contacts().filter(c => !isAI(c.name) || c.name === '贾维斯' || c.name === '幻视'); }
+  catch(_) { return []; }
+}
+function thFormatCommandNote(independent, userName, charName, placeholders){
+  return (independent ? '【暂停主线 · 不计入主线 · 独立番外】' : '【玩家站外指令】')
+    + ` 本场玩家：${userName}；出场角色：${charName}。`
+    + (placeholders.length ? ` 原指令占位称谓 ${placeholders.join('、')} 已按此映射替换。` : '');
+}
+function thApplyCommandActors(parsed, charName, userName){
+  const cn = String(charName || '').trim() || '托尼·斯塔克';
+  const un = String(userName || '').trim() || thPlayerName();
+  const rep = t => String(t || '').replace(/\bchar\b/gi, cn).replace(/\buser\b/gi, un);
+  const body = rep(parsed.body), premise = rep(parsed.premise), writingReq = rep(parsed.writingReq);
+  const meta = thParseExternalCommand(body || premise);
+  return {
+    body, premise, writingReq,
+    title: (meta && meta.title) || rep(parsed.title),
+    userName: un, charName: cn,
+    commandNote: thFormatCommandNote(parsed.independent, un, cn, parsed.placeholders)
   };
 }
 const TH = {
@@ -14636,6 +14964,10 @@ host.querySelector('#s_file_inp').onchange = (e) => {
 const APP_VERSION = { current:'v12.0', released:'2026-12-22' };
 const UPDATE_NOTES = [
 { version:'v12.0', date:'2026-12-22', items:[
+  {tag:'修复',text:'修复小剧场「套用过往剧场」时模型读不到原剧场背景与内容的问题：移除套用抬头与分幕摘要截断，改为将历史剧场填写的场景背景、时间锚点、人物、基调、幕数、字数区间与写作要求全部逐字原样沿用并注入开场及后续每一幕；同时解除场景背景输入框的字数/高度上限，随内容自动增高、全文可见可改，原剧场记录与结局保持不变。'},
+  {tag:'重构',text:'全局图标归一化：建立统一的线性 SVG 图标族（132 枚 currentColor 图标），自动替换界面中全部 emoji 图标，覆盖桌面、各 App、弹窗、按钮与状态提示；三套主题同步适配，视觉语言与配色完全一致，业务文案与功能不变。'},
+  {tag:'新增',text:'小剧场支持套用过往剧场开新剧场：可从档案列表、全幕回顾或向导一键原样套用旧剧场的场景背景、时间、人物及全部填写设定，独立开场推演且不覆盖原剧场记录与结局；同名新剧场按 ⅡⅢⅣⅤⅥ… 依序标注。'},
+  {tag:'新增',text:'小剧场支持玩家站外指令一键套用与自适应拆分：粘贴 $剧情设定$写作要求 指令（内置示例一键填入），自动识别暂停主线/不计入主线元指令、剧名、情境、幕数、基调与写作要求；user 自动映射为玩家姓名，char 由玩家自选联系人，原文占位自动替换，套用后向导内所有字段（含写作要求）均可继续修改，并注入开场及后续每一幕生成。'},
   {tag:'新增',text:'小剧场新增每回合自定义字数区间与字数预设：🍬 精短 400~700 / 📖 标准 800~1500 / 🕯️ 沉浸 1500~2500 三档 + 自由区间（200~6000 字），在「新开一场」向导与剧场推演界面均可随时调整，开场、续幕与终章提示词均按生效区间生成，与世界线 / 约饭字数设置互不干扰。'},
   {tag:'修复',text:'约饭开屏手绘碰杯：两枚杯垫由桌面两端移回各自酒杯底座正下方，与杯座贴合、稳稳托住酒杯，三套主题统一修正，其余线条与动效不变。'},
   {tag:'调整',text:'小剧场自定义向导「时间锚点」步骤移除「锁定时间并开场」按钮，仅保留「重新同步主线锚点」；四步填写、进度勾选与底部启动键流程不变，约饭同款锁定按钮不受影响。'},
@@ -28545,6 +28877,7 @@ apps.theater = {
                   <div class="th-arch-actions">
                     <button type="button" class="th-arch-toggle" data-preview-toggle="${esc(key)}" data-preview-idx="${idx}" data-preview-title="${esc(shortTitle(r.title))}"
                       aria-expanded="${open}" aria-controls="th_prev_${idx}" aria-label="${open ? '收起' : '展开'}《${esc(shortTitle(r.title))}》剧情速览" title="${open ? '📕 收起速览' : '📖 剧情速览'}"><span class="th-arch-caret" aria-hidden="true">▾</span></button>
+                    <button type="button" class="th-reuse-btn" data-reuse-id="${esc(r.id)}" title="套用本场背景开新剧场（不覆盖原剧场）" aria-label="套用《${esc(shortTitle(r.title))}》背景开新剧场">♻️ 套用</button>
                     <button type="button" class="th-del" data-single-del="${esc(r.id)}" aria-label="删除《${esc(shortTitle(r.title))}》剧场记录" title="删除《${esc(shortTitle(r.title))}》">🗑 删</button>
                   </div>
                 </div>
@@ -28669,6 +29002,13 @@ apps.theater = {
           }
         };
 
+        // 套用背景开新剧场（不覆盖原档案）
+        host.querySelectorAll('[data-reuse-id]').forEach(btn => btn.onclick = (e) => {
+          e.stopPropagation();
+          const item = archive.find(x => String(x.id) === String(btn.dataset.reuseId));
+          if (item) { d.remove(); self.applyArchivedBackground(item, archive, v); }
+        });
+
         // 打开全幕详情（详情按钮为原生 button，与复选框/速览/删除平级）
         host.querySelectorAll('[data-open-th-detail]').forEach(btn => {
           btn.onclick = () => {
@@ -28749,6 +29089,7 @@ apps.theater = {
           <div class="th-arch-actions">
             <button type="button" class="th-arch-toggle" data-hall-toggle="${esc(key)}" data-hall-idx="${idx}"
               aria-expanded="${open}" aria-controls="th_hall_prev_${idx}" aria-label="${open ? '收起' : '展开'}《${esc(shortTitle(r.title))}》剧情速览" title="${open ? '📕 收起速览' : '📖 剧情速览'}"><span class="th-arch-caret" aria-hidden="true">▾</span></button>
+            <button type="button" class="th-reuse-btn" data-hall-reuse="${idx}" title="套用本场背景开新剧场（不覆盖原剧场）" aria-label="套用《${esc(shortTitle(r.title))}》背景开新剧场">♻️ 套用</button>
             <button type="button" class="th-del" data-hall-del="${esc(key)}" aria-label="删除《${esc(shortTitle(r.title))}》剧场记录" title="删除《${esc(shortTitle(r.title))}》">🗑 删</button>
           </div>
         </div>
@@ -28827,6 +29168,11 @@ apps.theater = {
         self.refreshTheaterHall(v, (self._hallSeq = (self._hallSeq || 0) + 1));
       }
     });
+    body.querySelectorAll('[data-hall-reuse]').forEach(btn => btn.onclick = (e) => {
+      e.stopPropagation();
+      const item = archive[+btn.dataset.hallReuse];
+      if (item) self.applyArchivedBackground(item, archive, v);
+    });
     body.querySelectorAll('[data-hall-detail]').forEach(btn => btn.onclick = (e) => {
       e.stopPropagation();
       const mem = v.querySelector('#th_mem');
@@ -28865,7 +29211,8 @@ apps.theater = {
     const self = this;
     const f = flags();
     const contacts = store.contacts().filter(c => !isAI(c.name) || c.name === '贾维斯' || c.name === '幻视');
-    let selectedPeers = ['托尼·斯塔克'];
+    const apInit = self._ctApplied || {};
+    let selectedPeers = Array.isArray(apInit.peers) && apInit.peers.length ? apInit.peers.slice() : ['托尼·斯塔克'];
     const STYLES = [
       { k: 'movie', n: '🎬 电影正剧', desc: '动作细节与心理暗涌，克制有质感' },
       { k: 'late_night', n: '🌙 深夜密谈', desc: '凌晨三点，卸下防备的真实低语' },
@@ -28874,7 +29221,9 @@ apps.theater = {
       { k: 'intimate', n: '🕯️ 独处微醺', desc: '安静空间，不经意的靠近与试探' },
       { k: 'humor', n: '🍕 轻松整活', desc: '鸡飞狗跳的日常，意外与搞怪' }
     ];
-    let selectedStyle = 'movie';
+    let selectedStyle = apInit.style || 'movie';
+    self._ctSetPeers = arr => { selectedPeers = Array.isArray(arr) ? arr.slice() : selectedPeers; };
+    self._ctSetStyle = k => { selectedStyle = k || 'movie'; };
     // 时间点/背景草稿挂在 app 实例上：关闭弹窗再打开仍可恢复
     const draft = self._ctSceneDraft && typeof self._ctSceneDraft === 'object'
       ? self._ctSceneDraft : (self._ctSceneDraft = defaultSceneDraft());
@@ -28907,6 +29256,17 @@ apps.theater = {
             <div class="dt-wiz-count"><b id="ct_wiz_count">0</b><span> / 4</span></div>
           </div>
           <div class="dt-wiz-bar"><i id="ct_wiz_bar" style="width:0%"></i></div>
+        </div>
+
+        <div class="th-quick-bar">
+          <button type="button" class="btn ghost sm" id="ct_ext_cmd_btn">📥 站外指令一键套用</button>
+          <button type="button" class="btn ghost sm" id="ct_reuse_hist_btn">♻️ 套用过往剧场背景</button>
+          <span class="th-quick-tip">粘贴 $剧情$写作要求 自动拆分 · 或沿用旧剧场背景开新场（不覆盖原剧场）</span>
+        </div>
+        <div id="ct_applied_summary" class="th-applied-summary" ${self._ctApplied ? '' : 'hidden'}>
+          <div class="th-ap-kicker" id="ct_ap_kicker">${self._ctApplied ? esc(self._ctApplied.kicker || '') : ''}</div>
+          <div class="th-ap-title" id="ct_ap_title">${self._ctApplied ? esc(self._ctApplied.title || '') : ''}</div>
+          <div class="th-ap-meta" id="ct_ap_meta">${self._ctApplied ? esc(self._ctApplied.meta || '') : ''}</div>
         </div>
 
         <section class="dt-wiz-step ${wizOpen === 'basic' ? 'is-open' : ''} ${wiz.basic ? 'is-done' : ''}" data-wiz-step="basic">
@@ -28981,6 +29341,11 @@ apps.theater = {
               <div class="eyebrow">WORDS · 每回合字数区间</div>
               ${thWordChipsHtml(thWordRange())}
             </div>
+            <div class="card" style="padding:10px 12px;margin-bottom:9px" id="ct_wreq_card" ${apInit.writingReq || apInit.commandNote ? '' : 'hidden'}>
+              <div class="eyebrow">PROMPT · 站外指令与写作要求（可修改）</div>
+              <div class="hint" id="ct_wreq_meta" style="font-size:10px;margin-bottom:6px;line-height:1.5">${esc(apInit.meta || '')}</div>
+              <textarea id="ct_writing_req" class="inp" rows="5" style="font-size:11.5px;line-height:1.65" placeholder="站外指令的写作要求将在此呈现，可随时修改，开场与后续每一幕持续生效">${esc(apInit.writingReq || '')}</textarea>
+            </div>
             ${wizDone('scene','完成并返回清单顶部')}
           </div></div>
         </section>
@@ -29004,7 +29369,10 @@ apps.theater = {
       toast(`每回合字数已设为 ${r.min}~${r.max} 字`);
     });
     const ctDesc = d.querySelector('#ct_scene_desc');
-    if (ctDesc) ctDesc.oninput = () => { draft.brief = ctDesc.value; self._ctSceneDraft = draft; };
+    if (ctDesc) {
+      thAutoGrow(ctDesc);
+      ctDesc.oninput = () => { draft.brief = ctDesc.value; self._ctSceneDraft = draft; thAutoGrow(ctDesc); };
+    }
 
     // 选人
     d.querySelectorAll('[data-ct-peer]').forEach(chip => {
@@ -29040,6 +29408,7 @@ apps.theater = {
         if (box.value.trim() && !confirm('替换当前情境描述？')) return;
         box.value = btn.dataset.ctPre;
         draft.brief = box.value;
+        thAutoGrow(box);
         self._ctSceneDraft = draft;
       };
     });
@@ -29084,12 +29453,30 @@ apps.theater = {
         await TH.clearLive('ended');
         TH.invalidate();
       }
+      const ap = self._ctApplied || {};
       const customTitle = d.querySelector('#ct_custom_title').value.trim();
-      const sceneBrief = d.querySelector('#ct_scene_desc').value.trim() || '实验室深夜偶然相遇，就一件悬而未决的事情展开长谈。';
-      const questTitle = customTitle ? `《${customTitle.replace(/[《》]/g, '')}》` : `《${sceneBrief.slice(0, 14)}》`;
+      const sceneBrief = d.querySelector('#ct_scene_desc').value.trim();
+      let questTitle = customTitle ? `《${customTitle.replace(/[《》]/g, '')}》` : `《${sceneBrief.slice(0, 14)}》`;
+      const dynTitles = Object.values(store.get('dynamicMilestoneQuests', {}) || {}).map(q => q && q.title).filter(Boolean);
+      let arcTitles = [];
+      try { arcTitles = (await store.getTheaterArchive()).map(r => r && r.title).filter(Boolean); } catch (_) {}
+      const allTitles = dynTitles.concat(arcTitles);
+      if (ap.kind === 'archive' || allTitles.includes(thNormTitle(questTitle))) {
+        questTitle = thNextVariantTitle(questTitle, allTitles);
+      }
       const curStyleObj = STYLES.find(s => s.k === selectedStyle) || STYLES[0];
       const sceneTime = draftToSceneTime(draft);
       const tf = sceneTimeFlags(sceneTime);
+      const wreqEl = d.querySelector('#ct_writing_req');
+      const _wreq = String(wreqEl ? wreqEl.value : (ap.writingReq || '')).trim();
+      let _cnote = String(ap.commandNote || '').trim();
+      if (ap.charName) _cnote += ` 本场玩家：${ap.userName || thPlayerName()}；出场角色：${ap.charName}。`;
+      const _wreqBlock = _wreq ? `
+
+【玩家站外指令 · 写作要求（最高优先级，必须逐条严格遵守）】：
+${_wreq}` : '';
+      const _cnoteBlock = _cnote ? `
+【站外指令设定】：${_cnote}` : '';
       startBtn.disabled = true;
       if (tmLockBtn) tmLockBtn.disabled = true;
       startBtn.textContent = 'J.A.R.V.I.S. 正在构思场景与对白…';
@@ -29099,7 +29486,7 @@ apps.theater = {
             const sys = buildSystem('scene', `你现在是好莱坞电影编剧。请为玩家与漫威角色创作一个【全新独立小剧场】《${questTitle}》的盛大开场（Act 1）。
 出场角色名单：${selectedPeers.join('、')}。
 剧本基调风格：${curStyleObj.n}（${curStyleObj.desc}）。
-剧情情境与设定背景：${sceneBrief}
+剧情情境与设定背景：${sceneBrief || '（未指定，按剧场基调自然演绎）'}${_cnoteBlock}${_wreqBlock}
 本场时间锚点：${tf.year} 年 · ${tf.era.name}（${tf.eraId}）。
 
 【篇幅与细节丰满铁律】：
@@ -29145,7 +29532,14 @@ D. [必须是玩家第一人称行动/对话]
           peers: selectedPeers,
           ending: '夜色渐深，空气归于平静。这个属于彼此的片刻被妥善安放在了记忆深处。',
           sceneTime,
-          sceneBrief
+          sceneBrief,
+          style: selectedStyle,
+          wordRange: thWordRange(),
+          writingReq: _wreq,
+          commandNote: _cnote,
+          sourceArchiveId: ap.sourceArchiveId || null,
+          sourceTitle: ap.sourceTitle || null,
+          independent: !!ap.independent
         };
 
         const dynMap = store.get('dynamicMilestoneQuests', {}) || {};
@@ -29172,8 +29566,16 @@ D. [必须是玩家第一人称行动/对话]
           maxTurns: plannedTurns,
           peers: selectedPeers,
           sceneTime,
-          sceneBrief
+          sceneBrief,
+          style: selectedStyle,
+          wordRange: thWordRange(),
+          writingReq: _wreq,
+          commandNote: _cnote,
+          sourceArchiveId: ap.sourceArchiveId || null,
+          sourceTitle: ap.sourceTitle || null,
+          independent: !!ap.independent
         }, 'new');
+        self._ctApplied = null;
 
         self._view='main';
         self.cur = questId;
@@ -29245,6 +29647,248 @@ D. [必须是玩家第一人称行动/对话]
       };
     });
     _ctMark('basic', wiz.basic); _ctMark('time', wiz.time); _ctMark('style', wiz.style); _ctMark('scene', wiz.scene);
+
+    // 一键入口：站外指令 / 套用过往背景
+    const extBtn = d.querySelector('#ct_ext_cmd_btn');
+    if (extBtn) extBtn.onclick = () => self.openExternalCommandModal(v);
+    const histBtn = d.querySelector('#ct_reuse_hist_btn');
+    if (histBtn) histBtn.onclick = () => self.openReuseHistoryModal(v);
+    self.fillWizardPreset(v, d);
+  },
+
+  /* 将 self._ctApplied 回填到向导控件（不重建 DOM，保留监听） */
+  fillWizardPreset(v, d){
+    const self = this, ap = self._ctApplied;
+    const sum = d.querySelector('#ct_applied_summary');
+    if (!ap) { if (sum) sum.hidden = true; return; }
+    if (sum) {
+      sum.hidden = false;
+      const k = d.querySelector('#ct_ap_kicker'), t = d.querySelector('#ct_ap_title'), m = d.querySelector('#ct_ap_meta');
+      if (k) k.textContent = ap.kicker || '';
+      if (t) t.textContent = ap.title || '';
+      if (m) m.textContent = ap.meta || '';
+    }
+    const titleInp = d.querySelector('#ct_custom_title');
+    if (titleInp) titleInp.value = ap.shortTitle || '';
+    const descInp = d.querySelector('#ct_scene_desc');
+    if (descInp) { descInp.value = ap.sceneBrief || ''; thAutoGrow(descInp); }
+    if (self._ctSceneDraft) self._ctSceneDraft.brief = ap.sceneBrief || '';
+    const turnsInp = d.querySelector('#ct_turns');
+    if (turnsInp) turnsInp.value = String(ap.turns || 5);
+    if (ap.wordRange && typeof setThWordRange === 'function') {
+      setThWordRange(ap.wordRange);
+      const wc = d.querySelector('#ct_word_card');
+      if (wc) {
+        const r = thWordRange();
+        wc.querySelectorAll('[data-th-word]').forEach(c => c.classList.toggle('on', c.dataset.thWord === r.preset));
+        const mn = wc.querySelector('#th_w_min'), mx = wc.querySelector('#th_w_max');
+        if (mn) mn.value = r.preset === 'custom' ? r.min : '';
+        if (mx) mx.value = r.preset === 'custom' ? r.max : '';
+        const echoEl = wc.querySelector('#th_w_echo');
+        if (echoEl) echoEl.innerHTML = `当前生效：每回合正文 <b>${r.min}~${r.max}</b> 字（${thWordPresetLabel(r)}）`;
+      }
+    }
+    if (ap.peers && ap.peers.length) {
+      const hitNames = [];
+      d.querySelectorAll('[data-ct-peer]').forEach(chip => {
+        const on = ap.peers.includes(chip.dataset.ctPeer);
+        chip.classList.toggle('on', on);
+        if (on) hitNames.push(chip.dataset.ctPeer);
+      });
+      if (typeof self._ctSetPeers === 'function') self._ctSetPeers(hitNames.length ? hitNames : ap.peers);
+      const hint = d.querySelector('#ct_peer_hint');
+      if (hint) hint.innerHTML = `已选出场角色：<b style="color:var(--cyan)">${esc(hitNames.join('、') || ap.peers.join('、'))}</b>`;
+    }
+    if (ap.style) {
+      if (typeof self._ctSetStyle === 'function') self._ctSetStyle(ap.style);
+      d.querySelectorAll('[data-ct-style]').forEach(card => {
+        const on = card.dataset.ctStyle === ap.style;
+        card.classList.toggle('on', on);
+        card.style.borderColor = on ? 'var(--gold)' : 'var(--line)';
+      });
+    }
+    const wreqCard = d.querySelector('#ct_wreq_card');
+    if (wreqCard) {
+      wreqCard.hidden = !(ap.writingReq || ap.commandNote);
+      const wreqTa = d.querySelector('#ct_writing_req');
+      if (wreqTa) wreqTa.value = ap.writingReq || '';
+      const wreqMeta = d.querySelector('#ct_wreq_meta');
+      if (wreqMeta) wreqMeta.textContent = ap.meta || '';
+    }
+    ['basic','time','style','scene'].forEach(k => { self._ctWizard[k] = true; });
+    self._ctStepOpen = 'scene';
+    v.querySelectorAll('.dt-wiz-step').forEach(sec => {
+      const on = sec.dataset.wizStep === self._ctStepOpen;
+      sec.classList.toggle('is-open', on);
+      sec.classList.add('is-done');
+      const h = sec.querySelector('.dt-wiz-head'); if (h) h.setAttribute('aria-expanded', on ? 'true' : 'false');
+    });
+    v.querySelectorAll('.dt-wiz-badge').forEach(b => { b.textContent = '✓ 已填写'; b.classList.add('ok'); });
+    const cnt = v.querySelector('#ct_wiz_count'); if (cnt) cnt.textContent = '4';
+    const bar = v.querySelector('#ct_wiz_bar'); if (bar) bar.style.width = '100%';
+    const start = v.querySelector('#ct_start_btn');
+    if (start) { start.classList.add('is-ready'); start.textContent = '▶ 立即开启新剧场'; }
+  },
+
+  /* 套用已归档剧场开新剧场：场景背景、时间、人物及所有填写设定原样保持不变；仅新剧名按 ⅡⅢⅣⅤⅥ… 顺延，原档案只读不动 */
+  applyArchivedBackground(record, archive, v){
+    const self = this;
+    if (!record) return;
+    const extra = Array.isArray(archive) ? archive.map(r => r.title) : [];
+    const newTitle = thNextVariantTitle(record.title, extra);
+    const src = thReuseSource(record);
+    self._ctApplied = {
+      kind: 'archive', sourceId: record.id, sourceArchiveId: record.id, sourceTitle: record.title,
+      title: newTitle, shortTitle: thNormTitle(newTitle),
+      sceneBrief: src.sceneBrief, peers: src.peers, turns: src.turns, style: src.style,
+      sceneTime: src.sceneTime, writingReq: src.writingReq, commandNote: src.commandNote,
+      wordRange: src.wordRange, independent: false,
+      kicker: 'REUSE ARCHIVE · 原设定原样沿用',
+      meta: `《${thBaseTitle(record.title)}》的场景背景、时间、人物及全部填写内容原样保留；仅新剧目顺延为 ${newTitle}，原剧场与结局不变，可随时修改。`
+    };
+    const draft = defaultSceneDraft();
+    if (src.sceneTime) {
+      draft.mode = src.sceneTime.mode === 'follow' ? 'follow' : 'free';
+      draft.year = Number(src.sceneTime.year) || draft.year;
+      draft.eraId = src.sceneTime.eraId || draft.eraId;
+      draft.customYear = Number(src.sceneTime.customYear) || null;
+    } else {
+      draft.mode = 'free';
+    }
+    draft.brief = src.sceneBrief;
+    self._ctSceneDraft = draft;
+    self._ctWizard = { basic:true, time:true, style:true, scene:true };
+    self._ctStepOpen = 'scene';
+    self.enterCustomWizard(v);
+    toast(`已原样套用《${thBaseTitle(record.title)}》的全部设定，新剧场命名 ${newTitle}`);
+  },
+
+  /* 过往剧场背景选择弹窗（向导内入口） */
+  async openReuseHistoryModal(v){
+    const self = this;
+    let archive = [];
+    try { archive = await store.getTheaterArchive(); } catch (_) {}
+    const d = fullModal(`<div id="th_reuse_host" style="flex:1;min-height:0;display:flex;flex-direction:column"></div>`);
+    const host = d.querySelector('#th_reuse_host');
+    const draw = () => {
+      host.innerHTML = `
+        <div class="th-fs-head">
+          <h2>♻️ 套用过往剧场背景</h2>
+          <button type="button" class="btn ghost sm" data-close style="width:auto;padding:3px 9px;font-size:11.5px">关闭</button>
+        </div>
+        <div class="hint th-fs-hint" style="margin-bottom:10px">选择一场已归档剧场，其场景背景、时间、人物及其他填写内容将原样保持不变地套用到新剧场；原剧场记录与结局不会被覆盖，仅同名新剧场按 ⅡⅢⅣⅤⅥ… 依序标注。</div>
+        <div class="th-fs-scroll">
+          ${archive.length ? archive.map((r, idx) => `
+            <div class="th-arch-item">
+              <div class="th-arch-row">
+                <button type="button" class="th-arch-main" data-reuse-pick="${idx}">
+                  <span class="th-arch-sub"><span class="tag gold" style="margin:0">共 ${Number(r.turnsCount) || (Array.isArray(r.turns) ? r.turns.length : 0)} 幕</span> ${esc(r.time || '—')}</span>
+                  <span class="th-arch-title">${esc(r.title || '未命名剧场')}</span>
+                  <span class="th-arch-sub">出场：<span class="who">${esc((r.peers || []).join('、'))}</span></span>
+                </button>
+                <div class="th-arch-actions"><button type="button" class="th-reuse-btn" data-reuse-pick="${idx}">♻️ 套用此背景</button></div>
+              </div>
+              ${r.sceneBrief ? `<div class="th-arch-brief"><div class="hint" style="font-size:10.5px;white-space:pre-wrap;word-break:break-word">背景：${esc(r.sceneBrief)}</div></div>` : ''}
+            </div>`).join('') : '<div class="empty">📭 还没有归档的小剧场。演完一场后，背景就可以在这里复用。</div>'}
+        </div>`;
+      host.querySelectorAll('[data-close]').forEach(b => b.onclick = () => d.remove());
+      host.querySelectorAll('[data-reuse-pick]').forEach(btn => btn.onclick = () => {
+        const item = archive[+btn.dataset.reusePick];
+        if (!item) return;
+        d.remove();
+        self.applyArchivedBackground(item, archive, v);
+      });
+    };
+    draw();
+  },
+
+  /* 玩家站外指令一键套用弹窗：$剧情设定$写作要求 → 自适应拆分；user=玩家姓名，char=自选联系人 */
+  openExternalCommandModal(v){
+    const self = this;
+    const contacts = thWizardContacts();
+    const charOptions = contacts.length ? contacts.map(c => c.name) : ['托尼·斯塔克'];
+    const defaultChar = charOptions[0];
+    const STYLE_NAME = { movie:'电影正剧', late_night:'深夜密谈', snark:'损友互怼', crisis:'战前高压', intimate:'独处微醺', humor:'轻松整活' };
+    const sample = [
+      '$暂停目前的主线剧情，写一篇不计入主线的番外小剧场。',
+      '某天，user和char路过一条河，char不慎掉了进去。',
+      '不久后，一位河神从水里冒了出来。',
+      '“诚实的年轻人，请问你掉的是这个还没有遇见过你的char，还是这个已经陪你度过一生的char？”',
+      'user表示都不是。于是河神又捞出了刚刚掉进去的char，欣慰地摸了摸胡子。',
+      '“恭喜你，诚实的年轻人！为了奖励你的诚实，这三个char就全部送给你了！”',
+      '说罢，河神便消失在了水面上。徒留岸边的user，以及三个浑身湿透、面面相觑的char。',
+      '三个char拥有完全相同的外貌和身体状态，区别在于他们分别拥有不同时期的记忆与心境。',
+      '一个尚未与user相识，一个正与user相爱，还有一个已经与user相爱了一辈子。',
+      '那么，突然拥有三个不同时期的爱人，究竟是一件怎样的事情？',
+      '重点描写四个人共同生活期间的互动、争夺、试探、互相拆台以及临时结盟。$',
+      '写作要求',
+      '严格结合char与user原本的性格、身份、关系及共同经历展开。三个char均为同一个人在不同人生阶段的表现，保留其原有的性格底色、说话方式及行为特点。',
+      '充分发挥三个char之间的记忆差与年龄阅历差，以及他们过于了解自己所带来的便利与麻烦。'
+    ].join('\n');
+    const d = fullModal(`
+      <div class="th-fs-head">
+        <h2>站外指令一键套用</h2>
+        <button type="button" class="btn ghost sm" data-close style="width:auto;padding:3px 9px;font-size:11.5px">关闭</button>
+      </div>
+      <div class="hint th-fs-hint" style="margin-bottom:10px">粘贴以 <b>$</b> 分隔的站外指令：<b>$剧情设定与元指令$写作要求…</b>。系统自动拆分成剧名、时间锚点、情境、幕数、基调与写作要求；<b>user</b> 自动映射为玩家姓名，<b>char</b> 由下方自选联系人。</div>
+      <div class="th-actor-bar">
+        <div class="th-actor-row"><span class="th-actor-lab">USER · 玩家姓名</span><input id="ct_ext_user" class="inp" value="${esc(thPlayerName())}" placeholder="玩家姓名"></div>
+        <div class="th-actor-row"><span class="th-actor-lab">CHAR · 自选联系人</span><select id="ct_ext_char" class="inp">${charOptions.map(n => `<option value="${esc(n)}">${esc(n)}</option>`).join('')}</select></div>
+      </div>
+      <textarea id="ct_ext_cmd_input" class="inp th-cmd-ta" style="margin-top:9px" placeholder="$暂停目前的主线剧情，写一篇不计入主线的番外小剧场。&#10;（在此粘贴剧情设定…）&#10;$写作要求&#10;（在此粘贴写作要求…）"></textarea>
+      <div id="ct_ext_cmd_preview" class="th-cmd-preview">粘贴指令后，这里会显示自适应拆分结果。</div>
+      <div class="row th-fs-foot" style="gap:8px;margin-top:10px">
+        <button type="button" class="btn ghost sm th-cmd-sample" id="ct_ext_cmd_sample">填入示例指令</button>
+        <button type="button" class="btn gold sm" id="ct_ext_cmd_apply" style="flex:1" disabled>解析并一键套用</button>
+        <button type="button" class="btn ghost sm" data-close style="flex:0 0 68px">关闭</button>
+      </div>`);
+    const inp = d.querySelector('#ct_ext_cmd_input'), pv = d.querySelector('#ct_ext_cmd_preview'),
+      apply = d.querySelector('#ct_ext_cmd_apply'), uInp = d.querySelector('#ct_ext_user'), cSel = d.querySelector('#ct_ext_char');
+    let parsed = null, mapped = null;
+    const refresh = () => {
+      parsed = thParseExternalCommand(inp.value);
+      if (!parsed) {
+        pv.textContent = '粘贴指令后，这里会显示自适应拆分结果。';
+        apply.disabled = true; mapped = null; return;
+      }
+      mapped = thApplyCommandActors(parsed, cSel.value, uInp.value);
+      apply.disabled = false;
+      pv.innerHTML = `
+        <div><b>占位映射：</b>user → <b>${esc(mapped.userName)}</b> · char → <b>${esc(mapped.charName)}</b>${parsed.placeholders.length ? '（已替换原文占位）' : '（指令未用占位称谓）'}</div>
+        <div><b>剧名：</b>《${esc(mapped.title)}》</div>
+        <div><b>时间锚点：</b>${parsed.independent ? '独立剧情（暂停主线 · 不计入主线）' : '跟随主线'} · <b>基调：</b>${STYLE_NAME[parsed.style] || '电影正剧'} · <b>建议幕数：</b>${parsed.turns}</div>
+        <div><b>元指令：</b>${esc(parsed.metaHits.length ? parsed.metaHits.join(' / ') : '无（按普通独立剧场处理）')}</div>
+        <div><b>剧情情境：</b>${esc(mapped.body.slice(0, 90).replace(/\s+/g, ' '))}${mapped.body.length > 90 ? '…' : ''}（共 ${mapped.body.length} 字）</div>
+        <div><b>写作要求：</b>${mapped.writingReq ? esc(mapped.writingReq.slice(0, 90).replace(/\s+/g, ' ')) + (mapped.writingReq.length > 90 ? '…' : '') + `（共 ${mapped.writingReq.length} 字）` : '未附独立写作要求'}</div>`;
+    };
+    inp.oninput = refresh;
+    uInp.oninput = refresh;
+    cSel.onchange = refresh;
+    d.querySelector('#ct_ext_cmd_sample').onclick = () => { inp.value = sample; refresh(); };
+    apply.onclick = () => {
+      if (!parsed || !mapped) return;
+      const ap = {
+        kind: 'command',
+        title: `《${mapped.title}》`, shortTitle: mapped.title,
+        sceneBrief: mapped.body, writingReq: mapped.writingReq,
+        commandNote: mapped.commandNote, independent: parsed.independent,
+        placeholders: parsed.placeholders, named: parsed.named,
+        userName: mapped.userName, charName: mapped.charName,
+        peers: [mapped.charName], rawCommand: parsed.raw,
+        turns: parsed.turns, style: parsed.style,
+        kicker: 'EXTERNAL COMMAND · 站外指令自适应拆分',
+        meta: `${parsed.independent ? '已暂停主线 · 不计入主线 · ' : ''}user → ${mapped.userName} · char → ${mapped.charName}；拆分为剧情情境（${mapped.body.length} 字）${mapped.writingReq ? ' + 写作要求（' + mapped.writingReq.length + ' 字，全程生效）' : ''}，建议 ${parsed.turns} 幕。可在下方任意修改后开演。`
+      };
+      self._ctApplied = ap;
+      self._ctSceneDraft = defaultSceneDraft();
+      if (ap.independent) self._ctSceneDraft.mode = 'free';
+      self._ctWizard = { basic:true, time:true, style:true, scene:true };
+      self._ctStepOpen = 'scene';
+      self.enterCustomWizard(v);
+      d.remove();
+      toast('已按站外指令拆分并填入向导，可继续修改任意字段后开演');
+    };
+    d.querySelectorAll('[data-close]').forEach(b => b.onclick = () => d.remove());
   },
 
   openCustomTheaterModal(v) { return this.renderCustomWizard(v); },
@@ -29286,7 +29930,11 @@ D. [必须是玩家第一人称行动/对话]
         maxTurns: q.maxTurns || 5,
         peers: q.peers || ['托尼·斯塔克'],
         sceneTime: q.sceneTime || null,
-        sceneBrief: q.sceneBrief || ''
+        sceneBrief: q.sceneBrief || '',
+        style: q.style || null,
+        wordRange: q.wordRange || null,
+        writingReq: q.writingReq || '',
+        commandNote: q.commandNote || ''
       };
       await TH.saveLive(session, 'new');
     }
@@ -29340,6 +29988,14 @@ D. [必须是玩家第一人称行动/对话]
         <summary><span class="th-w-caret">▶</span>✍️ 每回合字数区间<span class="th-w-sum-b">${thWordRange().min}~${thWordRange().max} 字</span></summary>
         <div style="padding-bottom:4px">${thWordChipsHtml(thWordRange())}</div>
       </details>
+      ${session.writingReq || session.commandNote ? `
+      <details class="th-word-panel" id="tq_wreq_panel">
+        <summary><span class="th-w-caret">▶</span>📥 站外指令 · 写作要求<span class="th-w-sum-b">${session.writingReq ? session.writingReq.length + ' 字' : '设定'}</span></summary>
+        <div style="padding-bottom:4px">
+          ${session.commandNote ? `<div class="hint" style="font-size:10.5px;margin-bottom:5px;color:var(--gold)">${esc(session.commandNote)}</div>` : ''}
+          ${session.writingReq ? `<div class="th-wreq-text">${esc(session.writingReq)}</div>` : ''}
+        </div>
+      </details>` : ''}
 
       <!-- 剧情正文区 -->
       <div class="story" style="font-size:13px;line-height:1.85;background:var(--panel);padding:12px;border-radius:12px;border:1px solid var(--line);margin-bottom:10px">
@@ -29521,6 +30177,7 @@ D. ...
     const sys = buildSystem('scene', `你现在是独立小剧场编剧。正在推演《${session.title || q.title}》。
 出场人物：${(session.peers || ['托尼·斯塔克']).join('、')}。
 本场专属背景：${session.sceneBrief || '（未指定，按剧场基调自然演绎）'}。
+${session.commandNote ? '【站外指令设定】：' + session.commandNote : ''}${session.writingReq ? '\n\n【玩家站外指令 · 写作要求（全程持续生效，最高优先级，必须逐条严格遵守）】：\n' + session.writingReq : ''}
 总计划：共 ${totalTarget} 幕。
 ${pacingInstruction}
 【对白铁律】角色的每一句出声台词严格输出为格式："English Line"（中文翻译）。旁白环境纯中文。`, { independentScene: true, sceneTime: session.sceneTime });
@@ -29603,7 +30260,14 @@ ${pacingInstruction}
       turns: fullTurns,
       ending: finalEnding,
       time: nowTime(),
-      sceneBrief: session.sceneBrief || ''
+      sceneBrief: session.sceneBrief || '',
+      sceneTime: session.sceneTime || null,
+      style: session.style || null,
+      plannedTurns: session.maxTurns || null,
+      wordRange: session.wordRange || null,
+      writingReq: session.writingReq || '',
+      commandNote: session.commandNote || '',
+      sourceArchiveId: session.sourceArchiveId || null
     };
 
     // ② 归档并检查据实 boolean；失败绝不清 LIVE
@@ -29737,7 +30401,8 @@ ${pacingInstruction}
       </div>
 
       <div class="row th-fs-foot" style="gap:6px;margin-top:8px">
-        <button type="button" class="btn sm gold" id="th_copy_full_btn">📋 复制全场剧本</button>
+        <button type="button" class="btn sm gold" id="th_reuse_detail_btn">♻️ 套用背景开新剧场</button>
+        <button type="button" class="btn sm" id="th_copy_full_btn">📋 复制全场剧本</button>
         <button type="button" class="btn ghost sm" data-close style="flex:0 0 65px">关闭</button>
       </div>
     `);
@@ -29787,6 +30452,12 @@ ${pacingInstruction}
     };
     applyFoldState();
 
+    const reuseBtn = d.querySelector('#th_reuse_detail_btn');
+    if (reuseBtn) reuseBtn.onclick = () => {
+      d.remove();
+      const hostBody = document.getElementById('appBody');
+      if (hostBody) self.applyArchivedBackground(record, null, hostBody);
+    };
     const copyBtn = d.querySelector('#th_copy_full_btn');
     if (copyBtn) {
       copyBtn.onclick = () => {
@@ -39658,6 +40329,71 @@ try{ setupAutoUpdateDaemon(); }catch(e){}   // ✅ 启动自动免刷新 OTA 探
 })();
 /* v10.6：__SO_BOOTED__ 不再在末尾同步置 true（那样会让 12 秒看门狗永远失效），
    改由 bootReactorIntro 真正收尾时置位，确保卡住时看门狗能报出错误码。 */
+</script>
+
+<script>
+/* ===== v12.0 全局图标归一化运行时：将界面 emoji 图标替换为统一 SVG 线性图标 ===== */
+(function(){
+  const MAP = {"✓":"check","✅":"calendar-check","☑":"calendar-check","⚠":"alert","🚨":"siren","🚫":"shield-alert","❌":"ban","⚡":"bolt","💣":"fire","📖":"book","📚":"book","📕":"book","📔":"book","📜":"scroll","📝":"edit","📄":"book","📑":"bookmark","📭":"mail","📮":"mail","📧":"mail","📨":"mail","📩":"mail","📪":"mail","📫":"mail","📬":"mail","📃":"book","🗑":"trash","💾":"save","⚙":"sliders","🔧":"wrench","🛠":"wrench","🧰":"wrench","🔩":"wrench","🛠️":"settings","✨":"sparkle","🎉":"sparkle","🎊":"sparkle","⭐":"star","🌟":"sparkle","✦":"sparkle","☆":"sparkle","🏅":"medal","🎖":"medal","🏆":"medal","🎯":"target","🎁":"gift","🎈":"gift","🎇":"sparkle","🎆":"sparkle","🔒":"lock","🔐":"key","🔴":"lock","🔓":"unlock","🗝":"key","🔑":"key","📋":"clipboard","📌":"pin","📍":"pin","📎":"clipboard","☕":"food","🫖":"food","🍵":"food","💬":"chat","🗯":"chat","💭":"chat","🗨":"chat","✏":"pen","✍":"edit","✎":"pen","🖊":"pen","🖋":"pen","✒":"pen","🎬":"film","📼":"archive","📷":"camera","📸":"camera","🎥":"camera","📽":"film","🎭":"theater","🎡":"theater","🎢":"theater","🎠":"theater","🃏":"dice","🎪":"theater","✕":"close","🔍":"search","🔎":"search","🕵":"user","💡":"info","🔮":"bulb","🧠":"brain","📥":"box","⬇":"arrow-down","↓":"arrow-down","📤":"upload","⬆":"arrow-up","↑":"arrow-up","🍷":"drink","🥂":"drink","🍸":"drink","🍺":"drink","🍻":"drink","🥃":"drink","🍾":"drink","🥤":"drink","🧊":"snow","👥":"users","🧍":"users","👨":"users","👩":"users","👤":"user","🧑":"user","🤍":"heart","★":"star","🥇":"star","🛡":"shield","⚔":"shield","🦾":"robot","🏹":"target","🥊":"shield","🎨":"palette","🖼":"image","🖌":"pen","🖍":"palette","🍕":"food","🍔":"food","🍝":"food","🍜":"food","🍽":"food","🍱":"food","🥪":"food","🌮":"food","🌭":"food","🍿":"food","🥞":"food","🥐":"food","🥟":"food","🥗":"food","🥓":"food","🍳":"food","🍲":"food","🍛":"food","🍢":"food","🍣":"food","🍰":"cake","🍩":"food","🥧":"food","🍪":"food","🍫":"food","🍬":"candy","🧁":"cake","🍨":"food","🍦":"food","🍓":"food","🍏":"food","🍋":"food","🌶":"food","🧈":"food","🥨":"food","🥣":"food","🥦":"food","🍃":"leaf","🌿":"leaf","🥩":"food","🍯":"food","🫒":"food","🍂":"leaf","🍁":"leaf","🍀":"leaf","🌾":"leaf","🌸":"leaf","🌺":"leaf","🌷":"leaf","💐":"leaf","🧀":"food","🥚":"food","🍄":"food","🍅":"food","🥑":"food","🍆":"food","🥕":"food","🌽":"food","🍞":"food","🥖":"food","🥯":"food","🍗":"food","🍖":"food","🍟":"food","🌯":"food","🍙":"food","🍚":"food","🍮":"food","🍧":"food","🍭":"candy","🧃":"drink","🧋":"drink","🍹":"drink","🌐":"globe","🌍":"globe","🌏":"globe","🌎":"globe","🗺":"compass","🗺️":"globe","✉":"mail","🎤":"mic","📢":"volume","📣":"volume","📻":"mic","🎙":"mic","🎵":"music","🎼":"music","🎧":"headphones","🎷":"music","🎻":"music","🎹":"music","🥁":"music","🎺":"music","🎚":"sliders","🎛":"sliders","🤖":"robot","👾":"robot","🔬":"atom","🧪":"lab","🧬":"dna","🔭":"lab","⚛":"dna","💝":"star-heart","🧧":"money","🎂":"cake","🎄":"tree","🎅":"gift","🎃":"gift","🏮":"gift","🧸":"gift","🎀":"gift","🌙":"moon","🌃":"moon","🌌":"moon","🌆":"moon","🌇":"moon","🌗":"moon","🌕":"moon","🌑":"moon","🌒":"moon","🌓":"moon","🌔":"moon","🌖":"moon","🌘":"moon","🌚":"moon","🌝":"moon","🌜":"moon","🌛":"moon","☀":"sun","🌅":"sun","☀️":"sun","🌞":"sun","🌄":"sun","☁":"cloud","🌫":"cloud","🌤":"cloud","⛅":"cloud","⛈":"rain","🌧":"rain","🌪":"rain","❄":"snow","🌨":"snow","📅":"calendar-check","🗓":"calendar","🕰":"clock","🕒":"clock","🕓":"clock","🕐":"calendar","🕑":"calendar","🕔":"calendar","🕕":"calendar","🕖":"calendar","🕗":"calendar","🕘":"calendar","🕙":"calendar","🕚":"calendar","🕛":"calendar","🕮":"candle","📆":"calendar","⏱":"clock","⏲":"clock","⏰":"clock","🧩":"brain","🧭":"compass","➤":"arrow-right","→":"arrow-right","▶":"play","👉":"arrow-right","←":"arrow-left","↩":"logout","⬅":"arrow-left","🔼":"arrow-up","🔽":"arrow-down","🔄":"swap","↻":"refresh","⟳":"refresh","🔁":"repeat","🔂":"repeat","♻":"repeat","↺":"repeat","⇄":"swap","🔀":"swap","📦":"archive","🗄":"grid","🗂":"grid","📁":"folder","📂":"folder","🧳":"suitcase","🧺":"box","🎒":"box","🎲":"dice","🏁":"flag","🎳":"target","🏢":"building","🏛":"landmark","🏙":"building","🏰":"landmark","🏘":"house","🏡":"house","🏠":"house","🏪":"shopping","🗼":"landmark","🗽":"landmark","⛪":"building","⛩":"building","⛲":"building","🏝":"building","🏨":"sofa","🏫":"landmark","🏥":"building","🏦":"landmark","🏭":"building","🏗":"building","🏯":"building","🖼️":"image","❤":"heart","♥":"heart","💞":"star-heart","💘":"star-heart","💚":"heart","💛":"heart","🧡":"heart","💗":"heart-pulse","💓":"heart-pulse","💖":"star-heart","💕":"heart","💟":"heart","🩸":"pill","👁":"eye","👀":"eye","👁️":"eye","🙈":"smile","🔥":"fire","💥":"fire","🌋":"fire","📹":"camera","📰":"news","🗞":"news","💰":"money","💸":"money","💵":"money","💴":"money","💶":"money","💷":"money","💳":"card","💎":"diamond","💍":"ring","🎫":"card","🏷":"card","🔊":"volume","🔈":"volume","🔇":"volume","📊":"chart","📈":"chart","📉":"chart","🕯":"candle","🕯️":"candle","🛋":"sofa","🛋️":"sofa","🌳":"tree","🌱":"leaf","🌲":"tree","🌴":"tree","🌵":"tree","🧹":"broom","🛍":"shopping","🛒":"shopping","🔗":"link","⛓":"link","📞":"phone","📱":"phone","☎":"phone","🖥":"monitor","💻":"monitor","⌨":"monitor","🖥️":"monitor","✈":"plane","🚀":"plane","🛸":"plane","🚁":"plane","🛰":"plane","🚙":"car","🚗":"car","🏎":"car","🚌":"car","🚂":"car","🚅":"car","🚊":"car","🚦":"car","🛣":"car","🚕":"car","🚖":"car","🚐":"car","🏍":"car","🚲":"car","🛴":"car","🚢":"ship","⛵":"ship","🛶":"ship","🚤":"ship","⚓":"ship","🛥":"ship","🎗":"medal","👑":"crown","🤴":"crown","👸":"crown","ℹ":"info","🛈":"info","❓":"question","❔":"question","❕":"question","👍":"thumbs-up","✊":"thumbs-up","🤝":"thumbs-up","👌":"thumbs-up","🔔":"bell","🔕":"bell","💊":"pill","🩹":"pill","🚑":"ambulance","⛑":"pill","➕":"plus","➖":"minus","🇨🇳":"flag","🇺🇸":"flag","🇬🇧":"flag","🇮🇹":"flag","🚩":"flag","🎌":"flag","🐱":"paw","🐶":"paw","🦝":"paw","🐆":"paw","🦊":"paw","🐺":"paw","🐚":"paw","🦃":"paw","🐲":"paw","🐦":"paw","🕊":"paw","🦋":"paw","🐝":"paw","🐞":"paw","🐟":"paw","🐠":"paw","🐬":"paw","🦈":"paw","😴":"smile","😌":"smile","😐":"smile","🙄":"smile","🤫":"smile","🤭":"smile","😊":"smile","😉":"smile","😔":"smile","😢":"smile","😂":"smile","🤩":"smile","🧥":"shirt","👔":"shirt","👕":"shirt","👟":"shirt","👠":"shirt","👗":"shirt","👜":"suitcase","👝":"suitcase","🪜":"suitcase","♾":"infinity","♾️":"infinity","⬜":"grid","◻":"grid","🌊":"wave","🌉":"wave","🏞":"wave","🔷":"diamond","🔶":"diamond","🔖":"bookmark","🚪":"logout","⏵":"play","⏸":"pause","🇯🇵":"flag","🇰🇷":"flag","🇫🇷":"flag","🇩🇪":"flag","🇨":"flag","🇳":"flag","🇺":"flag","🇸":"flag","🇬":"flag","🇧":"flag","🇮":"flag","🇹":"flag","🇯":"flag","🇰":"flag","🇷":"flag","🇫":"flag","🇩":"flag","🇪":"flag","♀":"user","♂":"user","♡":"heart","⚖":"scale","⛏":"wrench","⛶":"grid","⛸":"shirt","⛺":"house","🌈":"rainbow","🎑":"moon","🎓":"graduation","🎣":"target","🏊":"wave","🏋":"bolt","🏔":"mountain","🏖":"sun","🏺":"wine","👈":"arrow-left","💧":"wave","💿":"disc","📐":"grid","📡":"signal","📿":"medal","🔤":"book","🔨":"wrench","🔪":"food","🕸":"link","🕹":"dice","🚠":"car","🥷":"user","🥽":"eye","🧖":"heart","🧶":"box","🪞":"image","️":"","‍":""};
+  const KEYS = Object.keys(MAP).sort((a,b)=>b.length-a.length);
+  const RX = new RegExp('(' + KEYS.map(k=>k.replace(/[.*+?^${}()|[\]\\]/g,'\\$&')).join('|') + ')', 'g');
+  const NS = 'http://www.w3.org/2000/svg';
+  const SKIP = new Set(['SCRIPT','STYLE','TEXTAREA','INPUT','OPTION','SVG','CODE','PRE']);
+  function build(ch){
+    const name = MAP[ch]; if(!name) return null;
+    const svg = document.createElementNS(NS,'svg');
+    svg.setAttribute('class','so-ic'); svg.setAttribute('viewBox','0 0 24 24');
+    svg.setAttribute('aria-hidden','true'); svg.setAttribute('data-ic',name);
+    const u = document.createElementNS(NS,'use');
+    u.setAttribute('href','#soi-'+name);
+    svg.appendChild(u); return svg;
+  }
+  function walk(node){
+    if(!node) return;
+    if(node.nodeType===3){
+      const t=node.nodeValue;
+      if(!t){return;}
+      RX.lastIndex=0;
+      if(!RX.test(t)){RX.lastIndex=0;return;}
+      RX.lastIndex=0;
+      const parent=node.parentNode;
+      if(!parent || parent.nodeType!==1 || SKIP.has(parent.tagName) || parent.closest('[data-no-ic]')) return;
+      const frag=document.createDocumentFragment();
+      let last=0,m;
+      while((m=RX.exec(t))){
+        if(m.index>last) frag.appendChild(document.createTextNode(t.slice(last,m.index)));
+        const ic=build(m[0]);
+        if(ic) frag.appendChild(ic);
+        last=m.index+m[0].length;
+      }
+      if(last<t.length) frag.appendChild(document.createTextNode(t.slice(last)));
+      parent.replaceChild(frag,node);
+      return;
+    }
+    if(node.nodeType!==1) return;
+    if(SKIP.has(node.tagName) || node.hasAttribute('data-no-ic') || node.classList.contains('so-ic')) return;
+    Array.from(node.childNodes).forEach(walk);
+  }
+  let obs=null;
+  const watch=()=>{ if(obs) obs.observe(document.body,{childList:true,subtree:true,attributes:false,characterData:false}); };
+  function normalize(root){
+    if(obs) obs.disconnect();
+    try{ walk(root); }catch(e){}
+    watch();
+  }
+  normalize(document.body);
+  obs=new MutationObserver(muts=>{
+    if(obs) obs.disconnect();
+    try{
+      for(const m of muts){
+        for(const n of m.addedNodes) walk(n);
+      }
+    }catch(e){}
+    watch();
+  });
+  watch();
+  window.__SO_ICONS_READY__=true;
+})();
 </script>
 </body>
 </html>
