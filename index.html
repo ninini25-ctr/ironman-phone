@@ -39393,7 +39393,6 @@ function bootReactorIntro(done) {
    ============================================================ */
 // 校验设备与激活码
 async function checkAuthGate(onSuccess) {
- onSuccess && onSuccess(); return; // 【免费测试开关】直接放行，正式发售时删掉此行即可
   const code = getLicenseCode();
   const devId = getLocalDeviceId();
 
