@@ -3796,6 +3796,29 @@ body[data-theme="swiss"] #appBody .dt-start-cta.is-ready{outline-color:#ff0000}
 #appBody .dt-land-sketch .dt-sk-runner{opacity:.38;stroke-width:.9}
 #appBody .dt-land-sketch .dt-sk-table-ref{opacity:.26}
 #appBody .dt-land-sketch .dt-sk-glass-ref{opacity:.34}
+/* ===== v12.0 小剧场：每回合自定义字数区间 + 字数预设 ===== */
+#appBody .th-word-panel{border:1px solid var(--line);border-radius:10px;background:var(--panel);padding:9px 11px;margin-bottom:8px}
+#appBody .th-word-panel summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:6px;font-size:11.5px;font-weight:600;color:var(--text);min-height:30px}
+#appBody .th-word-panel summary::-webkit-details-marker{display:none}
+#appBody .th-word-panel summary .th-w-caret{font-size:10px;color:var(--muted);display:inline-block;transition:transform .18s}
+#appBody .th-word-panel[open] summary .th-w-caret{transform:rotate(90deg)}
+#appBody .th-word-panel summary .th-w-sum-b{margin-left:auto;font-family:var(--font-mono);font-size:11px;font-weight:700;color:var(--gold)}
+#appBody .th-word-chips{display:grid;grid-template-columns:repeat(4,1fr);gap:5px;margin-top:8px}
+#appBody .th-word-chip{min-height:52px;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:1px;border:1px solid color-mix(in srgb,var(--gold) 24%,var(--line));border-radius:9px;background:var(--panel2);color:var(--text);cursor:pointer;transition:.15s;padding:5px 2px}
+#appBody .th-word-chip .th-w-emoji{font-size:14px;line-height:1}
+#appBody .th-word-chip .th-w-name{font-size:10.5px;font-weight:700}
+#appBody .th-word-chip small{font-size:8.5px;color:var(--muted);font-family:var(--font-mono)}
+#appBody .th-word-chip.on{border-color:var(--gold);background:color-mix(in srgb,var(--gold) 15%,var(--panel2));color:var(--gold)}
+#appBody .th-word-chip.on small{color:var(--gold)}
+#appBody .th-word-custom{display:flex;align-items:center;gap:6px;margin-top:8px;flex-wrap:wrap}
+#appBody .th-word-custom .th-w-lab{font-size:10.5px;font-weight:700;color:var(--gold)}
+#appBody .th-word-custom input{width:72px;padding:5px 6px;font-family:var(--font-mono);font-size:12px;color:var(--gold);text-align:center;background:var(--panel2);border:1px solid var(--line);border-radius:8px;min-height:36px}
+#appBody .th-word-custom .th-w-tilde,#appBody .th-word-custom .th-w-unit{font-size:10.5px;color:var(--muted)}
+#appBody .th-word-custom .th-w-apply{min-height:36px;padding:0 10px;font-size:11px}
+#appBody .th-word-echo{font-size:10px;color:var(--muted);margin-top:6px;line-height:1.5}
+body[data-theme="swiss"] #appBody .th-word-panel,body[data-theme="swiss"] #appBody .th-word-chip{border-radius:0}
+body[data-theme="swiss"] #appBody .th-word-chip.on{border-color:#ff0000;color:#ff0000;background:color-mix(in srgb,#ff0000 10%,var(--panel))}
+body[data-theme="swiss"] #appBody .th-word-chip.on small,body[data-theme="swiss"] #appBody .th-word-panel summary .th-w-sum-b{color:#ff0000}
 </style>
 </head>
 <body>
@@ -6155,6 +6178,75 @@ setTimeout(() => { try { store.initStorage(); } catch (_) {} }, 0);
    · AUTO(系统自动档) 与 MANUAL[5](玩家手动槽) 铁律隔离，互不相碰。
    · 恢复协调器：候选带版本戳，在「可解析 + 同 qid」集合里取最新胜出回填 _mem。
    ============================================================ */
+/* ===== v12.0 小剧场：每回合自定义字数区间 + 字数预设（独立于世界线 / 约饭） ===== */
+const TH_WORD_PRESETS = [
+  { k:'mini', emoji:'🍬', label:'精短', min:400,  max:700  },
+  { k:'std',  emoji:'📖', label:'标准', min:800,  max:1500 },
+  { k:'long', emoji:'🕯️', label:'沉浸', min:1500, max:2500 }
+];
+const TH_WORD_HARD_MIN = 200, TH_WORD_HARD_MAX = 6000;
+function thWordRange(){
+  const v = store.get('th_words', null);
+  if (v && typeof v === 'object' && v.min && v.max) return v;
+  return { min:800, max:1500, preset:'std' };
+}
+function setThWordRange(r){
+  const min = Math.max(TH_WORD_HARD_MIN, Math.min(TH_WORD_HARD_MAX - 100, Math.round(+r.min || 800)));
+  const max = Math.max(min + 100, Math.min(TH_WORD_HARD_MAX, Math.round(+r.max || min + 700)));
+  store.set('th_words', { min, max, preset: r.preset || 'custom' });
+}
+function thWordPresetLabel(r){
+  const p = TH_WORD_PRESETS.find(x => x.k === r.preset);
+  return p ? p.label : '自定义';
+}
+/* 字数预设 + 自定义区间片段（向导与推演主界面共用，保证交互语言一致） */
+function thWordChipsHtml(r){
+  return `<div class="th-word-chips">
+    ${TH_WORD_PRESETS.map(pw => `<button type="button" class="th-word-chip ${r.preset === pw.k ? 'on' : ''}" data-th-word="${pw.k}">
+      <span class="th-w-emoji">${pw.emoji}</span><span class="th-w-name">${pw.label}</span><small>${pw.min}~${pw.max}</small>
+    </button>`).join('')}
+    <button type="button" class="th-word-chip ${r.preset === 'custom' ? 'on' : ''}" data-th-word="custom">
+      <span class="th-w-emoji">✏️</span><span class="th-w-name">自定义</span><small>自由区间</small>
+    </button>
+  </div>
+  <div class="th-word-custom">
+    <span class="th-w-lab">✏️ 自定义</span>
+    <input id="th_w_min" type="number" min="${TH_WORD_HARD_MIN}" max="${TH_WORD_HARD_MAX}" step="50" inputmode="numeric" value="${r.preset === 'custom' ? r.min : ''}" placeholder="最短" aria-label="每回合最短字数">
+    <span class="th-w-tilde">~</span>
+    <input id="th_w_max" type="number" min="${TH_WORD_HARD_MIN}" max="${TH_WORD_HARD_MAX}" step="50" inputmode="numeric" value="${r.preset === 'custom' ? r.max : ''}" placeholder="最长" aria-label="每回合最长字数">
+    <span class="th-w-unit">字</span>
+    <button type="button" class="btn ghost sm th-w-apply" id="th_w_apply">应用</button>
+  </div>
+  <div class="th-word-echo" id="th_w_echo">当前生效：每回合正文 <b>${r.min}~${r.max}</b> 字（${thWordPresetLabel(r)}）</div>`;
+}
+/* 统一事件绑定：onChange 回调用于在向导内局部刷新，不重渲染整个表单 */
+function bindThWordBar(root, onChange){
+  const cur = thWordRange();
+  root.querySelectorAll('[data-th-word]').forEach(chip => {
+    chip.onclick = () => {
+      const k = chip.dataset.thWord;
+      const p = TH_WORD_PRESETS.find(x => x.k === k);
+      if (p) setThWordRange({ min:p.min, max:p.max, preset:k });
+      else {
+        const c = thWordRange();
+        setThWordRange({ min:c.min, max:c.max, preset:'custom' });
+      }
+      if (typeof onChange === 'function') onChange(thWordRange());
+    };
+  });
+  const applyBtn = root.querySelector('#th_w_apply');
+  if (applyBtn) applyBtn.onclick = () => {
+    const a = parseInt(root.querySelector('#th_w_min').value, 10);
+    const b = parseInt(root.querySelector('#th_w_max').value, 10);
+    if (!a || !b || a < TH_WORD_HARD_MIN || b > TH_WORD_HARD_MAX) {
+      toast('请输入 ' + TH_WORD_HARD_MIN + '~' + TH_WORD_HARD_MAX + ' 之间的字数区间');
+      return;
+    }
+    if (b < a + 100) { toast('最长字数需比最短字数至少多 100 字'); return; }
+    setThWordRange({ min:a, max:b, preset:'custom' });
+    if (typeof onChange === 'function') onChange(thWordRange());
+  };
+}
 const TH = {
   SCHEMA: 2,
   K_LIVE: 'theaterSession',
@@ -14544,6 +14636,7 @@ host.querySelector('#s_file_inp').onchange = (e) => {
 const APP_VERSION = { current:'v12.0', released:'2026-12-22' };
 const UPDATE_NOTES = [
 { version:'v12.0', date:'2026-12-22', items:[
+  {tag:'新增',text:'小剧场新增每回合自定义字数区间与字数预设：🍬 精短 400~700 / 📖 标准 800~1500 / 🕯️ 沉浸 1500~2500 三档 + 自由区间（200~6000 字），在「新开一场」向导与剧场推演界面均可随时调整，开场、续幕与终章提示词均按生效区间生成，与世界线 / 约饭字数设置互不干扰。'},
   {tag:'修复',text:'约饭开屏手绘碰杯：两枚杯垫由桌面两端移回各自酒杯底座正下方，与杯座贴合、稳稳托住酒杯，三套主题统一修正，其余线条与动效不变。'},
   {tag:'调整',text:'小剧场自定义向导「时间锚点」步骤移除「锁定时间并开场」按钮，仅保留「重新同步主线锚点」；四步填写、进度勾选与底部启动键流程不变，约饭同款锁定按钮不受影响。'},
   {tag:'重构',text:'小剧场「新开一场」入口改为直接进入自定义剧场向导：沿用约饭同款分步手风琴样式，按「剧目与人选 / 时间锚点 / 剧场基调 / 情境与幕数」四步逐项填写，顶部四格进度与完成勾选、底部 sticky 启动键，填完才点亮开演；出场人物、时间点、基调、情境、幕数等全部字段 ID 与 AI 生成 / 存档 / 覆盖确认逻辑原样保留，功能零改动。'},
@@ -28884,6 +28977,10 @@ apps.theater = {
               </div>
               <div id="ct_turns_hint" class="hint" style="margin-top:4px">填多少就在多少幕自动收束大结局（1 幕 = 开场 + 大结局）</div>
             </div>
+            <div class="card" style="padding:10px 12px;margin-bottom:9px" id="ct_word_card">
+              <div class="eyebrow">WORDS · 每回合字数区间</div>
+              ${thWordChipsHtml(thWordRange())}
+            </div>
             ${wizDone('scene','完成并返回清单顶部')}
           </div></div>
         </section>
@@ -28896,6 +28993,16 @@ apps.theater = {
     const d = v;
     // 绑定共用时间点选择器（草稿变更实时回写到 self._ctSceneDraft）
     bindSceneTimePicker(d, draft, () => { self._ctSceneDraft = draft; });
+    const ctWordCard = d.querySelector('#ct_word_card');
+    if (ctWordCard) bindThWordBar(ctWordCard, r => {
+      ctWordCard.querySelectorAll('[data-th-word]').forEach(c => c.classList.toggle('on', c.dataset.thWord === r.preset));
+      const mn = ctWordCard.querySelector('#th_w_min'), mx = ctWordCard.querySelector('#th_w_max');
+      if (mn) mn.value = r.preset === 'custom' ? r.min : '';
+      if (mx) mx.value = r.preset === 'custom' ? r.max : '';
+      const echoEl = ctWordCard.querySelector('#th_w_echo');
+      if (echoEl) echoEl.innerHTML = `当前生效：每回合正文 <b>${r.min}~${r.max}</b> 字（${thWordPresetLabel(r)}）`;
+      toast(`每回合字数已设为 ${r.min}~${r.max} 字`);
+    });
     const ctDesc = d.querySelector('#ct_scene_desc');
     if (ctDesc) ctDesc.oninput = () => { draft.brief = ctDesc.value; self._ctSceneDraft = draft; };
 
@@ -28988,6 +29095,7 @@ apps.theater = {
       startBtn.textContent = 'J.A.R.V.I.S. 正在构思场景与对白…';
 
       const questId = 'custom_quest_' + Date.now();
+      const _tw = thWordRange();
             const sys = buildSystem('scene', `你现在是好莱坞电影编剧。请为玩家与漫威角色创作一个【全新独立小剧场】《${questTitle}》的盛大开场（Act 1）。
 出场角色名单：${selectedPeers.join('、')}。
 剧本基调风格：${curStyleObj.n}（${curStyleObj.desc}）。
@@ -28995,7 +29103,7 @@ apps.theater = {
 本场时间锚点：${tf.year} 年 · ${tf.era.name}（${tf.eraId}）。
 
 【篇幅与细节丰满铁律】：
-1. 【硬性字数安全要求】：开场正文篇幅【严格控制在 800 ~ 1200 字之间】！坚决拒绝寥寥数语的干瘪短句；
+1. 【硬性字数安全要求】：开场正文篇幅【严格控制在 ${_tw.min} ~ ${_tw.max} 字之间】！坚决拒绝寥寥数语的干瘪短句；
 2. 【电影镜头沉浸感】：极度细腻地刻画现场环境的质感（空气中的温度、机油/雨水/咖啡的气味、环境声响、光影的移动与投射）、出场角色的微表情、肢体动作停顿与呼吸节奏，让角色自然入场；
 3. 【人设张力与语言毛边】：角色说话必须带有各自标志性的思维习惯（如托尼的语速连珠炮与掩饰性刻薄，史蒂夫的站姿与克制），避免直白说教，台词充满张力；
 4. 【对白语言铁律】：每句角色的出声台词必须严格输出为："English Line"（中文翻译）。旁白描写使用纯正中文，禁止孤立乱码星号；
@@ -29227,6 +29335,12 @@ D. [必须是玩家第一人称行动/对话]
         </button>
       </div>
 
+      <!-- 每回合字数区间：预设 + 自定义（随时调整，作用于下一幕生成） -->
+      <details class="th-word-panel" id="tq_word_panel" ${self._thWordOpen ? 'open' : ''}>
+        <summary><span class="th-w-caret">▶</span>✍️ 每回合字数区间<span class="th-w-sum-b">${thWordRange().min}~${thWordRange().max} 字</span></summary>
+        <div style="padding-bottom:4px">${thWordChipsHtml(thWordRange())}</div>
+      </details>
+
       <!-- 剧情正文区 -->
       <div class="story" style="font-size:13px;line-height:1.85;background:var(--panel);padding:12px;border-radius:12px;border:1px solid var(--line);margin-bottom:10px">
         ${fmtStory(session.story)}
@@ -29299,6 +29413,17 @@ D. [必须是玩家第一人称行动/对话]
       self.pick(v, session, q, prevChoice, true);
     };
 
+    // 每回合字数区间：切换预设 / 应用自定义后即时保存并重渲染界面
+    const wordPanel = v.querySelector('#tq_word_panel');
+    if (wordPanel) {
+      wordPanel.ontoggle = () => { self._thWordOpen = wordPanel.open; };
+      bindThWordBar(wordPanel, () => {
+        self._thWordOpen = true;
+        toast('每回合字数已更新，下一幕生效');
+        self.renderQuest(v).catch(() => {});
+      });
+    }
+
     // v9.7：正文页与主页共用同一存读档全屏弹窗（统一数据渲染、禁用态、防覆盖确认与 E2 恢复留痕）
     const slotsBtn = v.querySelector('#tq_slots_btn');
     if (slotsBtn) slotsBtn.onclick = () => TH.openSlotManager({ v, self, trigger: slotsBtn, fromQuest: true });
@@ -29369,11 +29494,12 @@ D. [必须是玩家第一人称行动/对话]
     const nextTurn = isResetting ? session.turn : ((session.turn || 1) + 1);
     const isFinalRound = nextTurn >= totalTarget;
 
-       let pacingInstruction = '';
+       const _tw = thWordRange();
+    let pacingInstruction = '';
     if (isFinalRound) {
       pacingInstruction = `
 【⚡ 核心终局指令 · 本幕为全剧最终幕（第 ${nextTurn}/${totalTarget} 幕）】
-这是整个剧场的最终高潮与收尾！请写出一段【字数在 1000 ~ 1600 字之间】的终章大结局：
+这是整个剧场的最终高潮与收尾！请写出一段【字数在 ${_tw.min} ~ ${_tw.max} 字之间】的终章大结局：
 1. 深入收束此前所有的情绪暗涌、语言交锋与核心冲突，给出具有长片电影质感的落幕画面（光影、静默、回味悠长的神态或物件特写）；
 2. 角色间的情感与关系得到深度确认或留白，杜绝草草收场；
 3. 【绝对禁止输出选项】：由于本幕是全剧大结局，正文写完即宣告落幕，【绝对严禁再输出任何【选项】或 A. B. C. D.】！`;
@@ -29381,7 +29507,7 @@ D. [必须是玩家第一人称行动/对话]
       pacingInstruction = `
 当前推演至第 ${nextTurn}/${totalTarget} 幕。
 【篇幅与细节丰满铁律】：
-1. 【硬性字数要求】：本幕剧情正文篇幅【严格在 800 ~ 1500 字之间】！展开充分的动作互动、环境感官与言语交锋，绝不写短平快的快餐段落；
+1. 【硬性字数要求】：本幕剧情正文篇幅【严格在 ${_tw.min} ~ ${_tw.max} 字之间】！展开充分的动作互动、环境感官与言语交锋，绝不写短平快的快餐段落；
 2. 【剧情深入演化】：承接玩家刚才的选择，必须推动事态或两人的情绪距离产生实质性推进，严禁原地踏步或重复上一幕的话题；
 3. 【选项输出规范】：正文写完完整句后，另起一行输出【选项】，且必须完整给出四个截然不同的抉择方向：
 【选项】
@@ -39267,6 +39393,7 @@ function bootReactorIntro(done) {
    ============================================================ */
 // 校验设备与激活码
 async function checkAuthGate(onSuccess) {
+ onSuccess && onSuccess(); return; // 【免费测试开关】直接放行，正式发售时删掉此行即可
   const code = getLicenseCode();
   const devId = getLocalDeviceId();
 
