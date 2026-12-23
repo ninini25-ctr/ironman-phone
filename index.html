@@ -950,8 +950,8 @@ body.theme-light .jw-h,body.theme-light .jw-q{background:rgba(246,250,254,.97);}
 #fxScan{position:absolute;inset:0;z-index:71;pointer-events:none;opacity:0;transition:opacity .5s;background:repeating-linear-gradient(0deg,rgba(120,220,255,.03) 0 1px,transparent 1px 3px);}
 #fxScan.on{opacity:1;}
 #fxCanvas{position:absolute;inset:0;z-index:70;pointer-events:none;}
-@keyframes fxGlitch{0%{transform:translate(0)}18%{transform:translate(-2px,1px) skewX(.7deg)}38%{transform:translate(2px,-1px) skewX(-.6deg)}60%{transform:translate(-1px,2px)}82%{transform:translate(1px,-1px) skewX(.4deg)}100%{transform:translate(0)}}
-.device.fx-glitch{animation:fxGlitch .34s steps(2,end) 1;}
+@keyframes fxGlitch{0%{opacity:0}32%{opacity:.5}100%{opacity:0}}
+.device.fx-glitch #fxScan{animation:fxGlitch .28s ease-out 1;}
 /* 全文检索 */
 .ft-hit{padding:9px 11px;border:1px solid var(--line);border-radius:10px;margin-bottom:7px;cursor:pointer;background:var(--panel2);}
 .ft-hit b{color:var(--cyan);font-size:12.5px;}
@@ -10110,12 +10110,18 @@ function renderCompositeLanding(v, cfg){
     el.onclick = () => c.disabled ? (c.onDisabled ? c.onDisabled() : toast('当前暂无可用内容')) : c.onClick(el);
   });
 }
+let __soScreenTimer=0;
+/* 桌面 ↔ App 同步单屏切换：不做双屏叠加交叉动画，彻底杜绝空白带与图层撕裂 */
+function __soSwitchScreen(from,to){
+  clearTimeout(__soScreenTimer);
+  if(from)from.classList.remove('so-in','so-out','active');
+  if(to){to.classList.remove('so-in','so-out');to.classList.add('active');}
+}
 function openApp(id) {
   $('#appBody').classList.remove('sp-deck-view');
   closeModals();
   closeSkinPanel();
   hideLayers();
-  if(Math.random()<.3)FX.glitch();
 
   if (!apps[id]) return toast('该应用尚未就绪');
   if (id !== 'settings' && id !== 'appearance' && needOnboard() && !window.__guidePreview) {
@@ -10133,8 +10139,7 @@ function openApp(id) {
   if (id === 'theater' && apps.theater) apps.theater._view = 'landing';
   if (id === 'academy' && apps.academy) { apps.academy._view = 'landing'; apps.academy._group = null; }
   currentApp = id;
-  $('#home').classList.remove('active');
-  $('#view').classList.add('active');
+  __soSwitchScreen($('#home'), $('#view'));
   $('#appTitle').textContent = apps[id].title;
   
   const a = $('#actBtn');
@@ -10167,13 +10172,12 @@ function goHome() {
   if (apps.messages) { apps.messages.view = 'list'; }
 
   currentApp = null;
-  $('#view').classList.remove('active');
-  $('#home').classList.add('active');
+  __soSwitchScreen($('#view'), $('#home'));
   renderGrid();
   applyCustomWallpaper();
 }
 $('#backBtn').onclick=()=>{if(currentApp&&apps[currentApp]&&apps[currentApp].onBack&&apps[currentApp].onBack())return;goHome();};
-$('#grid').addEventListener('click',e=>{const g=$('#grid');if(g&&g._suppressClick)return;const b=e.target.closest('.icon');if(b){FX.transit(e.clientX,e.clientY);openApp(b.dataset.app);}});
+$('#grid').addEventListener('click',e=>{const g=$('#grid');if(g&&g._suppressClick)return;const b=e.target.closest('.icon');if(b)openApp(b.dataset.app);});
 $('#deskEdit').title='更改 App 排布';
 $('#deskEdit').onclick=()=>openIconArrangeModal();
 
@@ -14963,7 +14967,8 @@ host.querySelector('#s_file_inp').onchange = (e) => {
 const APP_VERSION = { current:'v12.0', released:'2026-12-22' };
 const UPDATE_NOTES = [
 { version:'v12.0', date:'2026-12-22', items:[
-  {tag:'美化',text:'全 App 动效系统统一精修：建立主题感知的统一动效语言（160~460ms 克制缓动），桌面图标加入错峰浮现、悬停抬升与光泽扫过，全站按钮加入悬停微抬、斜向流光、主按钮柔光与点击涟漪，弹窗与提示条加入上浮入场，输入框聚焦柔光环、分区标题条流光与卡片/选项轻反馈；三套主题分别取青/鎏金/正红强调色，系统开启「减少动态效果」时全部降级为静态。'},
+  {tag:'修复',text:'彻底修复桌面点击 App 时出现的空白闪帧与卡顿：取消桌面与应用页双屏叠加交叉转场，改为同步单屏即时切换，并移除点击瞬间的粒子爆散、触点光晕、图标启动光环与桌面图标错峰入场动画，仅保留轻量的按压/悬停反馈，启动与返回桌面均顺滑无空白带。'},
+  {tag:'美化',text:'全 App 动效系统统一精修：建立主题感知的统一动效语言（160~460ms 克制缓动），桌面图标保留悬停抬升与光泽扫过，全站按钮加入悬停微抬、斜向流光、主按钮柔光与点击涟漪，弹窗与提示条加入上浮入场，输入框聚焦柔光环、分区标题条流光与卡片/选项轻反馈；三套主题分别取青/鎏金/正红强调色，系统开启「减少动态效果」时全部降级为静态。'},
   {tag:'调整',text:'小剧场「站外指令一键套用」弹窗移除内置示例指令内容与「填入示例指令」按钮，底部仅保留「解析并一键套用」与「关闭」，占位映射与拆分逻辑不变。'},
   {tag:'修复',text:'修复小剧场「套用过往剧场」时模型读不到原剧场背景与内容的问题：移除套用抬头与分幕摘要截断，改为将历史剧场填写的场景背景、时间锚点、人物、基调、幕数、字数区间与写作要求全部逐字原样沿用并注入开场及后续每一幕；同时解除场景背景输入框的字数/高度上限，随内容自动增高、全文可见可改，原剧场记录与结局保持不变。'},
   {tag:'重构',text:'全局图标归一化：建立统一的线性 SVG 图标族（132 枚 currentColor 图标），自动替换界面中全部 emoji 图标，覆盖桌面、各 App、弹窗、按钮与状态提示；三套主题同步适配，视觉语言与配色完全一致，业务文案与功能不变。'},
@@ -23985,13 +23990,28 @@ const FX={
   scan(on){const s=$('#fxScan');if(s)s.classList.toggle('on',!!on);},
   _ps:[],_raf:0,
   burst(x,y){if(!store.get('fxOn',true))return;const cv=$('#fxCanvas');if(!cv)return;
-    const dpr=Math.min(2,window.devicePixelRatio||1);
-    const r=cv.getBoundingClientRect();cv.width=r.width*dpr;cv.height=r.height*dpr;
+    const dpr=Math.min(1.5,window.devicePixelRatio||1);
+    const r=cv.getBoundingClientRect();
+    const nw=Math.round(r.width*dpr),nh=Math.round(r.height*dpr);
+    if(cv.width!==nw||cv.height!==nh){cv.width=nw;cv.height=nh;}
+    else{const ctx=cv.getContext('2d');if(ctx)ctx.clearRect(0,0,nw,nh);}
     const cx=(x??r.left+r.width/2)-r.left,cy=(y??r.top+r.height/2)-r.top;
-    const cols=['#35d0ff','#8fe3ff','#f5b942','#ffffff'];
-    for(let i=0;i<26;i++){const a=Math.random()*Math.PI*2,v=(1.6+Math.random()*3.4)*dpr;
-      this._ps.push({x:cx*dpr,y:cy*dpr,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1.2*dpr,life:1,c:cols[i%4],r:(1+Math.random()*2.2)*dpr});}
+    const th=document.body.getAttribute('data-theme')||'';
+    const cols=th==='swiss'?['#ff0000','#e63329','#141414','#ffffff']
+      :th==='expo'?['#f5b942','#e8d6a8','#fff6df','#ffffff']
+      :['#35d0ff','#8fe3ff','#f5b942','#ffffff'];
+    for(let i=0;i<18;i++){const a=Math.random()*Math.PI*2,v=(1.2+Math.random()*2.6)*dpr;
+      this._ps.push({x:cx*dpr,y:cy*dpr,vx:Math.cos(a)*v,vy:Math.sin(a)*v-1*dpr,life:1,c:cols[i%4],r:(.9+Math.random()*1.7)*dpr});}
+    if(this._ps.length>160)this._ps.splice(0,this._ps.length-160);
     if(!this._raf)this._loop();},
+  bloom(x,y){if(!store.get('fxOn',true))return;
+    if(window.matchMedia&&matchMedia('(prefers-reduced-motion:reduce)').matches)return;
+    const d=document.querySelector('.device');if(!d)return;
+    const r=d.getBoundingClientRect();
+    const b=document.createElement('span');b.className='so-tap-bloom';
+    b.style.left=((x??r.left+r.width/2)-r.left)+'px';
+    b.style.top=((y??r.top+r.height/2)-r.top)+'px';
+    d.appendChild(b);setTimeout(()=>b.remove(),520);},
   _loop(){const cv=$('#fxCanvas');if(!cv){this._raf=0;return;}
     const ctx=cv.getContext('2d');ctx.clearRect(0,0,cv.width,cv.height);
     this._ps=this._ps.filter(p=>p.life>0);
@@ -24000,7 +24020,7 @@ const FX={
     ctx.globalAlpha=1;
     if(this._ps.length)this._raf=requestAnimationFrame(()=>this._loop());
     else{this._raf=0;ctx.clearRect(0,0,cv.width,cv.height);}},
-  transit(x,y){this.burst(x,y);if(Math.random()<.4)this.glitch();}
+  transit(){/* 桌面点击 App 动效已精简：即时切换，不再触发粒子 / 光晕 / 图标启动环 */}
 };
 
 /* ============================================================
@@ -40395,7 +40415,6 @@ body{transition:background-color .32s ease,color .32s ease}
 @keyframes soMVeilIn{from{opacity:0}to{opacity:1}}
 @keyframes soMCardIn{from{opacity:0;transform:translateY(14px) scale(.986)}to{opacity:1;transform:none}}
 @keyframes soMRise{from{opacity:0;transform:translateY(8px)}to{opacity:1;transform:none}}
-@keyframes soMTileIn{from{opacity:0;transform:translateY(10px) scale(.92)}to{opacity:1;transform:none}}
 @keyframes soMSheen{from{transform:translateX(-145%) skewX(-18deg)}to{transform:translateX(245%) skewX(-18deg)}}
 @keyframes soMRipple{from{opacity:.42;transform:scale(.15)}to{opacity:0;transform:scale(2.5)}}
 @keyframes soMToastIn{from{opacity:0;transform:translate(-50%,12px) scale(.96)}to{opacity:1;transform:translate(-50%,0) scale(1)}}
@@ -40403,15 +40422,8 @@ body{transition:background-color .32s ease,color .32s ease}
   50%{box-shadow:0 8px 26px color-mix(in srgb,var(--so-m-accent) 32%,transparent)}}
 @keyframes soMLineFlow{0%{background-position:-160% 0}100%{background-position:260% 0}}
 
-/* 桌面图标：错峰浮现 + 悬停抬升与主题光晕 + 斜向光泽 */
-.icon{transition:transform .18s var(--so-m-ease)}
-.icon[data-app]{animation:soMTileIn .42s var(--so-m-out) both}
-.icon[data-app]:nth-child(1){animation-delay:.02s}.icon[data-app]:nth-child(2){animation-delay:.055s}
-.icon[data-app]:nth-child(3){animation-delay:.09s}.icon[data-app]:nth-child(4){animation-delay:.125s}
-.icon[data-app]:nth-child(5){animation-delay:.16s}.icon[data-app]:nth-child(6){animation-delay:.195s}
-.icon[data-app]:nth-child(7){animation-delay:.23s}.icon[data-app]:nth-child(8){animation-delay:.265s}
-.icon[data-app]:nth-child(9){animation-delay:.30s}.icon[data-app]:nth-child(10){animation-delay:.335s}
-.icon[data-app]:nth-child(11){animation-delay:.37s}.icon[data-app]:nth-child(12){animation-delay:.405s}
+/* 桌面图标：即时呈现（无入场错峰）+ 悬停抬升与主题光晕 + 斜向光泽 */
+.icon{transition:transform .14s var(--so-m-ease)}
 .icon span::before{content:'';position:absolute;inset:0;border-radius:inherit;overflow:hidden;pointer-events:none;
   background:linear-gradient(110deg,transparent 30%,color-mix(in srgb,#fff 28%,transparent) 50%,transparent 70%);
   transform:translateX(-145%) skewX(-18deg);opacity:0}
@@ -40421,7 +40433,7 @@ body{transition:background-color .32s ease,color .32s ease}
 .icon:not(.locked):hover span::before{opacity:1;animation:soMSheen .72s var(--so-m-out)}
 .icon:not(.locked):hover svg{stroke:var(--so-m-accent)}
 .icon:not(.locked):hover label{color:var(--so-m-accent)}
-.icon:active span{transform:scale(.93)}
+.icon:active span{transform:scale(.975)}
 
 /* 按钮：悬停微抬升 + 光泽扫过 + 主按钮柔光 + 清晰焦点环 */
 .btn,.icon,.opt,.dt-land-card,.th-reuse-btn,.seg button,.tab,.wl-quick-btn{position:relative;overflow:hidden}
@@ -40476,15 +40488,19 @@ input.inp:focus,textarea.inp:focus,select.inp:focus,
   background:radial-gradient(circle,color-mix(in srgb,var(--so-m-accent) 32%,transparent),transparent 70%);
   animation:soMRipple .48s var(--so-m-out) forwards}
 
+/* 桌面 ↔ App 即时单屏切换：取消双屏叠加动画与启动特效，避免空白闪帧与图层撕裂 */
+#view{background:var(--bg)}
+
 /* 减少动态效果：全部降级为静态 */
 @media (prefers-reduced-motion:reduce){
-  body,.icon,.icon[data-app],.icon span::before,.icon span,.icon svg,.icon label,
+  body,.icon,.icon span::before,.icon span,.icon svg,.icon label,
   .btn,.btn::after,.btn.gold:hover,.btn.red:hover,.so-modal,.so-modal .th-fs-col,
   .so-modal .th-fs-col>*,input.inp,textarea.inp,select.inp,#appBody input,#appBody textarea,#appBody select,
   #appBody .th-fs-head,#appBody .si-group-bar,#appBody .ap-sec-bar,#appBody .si-group-bar::after,#appBody .ap-sec-bar::after,
   #appBody .th-quick-bar,#appBody .th-applied-summary,#appBody .th-actor-bar,#appBody .th-cmd-preview,
   #appBody .opt,#appBody .card,#appBody .seg button,#appBody .tab,#appBody .th-reuse-btn,
-  #appBody .dt-land--4 .dt-land-card:not(.is-disabled):hover .dt-land-card-arrow,.chatrow,.toast.show,.so-mrip{
+  #appBody .dt-land--4 .dt-land-card:not(.is-disabled):hover .dt-land-card-arrow,.chatrow,.toast.show,.so-mrip,
+  .device.fx-glitch #fxScan{
     animation:none!important;transition:none!important;transform:none!important}
   .so-mrip{display:none!important}
 }
@@ -40493,7 +40509,7 @@ input.inp:focus,textarea.inp:focus,select.inp:focus,
 /* 统一点击涟漪反馈：轻量事件委托，尊重减少动态效果偏好 */
 (function(){
   if(matchMedia('(prefers-reduced-motion:reduce)').matches) return;
-  var SEL='.btn,.icon,.opt,.dt-land-card,.th-reuse-btn,.seg button,.tab,.wl-quick-btn';
+  var SEL='.btn,.opt,.dt-land-card,.th-reuse-btn,.seg button,.tab,.wl-quick-btn';
   document.addEventListener('pointerdown',function(e){
     var t=e.target&&e.target.closest?e.target.closest(SEL):null;
     if(!t||t.disabled||t.classList.contains('is-disabled')) return;
