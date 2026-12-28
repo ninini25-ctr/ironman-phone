@@ -4371,6 +4371,86 @@ function setLicenseCode(c) {
   if (c) localStorage.setItem('so_license_code', c.trim());
   else localStorage.removeItem('so_license_code');
 }
+
+/* ===== v11.0 云端存档编解码与传输层 =====
+   根因：老玩家存档（剧情历史 / 剧场归档 / 资产键）会超过 D1 单值 2MB 上限，
+   旧版把整份 JSON 作单个绑定值写入，必然抛 SQLITE_TOOBIG。
+   修复：上传前 gzip 压缩为 ASCII base64（降级为纯 base64），后端再按 64KB 分片
+   事务写入；下载按 encoding 还原。附带 5xx 重试、离线提示与可读错误映射。 */
+function _cloudBytesToB64(bytes) {
+  let s = '';
+  const STEP = 0x8000;
+  for (let i = 0; i < bytes.length; i += STEP) {
+    s += String.fromCharCode.apply(null, bytes.subarray(i, i + STEP));
+  }
+  return btoa(s);
+}
+function _cloudB64ToBytes(b64) {
+  const bin = atob(b64);
+  const out = new Uint8Array(bin.length);
+  for (let i = 0; i < bin.length; i++) out[i] = bin.charCodeAt(i);
+  return out;
+}
+async function cloudEncodeSave(str) {
+  const bytes = new TextEncoder().encode(str);
+  if (typeof CompressionStream === 'function' && typeof Blob === 'function' && Blob.prototype.stream) {
+    try {
+      const stream = new Blob([bytes]).stream().pipeThrough(new CompressionStream('gzip'));
+      const out = new Uint8Array(await new Response(stream).arrayBuffer());
+      return { payload: _cloudBytesToB64(out), encoding: 'gzip-base64' };
+    } catch (_) {}
+  }
+  return { payload: _cloudBytesToB64(bytes), encoding: 'base64' };
+}
+async function cloudDecodeSave(payload, encoding) {
+  if (encoding === 'gzip-base64') {
+    if (typeof DecompressionStream !== 'function') {
+      throw new Error('当前浏览器不支持解压，请升级浏览器或改用「导入本地存档」');
+    }
+    const stream = new Blob([_cloudB64ToBytes(payload)]).stream().pipeThrough(new DecompressionStream('gzip'));
+    return new TextDecoder().decode(await new Response(stream).arrayBuffer());
+  }
+  if (encoding === 'base64') return new TextDecoder().decode(_cloudB64ToBytes(payload));
+  return payload; // 兼容旧版 raw 单字段存档
+}
+function cloudErrText(d) {
+  const c = d && d.code;
+  if (c === 'PAYLOAD_TOO_LARGE') return '存档体积超出云端上限，请先「导出本地存档」备份并清理历史剧情数据';
+  if (c === 'DEVICE_NOT_AUTHORIZED' || c === 'INVALID_CODE') return '登录状态已失效，请重新输入激活码登录';
+  if (c === 'OFFLINE') return '网络不可用，请检查连接后重试';
+  if (c === 'SAVE_CORRUPT') return '云端存档不完整，请重新上传一次';
+  return (d && d.msg) || '服务端拒绝';
+}
+// 4xx 不重试；5xx / 网络失败最多重试 3 次
+async function cloudPost(pathname, body) {
+  let last = null;
+  for (let attempt = 0; attempt < 3; attempt++) {
+    try {
+      const res = await fetch(AUTH_SERVER + pathname, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify(body)
+      });
+      let d;
+      try { d = await res.json(); } catch (_) { d = { ok: false, msg: '云端返回格式异常' }; }
+      if (res.status >= 500 && attempt < 2) {
+        last = d;
+        await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
+        continue;
+      }
+      return d || { ok: false, msg: '云端无响应' };
+    } catch (err) {
+      last = err;
+      if (attempt < 2) {
+        await new Promise(r => setTimeout(r, 400 * (attempt + 1)));
+        continue;
+      }
+      return { ok: false, code: 'OFFLINE', msg: '网络不可用，请检查连接后重试' };
+    }
+  }
+  return (last && last.msg) ? last : { ok: false, msg: '云端服务暂时不可用，请稍后重试' };
+}
+/* ===== v11.0 end ===== */
 /* 解析/启动看门狗：完全独立于主脚本，不依赖主脚本任何函数。
    主脚本解析失败时其内部语句全部不执行，故监听器必须前置。 */
 (function(){
@@ -14831,6 +14911,8 @@ apps.settings = {
       host.querySelector('#cloud_save_btn').onclick = async () => {
         const code = getLicenseCode();
         if (!code) return toast('未检测到激活码');
+        const btn = host.querySelector('#cloud_save_btn');
+        if (btn.disabled) return;
         const dump = {};
         for (let i = 0; i < localStorage.length; i++) {
           const k = localStorage.key(i);
@@ -14843,16 +14925,23 @@ apps.settings = {
             if (full !== undefined) dump['so_' + bk] = JSON.stringify(full);
           }
         } catch (_) {}
-        toast('正在上传云端…');
+        // v11.0：与「导出本地存档」对齐，补齐剧场完整归档，避免云端恢复后回忆断层
         try {
-          const res = await fetch(AUTH_SERVER + '/api/save/upload', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code, deviceId: getLocalDeviceId(), saveData: JSON.stringify(dump) })
+          const arc = await store.getTheaterArchive();
+          if (Array.isArray(arc) && arc.length) dump['so_theater_full_archive'] = JSON.stringify(arc);
+        } catch (_) {}
+        const json = JSON.stringify(dump);
+        btn.disabled = true;
+        toast(`正在压缩并上传云端…（原始 ${(json.length / 1048576).toFixed(2)} MB）`);
+        try {
+          const { payload, encoding } = await cloudEncodeSave(json);
+          const d = await cloudPost('/api/save/upload', {
+            code, deviceId: getLocalDeviceId(), saveData: payload, encoding
           });
-          const d = await res.json();
-          toast(d.ok ? '✅ 云端同步成功！' : '同步失败: ' + (d.msg || '服务端拒绝'));
+          if (!d.ok) return toast('同步失败: ' + cloudErrText(d), 'err');
+          toast(`✅ 云端同步成功！${(payload.length / 1048576).toFixed(2)} MB / ${d.chunks || 1} 分片`);
         } catch (err) { toast('云端同步失败：' + (err && err.message || err), 'err'); }
+        finally { btn.disabled = false; }
       };
 
       host.querySelector('#cloud_load_btn').onclick = async () => {
@@ -14861,17 +14950,18 @@ apps.settings = {
         if (!confirm('从云端恢复将覆盖当前设备上的所有世界线进度，确定？')) return;
         toast('正在读取云端…');
         try {
-          const res = await fetch(AUTH_SERVER + '/api/save/download', {
-            method: 'POST',
-            headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ code, deviceId: getLocalDeviceId() })
+          const d = await cloudPost('/api/save/download', {
+            code, deviceId: getLocalDeviceId()
           });
-          const d = await res.json();
-          if (!d.ok || !d.saveData) return toast(d.msg || '读取失败');
+          if (!d.ok || !d.saveData) return toast(cloudErrText(d) || '读取失败', 'err');
 
           let dump;
-          try { dump = JSON.parse(d.saveData); }
-          catch (_) { return toast('云端存档格式损坏，无法恢复', 'err'); }
+          try {
+            const raw = await cloudDecodeSave(d.saveData, d.encoding);
+            dump = JSON.parse(raw);
+          } catch (e) {
+            return toast('云端存档格式损坏，无法恢复' + (e && e.message ? '：' + e.message : ''), 'err');
+          }
 
           // v9.9：与本地导入同策略分流。旧版 forEach 全量写 localStorage，
           // 一旦某个键超配额就中断循环，后续键全部丢失却仍提示「恢复完成」。
