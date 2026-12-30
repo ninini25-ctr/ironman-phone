@@ -537,12 +537,15 @@ body.theme-light .icon label{color:#3d4b5c;}
 #deskEdit{position:absolute;top:54px;right:12px;z-index:6;background:var(--panel2);border:1px solid var(--line);color:var(--cyan);border-radius:50%;width:30px;height:30px;cursor:pointer;font-size:14px;}
 
 /* App 容器 */
-.appbar{display:flex;align-items:center;gap:8px;padding:10px 14px;min-height:52px;
+.appbar{position:relative;display:flex;align-items:center;gap:8px;padding:10px 14px;min-height:52px;
   background:rgba(10,15,22,.86);backdrop-filter:blur(18px);border-bottom:1px solid var(--line);z-index:10;}
 body.theme-light .appbar{background:rgba(255,255,255,.86);}
-.back{background:none;border:none;color:var(--cyan);font-size:28px;line-height:1;cursor:pointer;padding:0 4px;}
-.appbar h1{flex:1;margin:0;font-size:16px;font-weight:650;text-align:center;letter-spacing:.5px;font-family:var(--font-serif);}
-.appbar .act{background:none;border:none;color:var(--cyan);font-size:13px;cursor:pointer;font-weight:600;}
+.back{position:relative;z-index:1;background:none;border:none;color:var(--cyan);font-size:28px;line-height:1;cursor:pointer;padding:0 4px;}
+.appbar h1{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);margin:0;
+  width:max-content;max-width:calc(100% - 110px);font-size:16px;font-weight:650;text-align:center;
+  letter-spacing:.14em;text-transform:uppercase;font-family:var(--font-ui,var(--font-serif));
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none;}
+.appbar .act{position:relative;z-index:1;margin-left:auto;background:none;border:none;color:var(--cyan);font-size:13px;cursor:pointer;font-weight:600;}
 .body{flex:1;overflow-y:auto;position:relative;}
 .body::-webkit-scrollbar{width:0;}
 
@@ -1853,11 +1856,11 @@ body.guide-open {
 .sp-cover-wrap.playing .sp-eq i:nth-child(3){animation-delay:.4s}
 @keyframes spEq{from{height:4px}to{height:14px}}
 @media(prefers-reduced-motion:reduce){.sp-cover-wrap.playing .sp-cover-art::before,.sp-cover-wrap.playing .sp-eq i{animation:none}}
-.sp-track-info{width:100%;display:flex;align-items:center;gap:10px;margin:16px 0 0}
-.sp-track-info>div:first-child{flex:1 1 auto;min-width:0}
-.sp-track-title{font-family:var(--font-serif);font-size:20px;line-height:1.25;font-weight:700;color:var(--text);white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
-.sp-track-artist{font-size:12px;color:var(--muted);margin-top:2px;font-family:var(--font-en);font-style:italic;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.sp-heart{width:44px;height:44px;flex:0 0 44px;border-radius:50%;border:none;background:none;color:var(--muted);font-size:20px;cursor:pointer;transition:color .15s,background .15s}
+.sp-track-info{width:100%;display:flex;align-items:center;justify-content:center;gap:10px;margin:16px 0 0;position:relative;min-height:46px}
+.sp-track-info>div:first-child{flex:0 1 auto;min-width:0;max-width:calc(100% - 56px);text-align:center}
+.sp-track-title{font-family:var(--font-serif);font-size:20px;line-height:1.25;font-weight:700;color:var(--text);text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+.sp-track-artist{font-size:12px;color:var(--muted);margin-top:2px;font-family:var(--font-en);font-style:italic;text-align:center;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sp-heart{width:44px;height:44px;flex:0 0 44px;border-radius:50%;border:none;background:none;color:var(--muted);font-size:20px;cursor:pointer;transition:color .15s,background .15s;position:absolute;right:0;top:50%;transform:translateY(-50%)}
 .sp-heart.on{color:var(--sp-accent)}
 .sp-progress-wrap{width:100%;margin:10px 0 0}
 .sp-time-row{width:100%;display:flex;justify-content:space-between;font-size:11px;color:var(--muted);font-family:var(--font-mono);margin:2px 0 8px}
@@ -4242,7 +4245,7 @@ body[data-theme="archive"] .arch-cap .arch-date{font-family:var(--font-ui);font-
     <div class="grid-dots" id="gridDots"></div>
     <div class="gd-swipe" id="gridSwipe">← 左右滑动切换分屏 →</div>
     <div class="wm">@ nini</div>
-    <div class="ver-chip" id="deskVerChip">STARK OS · v12.8</div>
+    <div class="ver-chip" id="deskVerChip">STARK OS · v12.9</div>
   </div>
 
   <!-- App 视图 -->
@@ -6156,14 +6159,17 @@ const store = {
     }
     return a; // 平手取 IDB 主存
   },
+  // v12.9：统一识别「只含元信息、不含真实数据」的 _idbOnly 轻量镜像
+  _isIdbOnlyMirror(v) {
+    return !!(v && typeof v === 'object' && !Array.isArray(v) && v._idbOnly) ||
+      !!(Array.isArray(v) && v.some(it => it && it._idbOnly));
+  },
   // 冷启动取最新：优先写入时间戳；旧版数据无镜像戳时按内容量兜底
   pickFresh(k, idbVal, idbT, lsVal, lsT) {
     if (idbVal === undefined && lsVal === undefined) return undefined;
     // v9.9：_idbOnly 只是「元信息镜像」，绝不能被当成真实存档参与裁决。
     // 数组形态（wl_slots 镜像）逐项检查，对象形态（state / profileSlots）整体检查。
-    const isMirror = v => !!(v && typeof v === 'object' && !Array.isArray(v) && v._idbOnly) ||
-      !!(Array.isArray(v) && v.some(it => it && it._idbOnly));
-    if (isMirror(lsVal)) {
+    if (this._isIdbOnlyMirror(lsVal)) {
       // IDB 主存存在 → 直接采信；IDB 缺失 → 当作空，绝不把镜像当数据返回
       return idbVal === undefined ? undefined : idbVal;
     }
@@ -6299,7 +6305,14 @@ const store = {
             if (lsVal === undefined) continue;
             const isM = !!(lsVal && typeof lsVal === 'object' && !Array.isArray(lsVal) && lsVal._idbOnly) ||
               !!(Array.isArray(lsVal) && lsVal.some(it => it && it._idbOnly));
-            if (isM) { this._unconfirmed.add(k); continue; }
+            if (isM) {
+              // v12.9：IDB 不可用时，_idbOnly 空壳镜像里并没有真实存档；
+              // 维持写保护只会让 calFired 等键永久无法保存。清理孤儿镜像即可，
+              // 不影响 IDB 内可能存在的旧数据（_idbDead 时也不会写 IDB）。
+              try { localStorage.removeItem('so_' + k); } catch (_) {}
+              this._unconfirmed.delete(k);
+              continue;
+            }
             this._mem[k] = this.cloneVal(lsVal);
             this._unconfirmed.delete(k);
           }
@@ -6334,10 +6347,7 @@ const store = {
             const lsT = Number(this._mtimes[k]) || 0;
             
             // 如果 IDB 读取失败 + 存在 _idbOnly 镜像 = 真实数据还在 IDB，只是读不出来
-            const hasMirror = lsVal && (
-              (typeof lsVal === 'object' && !Array.isArray(lsVal) && lsVal._idbOnly) ||
-              (Array.isArray(lsVal) && lsVal.some(it => it && it._idbOnly))
-            );
+            const hasMirror = this._isIdbOnlyMirror(lsVal);
             if (readFailed.has(k) && hasMirror) {
               this._unconfirmed.add(k);
               console.warn('[store] IDB 读超时，启动写保护：', k);
@@ -6352,6 +6362,16 @@ const store = {
             }
             if (best !== undefined) this._mem[k] = this.cloneVal(best);
             
+            // v12.9 根因修复：IDB 事务成功且明确没有 store_<k> 记录，而 localStorage 里只剩
+            // 不含真实数据的 _idbOnly 元信息镜像（历史写入失败 / 浏览器清理 IDB / 老版迁移残留）。
+            // 旧版把这种「孤儿镜像」误判为 mirrorOnly → 永久写保护，开机 fireCalendarTriggers()
+            // 写 calFired 即弹「存档读取未确认，已阻止保存」红框，且反复刷新无法自愈。
+            // 真实数据本就不存在，清理孤儿镜像并解除写保护即可，无需阻断玩家操作。
+            if (best === undefined && lsVal !== undefined && !readFailed.has(k) && hasMirror) {
+              try { localStorage.removeItem('so_' + k); } catch (_) {}
+              this._unconfirmed.delete(k);
+              continue;
+            }
             const mirrorOnly = (best === undefined && lsVal !== undefined);
             if (readFailed.has(k) || mirrorOnly) {
               this._unconfirmed.add(k);
@@ -6406,6 +6426,38 @@ const store = {
       }
     })();
     return this._initPromise;
+  },
+
+  // v12.9：诊断面板「重新统计」时重检未确认键，让提示里的自救操作真正生效。
+  // 严格区分「IDB 读失败（继续写保护）」与「IDB 确认无行（孤儿镜像，解除保护）」。
+  async recheckUnconfirmed() {
+    const keys = Array.from(this._unconfirmed || []);
+    for (const k of keys) {
+      try {
+        db._txFailed = false;
+        const row = await db.get('assets', 'store_' + k);
+        if (db._txFailed) continue; // 仍读失败，维持写保护
+        const idbVal = (row && row.val !== undefined) ? row.val : undefined;
+        let lsVal;
+        try { const raw = localStorage.getItem('so_' + k); if (raw !== null) lsVal = JSON.parse(raw); } catch (_) {}
+        if (idbVal === undefined) {
+          if (lsVal !== undefined && !this._isIdbOnlyMirror(lsVal)) {
+            this._mem[k] = this.cloneVal(lsVal);
+          } else {
+            delete this._mem[k];
+            try { localStorage.removeItem('so_' + k); } catch (_) {}
+          }
+          this._unconfirmed.delete(k);
+          continue;
+        }
+        const best = this._thKeys.has(k)
+          ? this.thPickNewer(idbVal, lsVal)
+          : this.pickFresh(k, idbVal, Number(row.t) || 0, lsVal, Number(this._mtimes[k]) || 0);
+        if (best !== undefined) this._mem[k] = this.cloneVal(best);
+        this._unconfirmed.delete(k);
+      } catch (_) {}
+    }
+    return Array.from(this._unconfirmed || []);
   },
 
   g(k, d) {
@@ -6528,6 +6580,22 @@ const store = {
     // ⚠ v10.1 修复：v10.0 在此 if 块后多写了一个孤立 `}`，导致本方法被提前闭合，
     //    其后的「防回忆蒸发铁律」「profileSlots 防缩水」「wl_slots 防缩水」全部沦为
     //    对象字面量外的非法语句 —— 主脚本整体 SyntaxError，所有保护代码从未执行过。
+    // v12.9 第二层保险：日期去重 / 事件冷却表属于可重建的轻量状态，不含剧情历史。
+    // 即使 IDB 偶发读取失败，也不该弹「存档读取未确认，已阻止保存」红框并永久阻断日历触发。
+    // 若 localStorage 里存在真实镜像，先与本次写入合并，尽量保住历史日期标记。
+    if (this._unconfirmed && this._unconfirmed.has(k) && (k === 'calFired' || k === 'eventCooldown')) {
+      try {
+        const raw = localStorage.getItem('so_' + k);
+        if (raw) {
+          const old = JSON.parse(raw);
+          if (old && typeof old === 'object' && !Array.isArray(old) && !this._isIdbOnlyMirror(old)
+              && v && typeof v === 'object' && !Array.isArray(v)) {
+            v = Object.assign({}, old, v);
+          }
+        }
+      } catch (_) {}
+      this._unconfirmed.delete(k);
+    }
     if (this._unconfirmed && this._unconfirmed.has(k)) {
       // v10.2：紧急解除条件
       // 1. 如果调用方显式带 _forceWrite 标记（例如用户点"确认覆盖"）
@@ -6535,7 +6603,7 @@ const store = {
       const forceWrite = v && typeof v === 'object' && v._forceWrite;
       if (!forceWrite) {
         try { console.warn('[store] 存档读取未确认，拒绝写入:', k); } catch (_) {}
-        try { toast('⚠ 存档「' + k + '」读取未确认，已阻止保存。请刷新页面重试，或到「设置→系统说明与诊断」点"重新统计"。', 'err'); } catch (_) {}
+        try { toast('⚠ 存档「' + k + '」读取未确认，已阻止保存。请刷新页面重试，或到「设置→系统说明与诊断」点"重新统计"重新验证主存。', 'err'); } catch (_) {}
         return false;
       }
       // 带 _forceWrite 标记时解除未确认状态
@@ -10509,6 +10577,18 @@ const ARCH_ICONS_EN={
   arcade:'ARCADE',emporium:'SELECTS',keepsake:'ATELIER',contacts:'PEOPLE',memory:'MEMORY',
   music:'SOUND',appearance:'APPEARANCE',settings:'SETTINGS'
 };
+/* v12.9 全 App 内页顶栏统一英文标题（居中显示） */
+const APP_HEAD_EN={
+  arcade:'STARK ARCADE',settings:'SETTINGS',messages:'MESSAGES',
+  twitter:'TWITTER',instagram:'INSTAGRAM',worldline:'WORLDLINE',
+  contacts:'CONTACTS',music:'MUSIC',armory:'ARMORY',mail:'MAIL',
+  news:'NEWS',facetime:'FACETIME',terminal:'STARK TERMINAL',
+  theater:'THEATER',diary:'DIARY',notes:'NOTES',academy:'STARK INDUSTRIES',
+  worldbook:'WORLD BOOK',calendar:'CALENDAR',dating:'DATING',
+  memory:'MEMORY',appearance:'APPEARANCE',avengers:'AVENGERS',
+  briefing:'DAILY BRIEF',parallel:'TIMELINES',emporium:'ARK EMPORIUM',
+  keepsake:'KEEPSAKE',vault:'VAULT'
+};
 let gridPage=0;
 function renderGrid(){
   GRID_PAGE_SIZE=8;
@@ -10796,7 +10876,7 @@ function openApp(id) {
   if (id === 'academy' && apps.academy) { apps.academy._view = 'landing'; apps.academy._group = null; }
   currentApp = id;
   __soSwitchScreen($('#home'), $('#view'));
-  $('#appTitle').textContent = apps[id].title;
+  $('#appTitle').textContent = (APP_HEAD_EN[id] || String(apps[id].title || id)).toUpperCase();
   
   const a = $('#actBtn');
   a.style.display = 'none';
@@ -15449,11 +15529,15 @@ host.querySelector('#s_file_inp').onchange = (e) => {
       };
       renderStoragePanel();
       const storageRefresh = host.querySelector('#s_storage_refresh');
-      if (storageRefresh) storageRefresh.onclick = () => {
-        const sb = host.querySelector('#s_storage_box');
-        if (sb) sb.textContent = '正在重新统计…';
-        renderStoragePanel();
-      };
+      if (storageRefresh) {
+        storageRefresh.title = '重新统计存储占用，并重检读取未确认的存档键';
+        storageRefresh.onclick = async () => {
+          const sb = host.querySelector('#s_storage_box');
+          if (sb) sb.textContent = '正在重新统计并验证主存…';
+          try { await store.recheckUnconfirmed(); } catch (_) {}
+          renderStoragePanel();
+        };
+      }
 
       const verBtn = host.querySelector('#ver_check');
       if (verBtn) verBtn.onclick = async () => {
@@ -15630,23 +15714,26 @@ host.querySelector('#s_file_inp').onchange = (e) => {
 /* ============================================================
    版本检测与更新说明（纯本地常量；可配置远端端点）
    ============================================================ */
-const APP_VERSION = { current:'v12.8', released:'2026-12-30' };
+const APP_VERSION = { current:'v12.9', released:'2026-12-30' };
 const UPDATE_NOTES = [
-{ version:'v12.8', date:'2026-12-30', items:[
-  {tag:'美化',text:'音乐双星改为写实图样并加入自转：地球拥有分层海洋、真实感大陆地形与高地沙漠、极冠、柔化云带、大气边缘散射、太阳反光与夜面城市灯火，地表与云层以不同速度无缝循环自转；后景气态行星具备多层条纹云带、风暴眼、晨昏阴影与前后穿插的卡西尼缝光环及环影，云带同步自转。仍保持地球在前、另一星球在后，信号光弧与外围实时音频波谱自然衔接。'},
-  {tag:'新增',text:'内置预设曲目「Back In Black – AC/DC」（读取同目录音频文件）自动出现在曲库并在首次进入唱机时装载，无需手动导入；配套中英同步歌词随播放逐行高亮，默认两行轻预览，点击可展开滚动全文；导入本地音频时如同时选中同名 .lrc 文件也会自动匹配歌词。'}
-]},
-{ version:'v12.7', date:'2026-12-30', items:[
-  {tag:'新增',text:'全局大小控制：状态栏「Aa」、桌面外观面板与「外观 App」均新增 80%–130% 全局大小滑块与快捷档位，一处调节即可同步缩放桌面图标、对应 App 名称与英文副标、组件卡及全站文字，自动持久化，恢复默认外观时一并复位。'},
-  {tag:'美化',text:'音乐内界面改版为「极简星轨 · 呼吸波谱」：移除深色圆形底盘、发光边框、仪表盘刻度与饱和卡通色块，改以无边界主题柔光场承载柔和渐层地球、单环远端星球与纤细信号光弧；外围 72 根细笔触镜像径向线随音频实时起伏，底部保留轻量状态行，所有配色与当前外观预设同源，深浅主题均自然融合。'}
-]},
-{ version:'v12.6', date:'2026-12-30', items:[
-  {tag:'新增',text:'音乐唱机星球共振外围新增随音频实时波动的圆形波谱：通过 Web Audio 分析器实时采样播放音频的 45Hz–9kHz 频段，以 96 根镜像对称的环形频谱柱、柔滑包络线和外圈细刻度呈现；起音迅捷、回落平缓，并随整体响度呼吸发光，底部共振频率 HUD 同步显示实时主频。未取得音频分析数据时自动切换为平滑待机波动，兼容全部外观预设与减少动态效果设置。'},
-  {tag:'美化',text:'精修双星与信号链路：地球扩充海洋渐层、分层大陆与极冠、柔化云带、夜面城市灯火与大气高光；远端气态行星增加条纹云带、风暴眼、前后穿插的双层光环、环影与带尾迹的卫星。两星之间改为多层全息共振光束（柔光晕 + 渐变芯线 + 双向流动虚线 + 往返信号粒子 + 端点脉冲信标），光束亮度随实时音频能量起伏，前后景深与链路可读性更清晰。'}
-]},
-{ version:'v12.5', date:'2026-12-30', items:[
+{ version:'v12.9', date:'2026-12-30', items:[
+  {tag:'修复',text:'根治部分玩家刷新后弹出「存档『calFired』读取未确认，已阻止保存」红框：IDB 中已无该键主存记录、localStorage 却残留 _idbOnly 空壳元信息镜像时，冷启动不再把孤儿镜像误判为「主存读取未确认」并永久写保护，而是自动清理孤儿镜像并恢复写入；日历去重与事件冷却表（calFired / eventCooldown）即使遇到 IDB 偶发读失败也不再阻断日历触发，并优先与本地真实镜像合并，避免丢失历史日期标记。'},
   {tag:'修复',text:'玩家上传的图片不再被二次调色：移除典藏档案主题与桌面组件板对 img 的灰度 / 对比度 / 饱和度滤镜，个人简介头像与封面、图片组件卡、方卡 / 长方卡、编辑预览、联系人头像及所有图片容器均按原图色彩显示；新增全局图片保真护盾，禁止任何主题或组件通过滤镜、混合模式或父级容器灰度改变玩家图片色彩。'},
-  {tag:'美化',text:'音乐 App 唱机界面改为「地球在前 · 另一星球在后」的信号链接共振动效：前景为带陆地、云层、经纬网与大气辉光的地球（背光面明暗过渡、云层缓慢漂移），后景为带光环与卫星的暖色远端星球，两者之间以流动虚线光束与往返信号粒子相连，地球向外错峰扩散共振波纹；播放时链路锁频、共振加速并显示实时频率，暂停时信号粒子停驻并进入待机呼吸，兼容全部外观预设与减少动态效果设置。'}
+  {tag:'新增',text:'全局大小控制：状态栏「Aa」、桌面外观面板与「外观 App」均新增 80%–130% 全局大小滑块与快捷档位，一处调节即可同步缩放桌面图标、对应 App 名称与英文副标、组件卡及全站文字，自动持久化，恢复默认外观时一并复位。'},
+  {tag:'新增',text:'内置预设曲目「Back In Black – AC/DC」（读取同目录音频文件）自动出现在曲库并在首次进入唱机时装载，无需手动导入；配套中英同步歌词随播放逐行高亮，默认两行轻预览，点击可展开滚动全文；导入本地音频时如同时选中同名 .lrc 文件也会自动匹配歌词。'},
+  {tag:'重做',text:'音乐内界面恢复并精修 v12.6 的 SVG 双星信号共振球体：移除突兀的深色硬边圆盘，改为透明渐隐星云底；前景地球换为有机大陆、轻薄云丝、极冠、柔和晨昏线与大气辉光，后景岩石行星配柔和条纹与陨坑，双星间纤细信号光弧相连，各自独立缓速无缝自转；球体配色全部由 --sp-accent 派生，切换外观即同步换色并自然融入背景。外围移除全部径向竖线，改为单条平滑闭合的波谱曲线，谷值贴合主题色、峰值自动转向互补对比色并加粗发光，波动一目了然。'},
+  {tag:'美化',text:'音乐唱机全面去卡片化：曲名、状态、歌词、分页栏与联系一起听按钮移除卡片边框与背景块，仅以高对比文字与细分隔线呈现，任何主题下都清晰可读且不突兀。'},
+  {tag:'新增',text:'网易云歌单一键导入 + 在线音频自动离线缓存：曲库支持粘贴歌单 / 单曲链接或 ID，通过 Meting 公开接口多级回退自动拉取曲目与 LRC 歌词并生成歌单；导入后后台以双并发把在线音频字节写入 IndexedDB（单曲上限 35MB），曲库显示「已离线 / 在线」状态，未成功曲目可点「⬇」补缓存。已缓存曲目断网可播、切 App 不中断，且因同源 Blob 可完整接入实时波谱分析；受跨域 / 版权限制曲目自动回退在线播放并跳过分析器避免静音。'},
+  {tag:'新增',text:'歌词自定义上传与编辑：曲库每首曲目新增「📝」入口，支持上传 .lrc / .txt 歌词文件或直接粘贴编辑 LRC 时间轴，保存即写入存档并即时同步当前播放歌词。'},
+  {tag:'优化',text:'进入音乐 App 的卡顿治理：双星改回轻量 SVG/CSS 合成自转、外围波谱保持单画布限帧约 30fps，移除逐扫描线重绘与隐藏 SVG/SMIL 动画；预设播种与曲目表在会话内缓存并在导入 / 删除时失效，避免每次进入重复读取 IndexedDB。'},
+  {tag:'修复',text:'信息对话（及复仇者频道）头像与气泡对齐：头像与昵称列改为与气泡顶端严格齐平，不再因气泡长短在底部/中部漂移；气泡与时间行左缘保持一致。'},
+  {tag:'优化',text:'全 App 内页顶栏统一改为英文标题并真正居中：新增 APP_HEAD_EN 英文标题映射覆盖全部 App，标题绝对居中不受返回 / 操作按钮宽度影响，长标题自动省略，保留各主题字体与字距样式。'},
+  {tag:'新增',text:'Twitter 与 Instagram 新增收藏帖：每帖可点「☆ 收藏 / ★ 已藏」加入收藏并持久化，工具栏新增「☆ 收藏 / ★ 收藏中」视图可随时查看全部收藏帖，取消收藏即时生效；过滤视图改用真实数组索引映射，点赞 / 评论 / 删除 / 生图均不错位。'},
+  {tag:'新增',text:'Twitter 与 Instagram 新增「指定发帖联系人」：独立弹窗按单选 / 多选指定联系人，应用后刷新生成的新帖只由所选联系人输出（AI 生成指令 + 结果双重约束），清空即恢复不限；不筛选或改动已有动态。'},
+  {tag:'新增',text:'Twitter 与 Instagram 自定义发帖改为可视化编辑器：支持正文输入、选择发帖身份（单选或多选，多选时每位各生成一条动态，默认本人）以及 @提及联系人（单选或多选），替代原生 prompt 弹窗。'},
+  {tag:'新增',text:'星球外围新增随音频实时波动的圆形波谱：通过 Web Audio 分析器实时采样播放音频频段，以镜像环形频谱柱、柔滑包络线与外圈细刻度呈现，起音迅捷、回落平缓，并随整体响度呼吸发光；未取得音频数据时自动切换为平滑待机波动，兼容全部外观预设与减少动态效果设置。'},
+  {tag:'美化',text:'导入音乐的文件选择器去卡片化：隐藏浏览器原生「选择文件 / 未选择文件」方框控件，改为与主题同源的轻量线性上传图标 + 单行说明，取消按钮卡片与描边块，悬停 / 聚焦时才呈现柔和底部与强调色；选择后就地显示文件名，保留原生文件对话框与键盘可访问性。'},
+  {tag:'优化',text:'「设置 → 系统说明与诊断」的「重新统计」按钮现在会同步重检所有写保护键并重新验证 IndexedDB 主存，使提示中的自救步骤真正生效；统一 _idbOnly 镜像判定逻辑。'}
 ]},
 { version:'v12.4', date:'2026-12-27', items:[
   {tag:'新增',text:'典藏档案桌面新增组件板：磨砂透明个人简介卡（封面图 + 圆形头像 + 名字 / 日期 / 简介 / 所在地，可编辑）、纪念日倒数（大号天数，点按在托尼生日 / 我的生日 / 圣诞节 / 新年 / 相识纪念日间切换，可增删改日期，按游戏内日期计算）、音乐播放卡（唱片随播放旋转，可播放 / 暂停并直达音乐 App）、外观卡与图片组件卡。'},
@@ -18760,6 +18847,21 @@ function getMcuTrendingListForYear(year) {
   return merged.slice(0, 10);
 }
 
+/* v12.9：指定发帖联系人（仅约束「刷新生成的新帖」由谁发布，不筛选已有列表） */
+const SOC_AUTHORS_KEY='socialPostAuthors', SOC_AUTHOR_MODE_KEY='socialAuthorMode';
+function postAuthorFilter(platform){
+  try{const m=store.get(SOC_AUTHORS_KEY,{})||{};return Array.isArray(m[platform])?m[platform].filter(Boolean):[];}catch(_){return [];}
+}
+function setPostAuthorFilter(platform,names){
+  try{const m=store.get(SOC_AUTHORS_KEY,{})||{};m[platform]=Array.isArray(names)?names.filter(Boolean):[];store.set(SOC_AUTHORS_KEY,m);}catch(_){}
+}
+function postAuthorMode(platform){
+  try{const m=store.get(SOC_AUTHOR_MODE_KEY,{})||{};return m[platform]==='single'?'single':'multi';}catch(_){return 'multi';}
+}
+function setPostAuthorMode(platform,mode){
+  try{const m=store.get(SOC_AUTHOR_MODE_KEY,{})||{};m[platform]=mode==='single'?'single':'multi';store.set(SOC_AUTHOR_MODE_KEY,m);}catch(_){}
+}
+
 /* ============================================================
    Twitter / Instagram 核心社交模块
    ============================================================ */
@@ -18768,6 +18870,7 @@ function socialApp(platform, title, hasImg) {
     title,
     _tab: 'feed',
     _activeTopic: null,
+    _onlyFav: false, // v12.9：收藏帖视图开关
 
     async render(v) {
       const self = this;
@@ -18778,6 +18881,7 @@ function socialApp(platform, title, hasImg) {
 
       const cnt = store.get('socialCount', 5);
       const ccnt = store.get('socialCommentCount', 'rnd');
+      const selAuthors = postAuthorFilter(platform);
       const getCommentCount = () => {
         if (ccnt === 'rnd') return Math.floor(Math.random() * 6) + 5;
         return +ccnt || 5;
@@ -18966,6 +19070,8 @@ function socialApp(platform, title, hasImg) {
           <div class="soc-toolbar">
             <button class="btn soc-tb-main" id="p_rf">🔄 刷新</button>
             <button class="btn ghost soc-tb" id="p_new">✍️ 发布</button>
+            <button class="btn ghost soc-tb" id="p_fav" style="${self._onlyFav?'color:var(--gold);border-color:var(--gold)':''}">${self._onlyFav?'★ 收藏中':'☆ 收藏'}</button>
+            <button class="btn ghost soc-tb" id="p_authors" style="${selAuthors.length?'color:var(--cyan);border-color:var(--cyan)':''}" title="指定刷新生成新帖的发帖联系人">👥 ${selAuthors.length?'已指定 '+selAuthors.length:'指定发帖'}</button>
             <button class="btn ghost soc-tb" id="p_fts">🔍 检索</button>
             <details class="soc-set"><summary class="soc-tb soc-tb-set" title="生成设置">⚙︎</summary>
               <div class="soc-set-pop">
@@ -18989,6 +19095,16 @@ function socialApp(platform, title, hasImg) {
               📌 话题【#${esc(self._activeTopic.tag)}#】专区 · 点上方「✨ 生成该话题讨论」按设定【${cnt} 条】唤起全网讨论。
             </div>
           ` : ''}
+          ${self._onlyFav ? `
+            <div class="hint" style="margin:8px 0 10px; color:var(--gold); font-weight:600; font-size:11px">
+              ★ 收藏帖视图 · 只显示已收藏动态（${(posts || []).filter(p => p.faved).length} 条），点上方「★ 收藏中」返回全部。
+            </div>
+          ` : ''}
+          ${selAuthors.length ? `
+            <div class="hint" style="margin:8px 0 10px; color:var(--cyan); font-weight:600; font-size:11px">
+              👥 指定发帖联系人 · 刷新生成的新帖只由 ${selAuthors.map(n => esc(contactDisplayName(n))).join('、')} 发布；点「👥 已指定」可修改或清空恢复不限。
+            </div>
+          ` : ''}
 
           <div id="p_list">
             ${posts.length ? '' : '<div class="empty">暂无动态，点「刷新动态」或进入「热搜榜」让世界活起来。</div>'}
@@ -19009,13 +19125,16 @@ function socialApp(platform, title, hasImg) {
       const list = host.querySelector('#p_list');
 
       const paint = () => {
-        let psList = store.posts()[platform] || [];
+        // v12.9：以「真实数组索引」构造视图行，过滤视图下点赞 / 收藏 / 删除 / 评论均不会错位
+        const allPosts = store.posts()[platform] || [];
+        let rows = allPosts.map((p, i) => ({ p, i }));
         if (isTopicMode && self._activeTopic) {
           const tTag = self._activeTopic.tag;
-          psList = psList.filter(p => String(p.text).includes(tTag) || String(p.topicTag) === tTag);
+          rows = rows.filter(x => String(x.p.text).includes(tTag) || String(x.p.topicTag) === tTag);
         }
+        if (self._onlyFav) rows = rows.filter(x => !!x.p.faved);
 
-        list.innerHTML = psList.map((p, i) => `
+        list.innerHTML = rows.map(({ p, i }) => `
           <div class="post" data-i="${i}">
             <div class="h">
               <div class="av" data-profile="${i}" style="width:36px;height:36px;font-size:14px;cursor:pointer" title="查看 ${esc(contactDisplayName(p.name))} 的主页">
@@ -19031,6 +19150,7 @@ function socialApp(platform, title, hasImg) {
             <div class="tx">${fmt(p.text)}</div>
             <div class="ft">
               <span data-like="${i}" class="${p.liked ? 'on' : ''}">♡ ${formatSocialLikes(p.likes)}</span>
+              <span data-fav="${i}" style="cursor:pointer;${p.faved ? 'color:var(--gold);font-weight:700' : ''}" title="${p.faved ? '取消收藏' : '收藏这条帖子'}">${p.faved ? '★ 已藏' : '☆ 收藏'}</span>
               <span data-comment-open="${i}" style="cursor:pointer" title="点击为本帖新增评论与帖主追评">💬 ${(p.comments || []).length}</span>
               <span data-repost="${i}" style="margin-left:auto;color:var(--cyan)">⇄ 转载给托尼</span>
             </div>
@@ -19050,7 +19170,7 @@ function socialApp(platform, title, hasImg) {
             <div class="cmtbox"><input placeholder="评论…" data-ci="${i}"><button data-cs="${i}">发</button></div>
           </div>`).join('') || `
             <div class="empty" style="padding:32px 14px">
-              ${isTopicMode ? `话题【#${esc(self._activeTopic.tag)}#】暂无收录推文。<br>点击顶部「<b style="color:var(--gold)">✨ 生成该话题讨论</b>」按钮即可生成。` : '暂无动态，点上方「刷新动态」生成。'}
+              ${self._onlyFav ? '还没有收藏任何帖子。<br>点帖子下方「☆ 收藏」即可加入收藏夹，随时在此查看。' : (isTopicMode ? `话题【#${esc(self._activeTopic.tag)}#】暂无收录推文。<br>点击顶部「<b style="color:var(--gold)">✨ 生成该话题讨论</b>」按钮即可生成。` : '暂无动态，点上方「刷新动态」生成。')}
             </div>
           `;
 
@@ -19092,6 +19212,13 @@ function socialApp(platform, title, hasImg) {
           const i = +el.dataset.like; const ps = store.posts(); const p = ps[platform][i];
           p.liked = !p.liked; p.likes = (p.likes || 0) + (p.liked ? 1 : -1);
           store.setPosts(ps); paint();
+        });
+        list.querySelectorAll('[data-fav]').forEach(el => el.onclick = () => {
+          const i = +el.dataset.fav, ps = store.posts(), p = ps[platform][i];
+          if (!p) return;
+          p.faved = !p.faved;
+          store.setPosts(ps); paint();
+          toast(p.faved ? '★ 已加入收藏帖' : '已取消收藏');
         });
         list.querySelectorAll('[data-repost]').forEach(el => el.onclick = () => {
           const i = +el.dataset.repost; const p = store.posts()[platform][i];
@@ -19241,23 +19368,132 @@ function socialApp(platform, title, hasImg) {
         } catch (_) {}
       }
 
-      host.querySelector('#p_new').onclick = async () => {
-        const defaultPrompt = isTopicMode ? `#${self._activeTopic.tag}# ` : '';
-        const t = prompt('发布动态正文：', defaultPrompt);
-        if (!t) return;
-        const ps = store.posts(); ps[platform] = ps[platform] || [];
-        const newPost = {
-          name: meName,
-          handle: '@me',
-          text: t,
-          topicTag: isTopicMode ? self._activeTopic.tag : '',
-          imgPrompt: hasImg ? 'Cinematic Marvel atmosphere, warm golden lighting' : '',
-          likes: Math.floor(Math.random() * 200 + 10),
-          comments: []
-        };
-        ps[platform].unshift(newPost);
-        store.setPosts(ps);
+      // v12.9：收藏帖视图切换（查看所有已收藏动态）
+      host.querySelector('#p_fav').onclick = () => {
+        self._onlyFav = !self._onlyFav;
         self.render(v);
+      };
+
+      // v12.9：指定发帖联系人（单选 / 多选）——只约束「刷新生成的新帖」由谁发布，不筛选已有列表
+      host.querySelector('#p_authors').onclick = () => {
+        let mode = postAuthorMode(platform);
+        let chosen = postAuthorFilter(platform).slice();
+        const cs = (typeof visibleContacts === 'function' ? visibleContacts() : []).filter(c => c && c.name);
+        const ACT = 'flex:1;padding:10px 12px;border-radius:20px;border:1px solid var(--cyan);background:color-mix(in srgb,var(--cyan) 12%,transparent);color:var(--cyan);font-weight:700;cursor:pointer';
+        const IDLE = 'flex:1;padding:10px 12px;border-radius:20px;border:1px solid var(--line);background:var(--panel2);color:var(--muted);cursor:pointer';
+        const d = modal(`
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;padding-bottom:12px;border-bottom:1px solid var(--line)">
+            <div>
+              <h2 style="margin:0;font-size:18px;font-weight:700">指定发帖联系人</h2>
+              <div style="margin-top:4px;font-size:11px;letter-spacing:.08em;color:var(--muted)">${esc(String(title).toUpperCase())} · 刷新生成生效</div>
+            </div>
+            <button type="button" data-close style="width:32px;height:32px;border-radius:50%;border:1px solid var(--line);background:transparent;color:var(--text);cursor:pointer;font-size:15px">✕</button>
+          </div>
+          <div class="hint" style="margin:14px 0 12px;font-size:12px;line-height:1.6;color:var(--muted)">选择后，刷新生成的帖子只由所选联系人发布；清空则恢复不限。</div>
+          <div style="display:flex;gap:10px;margin-bottom:14px">
+            <button type="button" id="sa_single" class="btn ghost" style="${IDLE}">单选</button>
+            <button type="button" id="sa_multi" class="btn ghost" style="${IDLE}">多选</button>
+          </div>
+          <div id="sa_list" style="max-height:46vh;overflow-y:auto;display:flex;flex-direction:column;gap:8px;padding-right:4px">
+            ${cs.map(c => {
+              const en = contactDisplayName(c.name), zh = c.name === en ? '' : c.name;
+              return `<div class="sa-row" data-name="${esc(c.name)}" style="display:flex;align-items:center;gap:10px;padding:10px 12px;border:1px solid var(--line);border-radius:14px;background:var(--panel2);cursor:pointer">
+                <span style="width:34px;height:34px;border-radius:50%;background:var(--panel);display:flex;align-items:center;justify-content:center;font-weight:700;font-size:14px;flex:0 0 auto">${esc(avatarInitial(c.name))}</span>
+                <span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap"><b>${esc(en)}</b>${zh ? `<span style="color:var(--muted);font-size:12px;margin-left:4px">${esc(zh)}</span>` : ''}</span>
+                <span class="sa-check" style="width:20px;height:20px;border-radius:50%;border:1.5px solid var(--muted);flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-size:11px;font-weight:700;color:var(--bg)"></span>
+              </div>`;
+            }).join('') || '<div class="hint">暂无可选联系人</div>'}
+          </div>
+          <div style="display:flex;gap:10px;margin-top:14px">
+            <button type="button" class="btn ghost" data-close style="flex:0 0 84px;border-radius:22px">取消</button>
+            <button type="button" id="sa_apply" class="btn" style="flex:1;border-radius:22px;font-weight:700">应用</button>
+          </div>
+        `);
+        const sync = () => {
+          d.querySelector('#sa_single').setAttribute('style', mode === 'single' ? ACT : IDLE);
+          d.querySelector('#sa_multi').setAttribute('style', mode === 'multi' ? ACT : IDLE);
+          d.querySelectorAll('.sa-row').forEach(row => {
+            const on = chosen.includes(row.dataset.name);
+            row.style.borderColor = on ? 'var(--cyan)' : 'var(--line)';
+            const ck = row.querySelector('.sa-check');
+            ck.style.borderColor = on ? 'var(--cyan)' : 'var(--muted)';
+            ck.style.background = on ? 'var(--cyan)' : 'transparent';
+            ck.textContent = on ? '✓' : '';
+          });
+        };
+        d.querySelector('#sa_single').onclick = () => { mode = 'single'; if (chosen.length > 1) chosen = [chosen[0]]; sync(); };
+        d.querySelector('#sa_multi').onclick = () => { mode = 'multi'; sync(); };
+        d.querySelectorAll('.sa-row').forEach(row => row.onclick = () => {
+          const n = row.dataset.name;
+          if (mode === 'single') chosen = (chosen.length === 1 && chosen[0] === n) ? [] : [n];
+          else chosen = chosen.includes(n) ? chosen.filter(x => x !== n) : [...chosen, n];
+          sync();
+        });
+        sync();
+        d.querySelector('#sa_apply').onclick = () => {
+          setPostAuthorMode(platform, mode);
+          setPostAuthorFilter(platform, chosen);
+          d.remove();
+          self.render(v);
+          toast(chosen.length
+            ? `已指定 ${chosen.length} 位发帖联系人，正在按指定联系人生成新帖`
+            : '已清空指定发帖联系人，刷新生成恢复不限');
+          if (isTopicMode && self._activeTopic) self.generateTopicFeed(v, self._activeTopic);
+          else self.generateGeneralFeed(v);
+        };
+      };
+
+      // v12.9：指定联系人发帖（单选 / 多选身份与 @提及）
+      host.querySelector('#p_new').onclick = () => {
+        const defaultPrompt = isTopicMode ? `#${self._activeTopic.tag}# ` : '';
+        let contactList = [];
+        try { contactList = (typeof visibleContacts === 'function' ? visibleContacts() : []).map(c => c.name).filter(Boolean); } catch (_) {}
+        const authors = [meName, ...contactList.filter(n => n !== meName)];
+        const chip = (cls, n, checked) => `<label style="display:inline-flex;align-items:center;gap:4px;padding:4px 9px;border:1px solid var(--line);border-radius:16px;font-size:11.5px;cursor:pointer;background:var(--panel2)"><input type="checkbox" class="${cls}" value="${esc(n)}" ${checked ? 'checked' : ''}> ${esc(contactDisplayName(n))}</label>`;
+        const d = modal(`
+          <h2 style="color:var(--cyan);margin-top:0;font-size:15px">✍️ 发布动态${isTopicMode ? ' · #' + esc(self._activeTopic.tag) + '#' : ''}</h2>
+          <div class="card" style="max-height:76vh;overflow-y:auto">
+            <div class="field"><label>动态正文</label><textarea id="sn_tx" rows="3" placeholder="写点什么…">${esc(defaultPrompt)}</textarea></div>
+            <div class="field"><label>发帖身份（单选或多选，每位各发布一条）</label>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:118px;overflow-y:auto">${authors.map((n, idx) => chip('sn_author', n, idx === 0)).join('')}</div>
+            </div>
+            <div class="field"><label>@提及联系人（可选，单选或多选）</label>
+              <div style="display:flex;flex-wrap:wrap;gap:6px;max-height:118px;overflow-y:auto">${contactList.map(n => chip('sn_mention', n, false)).join('')}</div>
+            </div>
+            <div class="hint" style="font-size:10.5px;margin-bottom:8px">未勾选发帖身份时默认以「${esc(contactDisplayName(meName))}」发布；多选身份将分别为每人生成一条动态。</div>
+            <button class="btn" id="sn_go">发布动态</button>
+            <button class="btn ghost" data-close style="margin-top:8px">取消</button>
+          </div>
+        `);
+        const ta = d.querySelector('#sn_tx');
+        if (ta) { ta.focus(); try { ta.setSelectionRange(ta.value.length, ta.value.length); } catch (_) {} }
+        d.querySelector('#sn_go').onclick = () => {
+          const t = (ta.value || '').trim();
+          if (!t) return toast('请输入动态正文');
+          const sel = [...d.querySelectorAll('.sn_author:checked')].map(x => x.value);
+          const mentioned = [...d.querySelectorAll('.sn_mention:checked')].map(x => x.value);
+          const authorsFinal = sel.length ? sel : [meName];
+          const text = mentioned.length ? t + ' ' + mentioned.map(n => '@' + contactDisplayName(n)).join(' ') : t;
+          const cs = (typeof visibleContacts === 'function' ? visibleContacts() : []);
+          const ps = store.posts(); ps[platform] = ps[platform] || [];
+          authorsFinal.forEach(author => {
+            const c = cs.find(x => x.name === author);
+            const handle = author === meName ? '@me' : (c && c.handle) || ('@' + avatarInitial(author) + String(author).length);
+            ps[platform].unshift({
+              name: author, handle, text,
+              mentions: mentioned,
+              topicTag: isTopicMode ? self._activeTopic.tag : '',
+              imgPrompt: hasImg ? 'Cinematic Marvel atmosphere, warm golden lighting' : '',
+              likes: Math.floor(Math.random() * 200 + 10),
+              comments: [], faved: false, time: nowTime()
+            });
+          });
+          store.setPosts(ps);
+          d.remove();
+          if (self._onlyFav) self._onlyFav = false;
+          self.render(v);
+          toast('已发布 ' + authorsFinal.length + ' 条动态' + (mentioned.length ? '（含 @提及）' : ''));
+        };
       };
 
       host.querySelector('#p_rf').onclick = () => {
@@ -19268,6 +19504,31 @@ function socialApp(platform, title, hasImg) {
       host.querySelector('#p_fts').onclick = () => { ftIndexAll(); openFTSearch(); };
       host.querySelector('#p_cnt').onchange = e => { store.set('socialCount', +e.target.value || 5); };
       host.querySelector('#p_ccnt').onchange = e => { store.set('socialCommentCount', e.target.value); };
+    },
+
+    // v12.9：把「指定发帖联系人」注入生成指令，并在解析后强制落定作者，确保新帖只由所选联系人输出
+    _authorDirective() {
+      const chosen = postAuthorFilter(platform);
+      if (!chosen.length) return '';
+      const cs = (typeof visibleContacts === 'function' ? visibleContacts() : []);
+      const list = chosen.map(n => {
+        const c = cs.find(x => x.name === n);
+        return `${contactDisplayName(n)}（${(c && c.handle) || ('@' + avatarInitial(n))}）`;
+      }).join('、');
+      return `\n【🚨 指定发帖联系人（最高优先级，必须严格遵守）】：\n本次生成的全部 ${store.get('socialCount', 5)} 条动态，其「发帖人昵称」必须严格从以下名单中选取：${list}。严禁出现名单外的任何发帖人；严禁以玩家「${(store.profile() || {}).name || '我'}」名义发言。同一联系人可发多条，评论区网友不受此限制。`;
+    },
+    _applyAuthors(parsed) {
+      const chosen = postAuthorFilter(platform);
+      if (!chosen.length || !parsed || !parsed.length) return parsed;
+      const cs = (typeof visibleContacts === 'function' ? visibleContacts() : []);
+      return parsed.map((p, i) => {
+        const name = chosen[i % chosen.length];
+        const c = cs.find(x => x.name === name);
+        return Object.assign({}, p, {
+          name,
+          handle: (c && c.handle) || ('@' + avatarInitial(name))
+        });
+      });
     },
 
     // 聚焦生成逻辑（彻底落实“中文正文（翻译自某语）”与欧美真实英文网名）
@@ -19312,9 +19573,9 @@ function socialApp(platform, title, hasImg) {
         const res = await callAI([{
           role: 'user',
           content: `请为当前公元年【${yr} 年】全网热搜【#${topicObj.tag}#】生成恰好 ${n} 条聚焦推文，所有评论正文必须全部为中文并标注（翻译自某语），用 ||| 分隔，严格生成 ${n} 行！`
-        }], sys + topicDirective, 'social');
+        }], sys + topicDirective + self._authorDirective(), 'social');
 
-        const parsedFeed = socialParseFeed(res, { n, me: meName, title: self.title });
+        const parsedFeed = self._applyAuthors(socialParseFeed(res, { n, me: meName, title: self.title }));
         if (parsedFeed.length) {
           const ps = store.posts();
           ps[platform] = ps[platform] || [];
@@ -19366,8 +19627,8 @@ function socialApp(platform, title, hasImg) {
 每帖包含 ${cc} 条评论，必须包含发帖人亲自追评。严禁以玩家「${meName}」名义发言；严禁占位网名。`;
 
       try {
-        const res = await callAI([{ role: 'user', content: `请生成恰好 ${n} 行全新动态。` }], sys + prompt, 'social');
-        const parsed = socialParseFeed(res, { n, me: meName, title: self.title });
+        const res = await callAI([{ role: 'user', content: `请生成恰好 ${n} 行全新动态。` }], sys + prompt + self._authorDirective(), 'social');
+        const parsed = self._applyAuthors(socialParseFeed(res, { n, me: meName, title: self.title }));
         if (parsed.length) {
           const ps = store.posts();
           ps[platform] = ps[platform] || [];
@@ -23369,8 +23630,21 @@ let musicTick=null;
 
 /* ===== v12.6 实时音频分析 + 外围圆形波谱引擎 ===== */
 const PSR_AUDIO={ctx:null,src:null,analyser:null,freq:null};
+/* 跨域在线曲目（如网易云外链）不可接入 Web Audio 分析器，否则浏览器会输出静音 */
+function psrIsCrossOrigin(){
+  try{
+    const s=player.src||'';
+    if(!s||s.startsWith('blob:')||s.startsWith('data:'))return false;
+    if(/^https?:\/\//i.test(s)){
+      const h=location.host||'';
+      return !(h&&new URL(s).host===h);
+    }
+  }catch(e){}
+  return false;
+}
 function psrEnsureAudio(){
   try{
+    if(psrIsCrossOrigin())return null;
     if(PSR_AUDIO.analyser){
       if(PSR_AUDIO.ctx&&PSR_AUDIO.ctx.state==='suspended')PSR_AUDIO.ctx.resume().catch(()=>{});
       return PSR_AUDIO.analyser;
@@ -23389,6 +23663,7 @@ const PSR_SPEC={
   shell:null,canvas:null,scene:null,ctx:null,raf:0,active:false,
   bars:72,half:36,smooth:null,target:null,rgb:[53,208,255],hue:193,
   rms:0,domHz:0,domTick:0,energyTick:0,lastEnergy:-1,palTick:0,specA:1,light:false,hi:[238,250,255],last:0,t0:0,reduced:false,_frame:null,
+  phase:0,drawLast:0,
   attach(shell){
     if(!shell)return;
     const cv=shell.querySelector('.psr-spectrum'),sc=shell.querySelector('.psr-scene');
@@ -23398,8 +23673,9 @@ const PSR_SPEC={
     this.shell=shell;this.canvas=cv;this.scene=sc;this.ctx=cv.getContext('2d');
     this.smooth=new Float32Array(this.bars);this.target=new Float32Array(this.half);
     this.reduced=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
-    this.rms=0;this.domHz=0;this.domTick=0;this.last=0;this.t0=performance.now();
-    this.resize();this.active=true;this.wake();
+    this.rms=0;this.domHz=0;this.domTick=0;this.last=0;this.drawLast=0;this.t0=performance.now();
+    this.resize();this.active=true;
+    this.wake();
   },
   detach(){
     if(this.raf)cancelAnimationFrame(this.raf);
@@ -23418,36 +23694,66 @@ const PSR_SPEC={
     if(m)return [+m[1],+m[2],+m[3]];
     return [53,208,255];
   },
+  /* 主题色系 → HSL，驱动星球与外圈波谱配色（切换外观即同步换色） */
+  rgbToHsl(r,g,b){
+    r/=255;g/=255;b/=255;
+    const mx=Math.max(r,g,b),mn=Math.min(r,g,b),d=mx-mn;
+    let h=0,s=0,l=(mx+mn)/2;
+    if(d){
+      s=d/(1-Math.abs(2*l-1));
+      if(mx===r)h=((g-b)/d)%6;else if(mx===g)h=(b-r)/d+2;else h=(r-g)/d+4;
+      h*=60;if(h<0)h+=360;
+    }
+    return [h,s*100,l*100];
+  },
+  hslToRgb(h,s,l){
+    h=((h%360)+360)%360;s=Math.max(0,Math.min(100,s))/100;l=Math.max(0,Math.min(100,l))/100;
+    const c=(1-Math.abs(2*l-1))*s,x=c*(1-Math.abs((h/60)%2-1)),m=l-c/2;
+    let r=0,g=0,b=0;
+    if(h<60){r=c;g=x;}else if(h<120){r=x;g=c;}else if(h<180){g=c;b=x;}
+    else if(h<240){g=x;b=c;}else if(h<300){r=x;b=c;}else{r=c;b=x;}
+    return [Math.round((r+m)*255),Math.round((g+m)*255),Math.round((b+m)*255)];
+  },
   readPalette(){
     try{
-      const cs=getComputedStyle(this.scene);
+      const cs=getComputedStyle(this.scene||this.shell);
       this.rgb=this.parseColor(cs.getPropertyValue('--sp-accent'));
-      this.hue=parseFloat(cs.getPropertyValue('--sp-h'))||193;
+      const hsl=this.rgbToHsl(this.rgb[0],this.rgb[1],this.rgb[2]);
+      this.hue=hsl[0];this.accentSat=Math.max(26,Math.min(92,hsl[1]));
       this.specA=parseFloat(cs.getPropertyValue('--psr-a'))||1;
-      this.light=(parseFloat(cs.getPropertyValue('--psr-light'))||0)>.5;
-    }catch(e){this.rgb=[53,208,255];this.hue=193;this.specA=1;this.light=false;}
-    /* 浅色主题下柱顶向深色墨调收拢，保证纸感底色上仍有足够对比而不刺眼 */
+      this.light=(typeof currentThemeId==='function'&&typeof THEMES!=='undefined')
+        ? !!THEMES[currentThemeId()]?.light
+        : /theme-light|swiss/.test(document.body.className+' '+(document.body.getAttribute('data-theme')||''));
+    }catch(e){this.rgb=[53,208,255];this.hue=193;this.accentSat=80;this.specA=1;this.light=false;}
+    /* 波谱曲线用互补对比色凸显波动：谷值贴近主题色，峰值转向醒目的对比色 */
+    const wh=(this.hue+152)%360, ws=Math.max(66,Math.min(94,this.accentSat+12));
+    this.wave=this.hslToRgb(wh,ws,this.light?52:66);
+    this.waveHi=this.hslToRgb(wh,ws,this.light?38:82);
     this.hi=this.light
-      ? [Math.round(this.rgb[0]*.55+28),Math.round(this.rgb[1]*.55+42),Math.round(this.rgb[2]*.55+50)]
+      ? [Math.round(this.rgb[0]*.52+18),Math.round(this.rgb[1]*.52+26),Math.round(this.rgb[2]*.52+32)]
       : [238,250,255];
   },
   resize(){
     if(!this.canvas||!this.shell||!this.scene||!this.ctx)return;
-    const w=this.shell.clientWidth||300,h=this.shell.clientHeight||w;
+    const r=this.canvas.getBoundingClientRect();
     const dpr=Math.min(window.devicePixelRatio||1,2);
-    this.canvas.width=Math.round(w*dpr);this.canvas.height=Math.round(h*dpr);
+    const w=Math.max(1,r.width||this.shell.clientWidth||300),h=Math.max(1,r.height||w);
+    const pw=Math.round(w*dpr),ph=Math.round(h*dpr);
+    if(this.canvas.width!==pw||this.canvas.height!==ph){this.canvas.width=pw;this.canvas.height=ph;}
     this.ctx.setTransform(dpr,0,0,dpr,0,0);
     this.w=w;this.h=h;this.cx=w/2;this.cy=h/2;
-    const sw=this.scene.offsetWidth||232;
-    this.r0=sw/2-8;
-    this.maxLen=Math.max(10,Math.min(30,Math.min(w,h)/2-6-this.r0));
+    const sw=this.scene.offsetWidth||222;
+    this.r0=sw/2-2;
+    this.maxLen=Math.max(12,Math.min(34,Math.min(w,h)/2-6-this.r0));
     this.readPalette();
   },
   frame(now){
     this.raf=0;
     if(!this.active||!this.ctx||!this.shell||document.hidden){return;}
     if(!this.shell.isConnected){this.detach();return;}
-    const dt=Math.min(50,now-(this.last||now));this.last=now;
+    // 限帧约 30fps：HUD 足够顺滑，CPU 占用减半，解决进入 App 后的卡顿
+    if(now-this.drawLast<30){this.raf=requestAnimationFrame(this._frame);return;}
+    const dt=Math.min(50,now-(this.last||now));this.last=now;this.drawLast=now;
     const t=(now-this.t0)/1000;
     const playing=!player.paused&&!!player.src;
     const half=this.half,N=this.bars,tg=this.target,sm=this.smooth;
@@ -23479,7 +23785,7 @@ const PSR_SPEC={
       for(let k=0;k<half;k++){
         tg[k]=playing
           ? Math.min(1,.16+.14*Math.abs(Math.sin(t*2.3+k*.31))+.08*Math.abs(Math.sin(t*3.7-k*.19)))
-          : .04+.022*(.5+.5*Math.sin(t*1.15+k*.18));
+          : .16+.13*(.5+.5*Math.sin(t*1.1+k*.65))+.06*Math.sin(t*1.7-k*1.1);
       }
       this.rms+=((playing?.26:.03)-this.rms)*(1-Math.exp(-dt/160));
       if(!playing)this.domHz*=.9;
@@ -23497,7 +23803,6 @@ const PSR_SPEC={
     const ctx=this.ctx,rgb=this.rgb,hi=this.hi,sa=this.specA,cx=this.cx,cy=this.cy,r0=this.r0,mL=this.maxLen;
     const amp=this.reduced?.35:1;
     ctx.clearRect(0,0,this.w,this.h);
-
     // 极轻的呼吸光晕，无硬边圆盘
     const haloA=(0.035+Math.min(.1,this.rms*.24))*(playing?1:.5)*sa;
     const hg=ctx.createRadialGradient(cx,cy,r0-16,cx,cy,r0+mL+6);
@@ -23506,19 +23811,42 @@ const PSR_SPEC={
     hg.addColorStop(1,`rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
     ctx.fillStyle=hg;ctx.beginPath();ctx.arc(cx,cy,r0+mL+6,0,Math.PI*2);ctx.fill();
 
-    // 72 根纤细镜像径向线：细笔触、低对比、随音频平滑呼吸
+    // 单条平滑闭合波谱曲线：谷值贴合主题色，峰值转为互补对比色，彻底移除径向竖线
+    const wave=this.wave||rgb,waveHi=this.waveHi||wave;
+    const baseR=r0+3,span=mL*1.05,pts=new Array(N);
     for(let i=0;i<N;i++){
-      const v=Math.min(1,0.12+sm[i]*amp*.88),len=3+v*mL;
-      const a=-Math.PI/2+i/N*Math.PI*2,c=Math.cos(a),s=Math.sin(a);
-      const x1=cx+c*r0,y1=cy+s*r0,x2=cx+c*(r0+len),y2=cy+s*(r0+len);
-      const m=Math.min(1,v*1.1);
-      const rr=Math.round(rgb[0]+(hi[0]-rgb[0])*m);
-      const gg=Math.round(rgb[1]+(hi[1]-rgb[1])*m);
-      const bb=Math.round(rgb[2]+(hi[2]-rgb[2])*m);
-      ctx.strokeStyle=`rgba(${rr},${gg},${bb},${((0.14+v*.46)*sa).toFixed(3)})`;
-      ctx.lineWidth=1.05+v*.45;ctx.lineCap='round';
-      ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+      const v=Math.min(1,sm[i]*amp),a=-Math.PI/2+i/N*Math.PI*2,r=baseR+3+v*span;
+      pts[i]={x:cx+Math.cos(a)*r,y:cy+Math.sin(a)*r,v};
     }
+    const mid=(p,q)=>({x:(p.x+q.x)/2,y:(p.y+q.y)/2});
+    // 曲线与基准圆之间的柔和带状填充，辅助读出波动轮廓
+    ctx.beginPath();
+    let m0=mid(pts[N-1],pts[0]);ctx.moveTo(m0.x,m0.y);
+    for(let i=0;i<N;i++){const p=pts[i],m=mid(p,pts[(i+1)%N]);ctx.quadraticCurveTo(p.x,p.y,m.x,m.y);}
+    ctx.closePath();
+    ctx.arc(cx,cy,baseR,0,Math.PI*2,true);
+    const band=ctx.createRadialGradient(cx,cy,baseR,cx,cy,baseR+span+3);
+    band.addColorStop(0,`rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(.02*sa).toFixed(3)})`);
+    band.addColorStop(1,`rgba(${wave[0]},${wave[1]},${wave[2]},${(.28*sa).toFixed(3)})`);
+    ctx.fillStyle=band;ctx.fill('evenodd');
+    // 分段着色描边：基线即带对比色调，波动越强越鲜明、加粗并发光
+    ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
+    const baseK=.52;
+    for(let i=0;i<N;i++){
+      const prev=pts[(i-1+N)%N],p=pts[i],next=pts[(i+1)%N];
+      const k=Math.min(1,Math.max(0,(p.v*1.55-.06))),pk=Math.max(0,k-.55)/.45;
+      const mix=baseK+(1-baseK)*k;
+      const rr=Math.round(rgb[0]+(wave[0]-rgb[0])*mix+(waveHi[0]-wave[0])*pk);
+      const gg=Math.round(rgb[1]+(wave[1]-rgb[1])*mix+(waveHi[1]-wave[1])*pk);
+      const bb=Math.round(rgb[2]+(wave[2]-rgb[2])*mix+(waveHi[2]-wave[2])*pk);
+      const m1=mid(prev,p),m2=mid(p,next);
+      ctx.strokeStyle=`rgba(${rr},${gg},${bb},${((.48+k*.46)*sa).toFixed(3)})`;
+      ctx.lineWidth=1.35+k*1.4;
+      ctx.shadowBlur=k>.4?5:0;
+      ctx.shadowColor=`rgba(${wave[0]},${wave[1]},${wave[2]},${(.36*sa).toFixed(3)})`;
+      ctx.beginPath();ctx.moveTo(m1.x,m1.y);ctx.quadraticCurveTo(p.x,p.y,m2.x,m2.y);ctx.stroke();
+    }
+    ctx.restore();
 
     // 链路亮度随音频能量呼吸（节流以避免频繁样式重算）
     if(now-this.energyTick>90){
@@ -23540,6 +23868,7 @@ const PSR_SPEC={
     this.raf=requestAnimationFrame(this._frame);
   }
 };
+
 player.addEventListener('play',()=>{psrEnsureAudio();PSR_SPEC.wake();});
 player.addEventListener('pause',()=>{PSR_SPEC.wake();});
 window.addEventListener('resize',()=>{try{PSR_SPEC.resize();}catch(e){}});
@@ -23674,6 +24003,126 @@ async function seedPresetMusic(){
   }
   __presetSeeded=true;
 }
+
+/* ===== v12.9 网易云歌单一键导入（Meting 公开接口多级回退，曲目 + 歌词一次性入库） ===== */
+const NC_MUSIC={
+  apis:[
+    'https://api.injahow.cn/meting/',
+    'https://meting.qjqq.cn/',
+    'https://meting-api-omega.vercel.app/api'
+  ],
+  parseId(raw){
+    const s=String(raw||'').trim();if(!s)return null;
+    if(/^\d{1,15}$/.test(s))return {id:s,type:'playlist'};
+    let m=s.match(/[?&#/]id=(\d{1,15})/);
+    if(m)return {id:m[1],type:/\/song|song\?|type=song/i.test(s)?'song':'playlist'};
+    m=s.match(/\/playlist[/?#](\d{1,15})/);if(m)return {id:m[1],type:'playlist'};
+    m=s.match(/\/song[/?#](\d{1,15})/);if(m)return {id:m[1],type:'song'};
+    const nums=s.match(/\d{6,15}/g);
+    return nums?{id:nums[nums.length-1],type:'playlist'}:null;
+  },
+  async fetchText(url,ms=9000){
+    const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);
+    try{const r=await fetch(url,{signal:c.signal,cache:'no-store'});if(!r.ok)throw new Error('HTTP '+r.status);return await r.text();}
+    finally{clearTimeout(t);}
+  },
+  async fetchJson(url,ms=9000){
+    const txt=await this.fetchText(url,ms);
+    try{return JSON.parse(txt);}catch(e){throw new Error('接口返回非 JSON');}
+  },
+  async list(id,type){
+    let lastErr=null;
+    for(const base of this.apis){
+      try{
+        const url=base+(base.includes('?')?'&':'?')+'server=netease&type='+type+'&id='+encodeURIComponent(id);
+        const data=await this.fetchJson(url);
+        if(data&&data.error)throw new Error(String(data.error));
+        if(Array.isArray(data)&&data.length)return {data,base};
+      }catch(e){lastErr=e;}
+    }
+    throw lastErr||new Error('未能连接网易云歌单接口');
+  },
+  async lyricOf(item,base){
+    const v=item.lrc||item.lyric||'';
+    if(typeof v==='string'&&(v.includes('[00:')||v.includes('[01:')))return v;
+    const url=typeof v==='string'&&/^https?:\/\//i.test(v)
+      ?v:(base+(base.includes('?')?'&':'?')+'server=netease&type=lrc&id='+encodeURIComponent(item.id||''));
+    try{return await this.fetchText(url,6000);}catch(e){return '';}
+  },
+  async import(raw,onStep){
+    const parsed=this.parseId(raw);
+    if(!parsed)throw new Error('未识别到歌单链接或 ID，请粘贴网易云歌单 URL / ID');
+    const {data,base}=await this.list(parsed.id,parsed.type);
+    const list=data.slice(0,60);
+    if(onStep)onStep('已获取 '+list.length+' 首曲目，正在拉取歌词…');
+    const out=[];
+    for(let i=0;i<list.length;i+=4){
+      const chunk=list.slice(i,i+4);
+      const lrcs=await Promise.all(chunk.map(it=>this.lyricOf(it,base)));
+      chunk.forEach((it,k)=>{
+        const name=String(it.name||it.title||'未命名曲目').replace(/[\r\n\t]/g,'').slice(0,120);
+        const artist=String(Array.isArray(it.artist)?it.artist.join(' / '):(it.artist||it.author||'')).replace(/[\r\n\t]/g,'').slice(0,120);
+        const songId=String(it.id||'');
+        const url=(typeof it.url==='string'&&/^https?:\/\//i.test(it.url))
+          ?it.url:(base+(base.includes('?')?'&':'?')+'server=netease&type=url&id='+encodeURIComponent(songId));
+        out.push({id:'nc_'+(songId||Date.now()+'_'+i),name:name+(artist?' · '+artist:''),
+          artist,url,lrc:lrcs[k]||'',source:'netease',ncId:songId});
+      });
+      if(onStep)onStep('已处理 '+out.length+' / '+list.length+' 首…');
+    }
+    for(const rec of out)await db.put('music',rec);
+    const pls=mzPlaylists();
+    const pname='网易云 · '+String(parsed.type==='song'?(out[0]&&out[0].name||parsed.id):parsed.id).slice(0,24);
+    let pl=pls.find(x=>x.name===pname);
+    if(!pl){pl={id:'ncpl_'+Date.now(),name:pname,ids:[]};pls.unshift(pl);}
+    pl.ids=Array.from(new Set([...(pl.ids||[]),...out.map(x=>x.id)]));
+    mzSavePlaylists(pls);
+    return {tracks:out,playlist:pl};
+  }
+};
+/* ===== v12.9 在线音频自动离线缓存：抓音频字节写入 IndexedDB，断网可播且可接入波形分析 ===== */
+const NC_CACHE={
+  running:false,
+  MAX_BYTES:35*1024*1024,
+  TIMEOUT:60000,
+  async cacheOne(id){
+    const t=await db.get('music',id);
+    if(!t||t.data||!/^https?:\/\//i.test(t.url||''))return {id,ok:false,skip:true};
+    const c=new AbortController(),timer=setTimeout(()=>c.abort(),this.TIMEOUT);
+    try{
+      const r=await fetch(t.url,{signal:c.signal,cache:'force-cache'});
+      if(!r.ok)throw new Error('HTTP '+r.status);
+      const len=Number(r.headers.get('content-length')||0);
+      if(len>this.MAX_BYTES)throw new Error('单曲超出 '+Math.round(this.MAX_BYTES/1048576)+'MB 上限');
+      const buf=await r.arrayBuffer();
+      if(!buf||buf.byteLength<1024||buf.byteLength>this.MAX_BYTES)throw new Error('音频数据异常');
+      const ct=(r.headers.get('content-type')||'').toLowerCase();
+      const type=/mpeg|mp3/.test(ct)?'audio/mpeg':/ogg/.test(ct)?'audio/ogg':/wav/.test(ct)?'audio/wav':/flac/.test(ct)?'audio/flac':/mp4|m4a|aac/.test(ct)?'audio/mp4':/\.(m4a|mp4|aac)(\?|$)/i.test(t.url)?'audio/mp4':/\.(ogg|oga)(\?|$)/i.test(t.url)?'audio/ogg':'audio/mpeg';
+      const fresh=await db.get('music',id);
+      if(!fresh)return {id,ok:false,skip:true};
+      const ok=await db.put('music',Object.assign({},fresh,{data:buf,type,cachedAt:Date.now()}));
+      return {id,ok:!!ok};
+    }catch(e){return {id,ok:false,err:e};}
+    finally{clearTimeout(timer);}
+  },
+  async batch(ids,onStep){
+    const list=Array.from(new Set(ids||[]));
+    if(this.running||!list.length)return {ok:0,fail:0};
+    this.running=true;
+    let ok=0,fail=0,idx=0;
+    const worker=async()=>{
+      while(idx<list.length){
+        const id=list[idx++],r=await this.cacheOne(id);
+        if(r.skip)continue;
+        if(r.ok)ok++;else fail++;
+        if(onStep)onStep({done:ok+fail,total:list.length,ok,fail,id});
+      }
+    };
+    try{await Promise.all([worker(),worker()]);}
+    finally{this.running=false;}
+    return {ok,fail};
+  }
+};
 function parseLrc(raw){
   if(!raw||typeof raw!=='string')return [];
   const out=[];
@@ -23967,8 +24416,9 @@ ltInitPlayerHooks();
 apps.music={title:'音乐',tab:'deck',
   async render(v){
     const self=this;$('#actBtn').style.display='none';
-    await seedPresetMusic();
-    const tracks=await db.all('music');
+    /* v12.9 进入性能优化：预设播种与曲目表在会话内缓存，避免每次进入重复读 IndexedDB 造成卡顿 */
+    if(!self._seeded){await seedPresetMusic();self._seeded=true;}
+    const tracks=self._tracks||(self._tracks=await db.all('music'));
     /* 首次进入唱机自动装载内置预设曲目（仅装载，不自动播放） */
     if(self.tab==='deck'&&!player.src){
       const pre=tracks.find(t=>t.preset)||tracks[0];
@@ -24019,193 +24469,108 @@ renderDeck(body,v,tracks,cfg){
         <button class="btn ghost sm" id="sp_leave_room" type="button" style="flex:0 0 auto;font-size:11px">离开</button>
       </div>
 
-      <!-- 星球信号链接共振 + 外围实时音频圆形波谱 -->
-      <div style="display:flex;justify-content:center;align-items:center;flex:0 0 auto;padding:4px 0 2px;position:relative">
-        <div class="psr-shell ${playing?'playing':''}" id="psr_shell" aria-label="写实双星自转、信号链接与实时音频波谱">
-          <canvas class="psr-spectrum" id="psr_spectrum" aria-hidden="true"></canvas>
+      <!-- 双星自转（随主题色系变化） + 外围实时音频圆形波谱 -->
+      <div style="display:flex;justify-content:center;align-items:center;flex:0 0 auto;padding:6px 0 2px">
+        <div class="psr-shell ${playing?'playing':''}" id="psr_shell" aria-label="星球共振与实时音频波谱">
           <div class="psr-scene ${playing?'playing':''}" id="psr_scene" aria-hidden="true">
-            <svg class="psr-svg" viewBox="0 0 240 240">
+            <svg class="psr-svg" viewBox="0 0 240 240" aria-hidden="true">
               <defs>
-                <radialGradient id="psrFarHalo"><stop offset="38%" stop-color="#f6cfa4" stop-opacity=".34"/><stop offset="100%" stop-color="#f6cfa4" stop-opacity="0"/></radialGradient>
-                <radialGradient id="psrFarGrad" cx="30%" cy="24%" r="82%">
-                  <stop offset="0%" stop-color="#ffe8c8"/><stop offset="28%" stop-color="#f3c498"/>
-                  <stop offset="58%" stop-color="#cf8c72"/><stop offset="84%" stop-color="#8b5870"/><stop offset="100%" stop-color="#4a2e50"/>
+                <radialGradient id="psrSpace" cx="50%" cy="50%" r="50%">
+                  <stop offset="0" stop-color="color-mix(in srgb,var(--sp-accent) 14%,transparent)"/>
+                  <stop offset=".58" stop-color="color-mix(in srgb,var(--sp-accent) 5%,transparent)"/>
+                  <stop offset="1" stop-color="color-mix(in srgb,var(--sp-accent) 0%,transparent)"/>
                 </radialGradient>
-                <radialGradient id="psrFarLimb" cx="30%" cy="24%" r="78%">
-                  <stop offset="52%" stop-color="#3f2444" stop-opacity="0"/><stop offset="100%" stop-color="#3f2444" stop-opacity=".52"/>
+                <radialGradient id="psrSea" cx="28%" cy="22%" r="86%">
+                  <stop offset="0" stop-color="color-mix(in srgb,var(--sp-accent) 40%,#f4fbff)"/>
+                  <stop offset=".46" stop-color="color-mix(in srgb,var(--sp-accent) 44%,#1b4d6e)"/>
+                  <stop offset="1" stop-color="color-mix(in srgb,var(--sp-accent) 26%,#061421)"/>
                 </radialGradient>
-                <linearGradient id="psrFarShadow" x1="0" y1="0" x2=".95" y2=".85">
-                  <stop offset="36%" stop-color="#2a1438" stop-opacity="0"/><stop offset="76%" stop-color="#2a1438" stop-opacity=".28"/><stop offset="100%" stop-color="#24102f" stop-opacity=".62"/>
-                </linearGradient>
-                <linearGradient id="psrFarRimGrad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#fff1d6" stop-opacity=".85"/><stop offset="60%" stop-color="#e8b58e" stop-opacity=".35"/><stop offset="100%" stop-color="#8b5870" stop-opacity="0"/>
-                </linearGradient>
-                <linearGradient id="psrRingGrad" x1="110" y1="86" x2="206" y2="62" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#e6c29c" stop-opacity=".2"/><stop offset="26%" stop-color="#f9e3c4" stop-opacity=".88"/>
-                  <stop offset="62%" stop-color="#d9a882" stop-opacity=".78"/><stop offset="100%" stop-color="#f0cfaa" stop-opacity=".26"/>
-                </linearGradient>
-                <linearGradient id="psrRingGrad2" x1="110" y1="86" x2="206" y2="62" gradientUnits="userSpaceOnUse">
-                  <stop offset="0%" stop-color="#c8a481" stop-opacity=".14"/><stop offset="40%" stop-color="#f6d9b4" stop-opacity=".58"/><stop offset="100%" stop-color="#c89f7e" stop-opacity=".18"/>
-                </linearGradient>
-                <radialGradient id="psrEarthHalo"><stop offset="52%" stop-color="#79d0ff" stop-opacity=".4"/><stop offset="80%" stop-color="#4ea6e8" stop-opacity=".12"/><stop offset="100%" stop-color="#79d0ff" stop-opacity="0"/></radialGradient>
-                <radialGradient id="psrEarthGrad" cx="28%" cy="22%" r="86%">
-                  <stop offset="0%" stop-color="#a9e9ff"/><stop offset="22%" stop-color="#4eb8ee"/>
-                  <stop offset="52%" stop-color="#1e7bc5"/><stop offset="80%" stop-color="#0e4a8c"/><stop offset="100%" stop-color="#062b5c"/>
+                <radialGradient id="psrFarSea" cx="28%" cy="24%" r="84%">
+                  <stop offset="0" stop-color="color-mix(in srgb,var(--sp-accent) 20%,#cfdeea)"/>
+                  <stop offset=".62" stop-color="color-mix(in srgb,var(--sp-accent) 16%,#52697f)"/>
+                  <stop offset="1" stop-color="color-mix(in srgb,var(--sp-accent) 12%,#1d2b3a)"/>
                 </radialGradient>
-                <linearGradient id="psrLandGrad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#7cbe8a"/><stop offset="40%" stop-color="#4e946e"/><stop offset="78%" stop-color="#6b8f5e"/><stop offset="100%" stop-color="#3d6b52"/>
-                </linearGradient>
-                <linearGradient id="psrHighGrad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#c6d89a"/><stop offset="100%" stop-color="#8c9c68"/>
-                </linearGradient>
-                <radialGradient id="psrEarthLimb" cx="30%" cy="26%" r="78%">
-                  <stop offset="56%" stop-color="#04264e" stop-opacity="0"/><stop offset="100%" stop-color="#04264e" stop-opacity=".56"/>
+                <radialGradient id="psrShade" cx="26%" cy="22%" r="80%">
+                  <stop offset="0" stop-color="#ffffff" stop-opacity=".24"/>
+                  <stop offset=".44" stop-color="#ffffff" stop-opacity="0"/>
+                  <stop offset=".78" stop-color="#040d18" stop-opacity=".2"/>
+                  <stop offset="1" stop-color="#040d18" stop-opacity=".54"/>
                 </radialGradient>
-                <linearGradient id="psrEarthShadow" x1=".05" y1=".05" x2=".95" y2=".9">
-                  <stop offset="34%" stop-color="#03132c" stop-opacity="0"/><stop offset="72%" stop-color="#03132c" stop-opacity=".24"/><stop offset="100%" stop-color="#020c20" stop-opacity=".66"/>
-                </linearGradient>
-                <radialGradient id="psrGlintGrad" cx="50%" cy="50%" r="50%">
-                  <stop offset="0%" stop-color="#ffffff" stop-opacity=".38"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+                <radialGradient id="psrFarShade" cx="28%" cy="24%" r="80%">
+                  <stop offset="0" stop-color="#ffffff" stop-opacity=".16"/>
+                  <stop offset=".5" stop-color="#000000" stop-opacity="0"/>
+                  <stop offset="1" stop-color="#06111c" stop-opacity=".44"/>
                 </radialGradient>
-                <linearGradient id="psrEarthRimGrad" x1="0" y1="0" x2="1" y2="1">
-                  <stop offset="0%" stop-color="#dffaff" stop-opacity=".95"/><stop offset="45%" stop-color="#7fd5ff" stop-opacity=".55"/><stop offset="100%" stop-color="#3a8fd6" stop-opacity="0"/>
-                </linearGradient>
-                <filter id="psrCloudBlur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".9"/></filter>
-                <clipPath id="psrEarthClip"><circle cx="92" cy="148" r="46"/></clipPath>
-                <clipPath id="psrFarClip"><circle cx="158" cy="76" r="28"/></clipPath>
-                <clipPath id="psrFarRingFront"><rect x="90" y="76" width="140" height="60"/></clipPath>
+                <filter id="psrGlow" x="-60%" y="-60%" width="220%" height="220%"><feGaussianBlur stdDeviation="3.6"/></filter>
+                <filter id="psrMist" x="-20%" y="-30%" width="140%" height="160%"><feGaussianBlur stdDeviation=".65"/></filter>
+                <clipPath id="psrEarthClip"><circle cx="100" cy="140" r="72"/></clipPath>
+                <clipPath id="psrFarClip"><circle cx="176" cy="66" r="28"/></clipPath>
+                <!-- 有机大陆：一个 240 周期无缝水平循环 -->
+                <g id="psrLand" stroke="color-mix(in srgb,var(--sp-accent) 45%,#eaf8ff)" stroke-width=".55" stroke-opacity=".35">
+                  <g fill="color-mix(in srgb,var(--sp-accent) 26%,#b7d3e2)" opacity=".72">
+                    <path d="M22 104c7-9 20-12 30-7 7 4 9 12 16 14 8 3 15-2 19 5 4 8-3 15-11 17-8 2-14 8-22 7-10-1-14-9-22-11-8-3-16 2-19-6-2-7 1-14 9-19z"/>
+                    <path d="M76 122c9-7 22-5 28 3 5 7 2 15 9 20 7 5 16 1 18 10 2 8-6 14-13 16-9 3-15-4-23-3-9 1-15 9-23 6-7-3-7-13-11-20-4-8-6-25 15-32z"/>
+                    <path d="M128 96c6-6 17-8 24-3 6 4 5 12 11 15 5 3 11 1 13 7 2 6-4 11-10 12-8 1-13-4-20-3-7 1-12 7-18 4-6-3-5-11-6-17-1-6-1-11 6-15z"/>
+                    <path d="M162 154c9-6 20-4 26 3 5 6 3 14 10 18 6 3 12 0 14 7 2 6-4 12-11 13-8 1-14-5-21-4-8 1-13 8-20 5-7-3-6-12-8-19-2-8-4-19 10-23z"/>
+                    <path d="M206 110c7-7 18-7 24-1 5 5 3 12 9 15 5 3 10 0 12 6 2 6-4 10-10 11-8 1-13-4-19-3-7 1-11 7-17 4-6-3-5-11-6-16-1-6-2-12 7-16z"/>
+                  </g>
+                  <g fill="color-mix(in srgb,var(--sp-accent) 18%,#eaf6fc)" opacity=".44" stroke="none">
+                    <path d="M31 108c5-4 12-5 16-1 3 3 1 8-3 10-5 2-11 0-14-3-2-2-2-4 1-6z M88 134c6-4 13-3 16 2 3 4 0 9-5 10-5 1-11-2-12-6-1-3 0-5 1-6z M138 105c5-3 11-3 14 1 3 4 1 8-4 9-5 1-10-1-11-5-1-2 0-4 1-5z M174 163c5-4 12-3 15 2 3 4 0 9-5 10-5 1-11-2-12-6-1-2 0-4 2-6z M214 119c4-3 10-3 13 1 2 3 0 7-4 8-4 1-9-1-10-4-1-2 0-4 1-5z"/>
+                    <path d="M52 166c5-4 13-4 17 0 4 4 2 10-3 12-5 2-12 0-15-4-2-3-2-6 1-8z M140 176c5-3 11-2 14 2 3 4 0 9-5 10-5 1-11-2-12-6-1-3 0-5 3-6z M108 92c4-3 9-2 11 1 2 3 0 7-4 8-4 1-8-1-9-4-1-2 0-4 2-5z" opacity=".8"/>
+                  </g>
+                </g>
+                <g id="psrClouds" fill="none" stroke="#f4fbff" stroke-linecap="round" filter="url(#psrMist)">
+                  <path d="M-16 96q9-5 18-1t16-1q10-4 20 1 M42 99q11-6 22-1t18 0 M96 94q8-4 17 0t15-1 M146 99q11-5 21-1t17 0" stroke-width="1.7" opacity=".3"/>
+                  <path d="M-6 122q8-4 16 0t14-1 M32 124q10-4 20 0t16 1 M84 120q9-4 18 0t15-1 M132 125q10-4 19 0t16 0" stroke-width="1.15" opacity=".24"/>
+                  <path d="M-20 150q11-6 22-1t19-1 M40 152q10-5 21 0t17-1 M94 147q10-5 20 0t16-1 M148 151q11-5 22-1t18 0" stroke-width="2" opacity=".26"/>
+                  <path d="M-4 180q9-4 18 0t15-1 M36 182q10-4 19 0t16 0 M90 177q9-4 18 0t15-1 M140 181q10-4 20 0t17 0" stroke-width="1.3" opacity=".2"/>
+                </g>
+                <g id="psrFarBands" fill="none" stroke="color-mix(in srgb,var(--sp-accent) 14%,#d6e4ef)" stroke-linecap="round" opacity=".24">
+                  <path d="M136 50q12-4 24 0t24-1q12-4 24 0t24-1q12-4 24 0" stroke-width="2.2"/>
+                  <path d="M136 64q12-5 24 0t24 1q12-4 24 0t24 1q12-5 24 0" stroke-width="1.5"/>
+                  <path d="M136 80q12-4 24 0t24-1q12-4 24 0t24-1q12-4 24 0" stroke-width="2"/>
+                </g>
               </defs>
-              <!-- 稀薄星尘 -->
+              <!-- 透明星云底：自然融入主题，无硬边圆盘 -->
+              <circle cx="120" cy="120" r="119" fill="url(#psrSpace)"/>
               <g class="psr-dust">
-                <circle cx="44" cy="66" r=".7"/><circle cx="72" cy="42" r=".5"/><circle cx="112" cy="32" r=".6"/>
-                <circle cx="196" cy="138" r=".6"/><circle cx="178" cy="172" r=".5"/><circle cx="52" cy="188" r=".6"/>
-                <circle cx="142" cy="196" r=".5"/><circle cx="210" cy="104" r=".5"/><circle cx="34" cy="126" r=".5"/>
-                <circle cx="126" cy="58" r=".45"/><circle cx="82" cy="206" r=".45"/><circle cx="204" cy="52" r=".45"/>
+                <circle cx="34" cy="48" r=".7"/><circle cx="66" cy="32" r=".55"/><circle cx="144" cy="26" r=".8"/>
+                <circle cx="208" cy="40" r=".65"/><circle cx="218" cy="118" r=".5"/><circle cx="198" cy="188" r=".7"/>
+                <circle cx="136" cy="214" r=".6"/><circle cx="50" cy="204" r=".55"/><circle cx="26" cy="130" r=".75"/>
+                <circle cx="110" cy="48" r=".45"/><circle cx="222" cy="158" r=".45"/><circle cx="44" cy="84" r=".5"/>
               </g>
-              <!-- 远端气态行星（后景 · 条纹自转 + 前后穿插光环） -->
-              <circle cx="158" cy="76" r="52" class="psr-orbit-hair" stroke-dasharray="1 6"/>
-              <g class="psr-far">
-                <circle cx="158" cy="76" r="44" class="psr-far-halo"/>
-                <g transform="rotate(-20 158 76)" opacity=".5">
-                  <ellipse cx="158" cy="76" rx="64" ry="17" class="psr-far-ring-c"/>
-                  <ellipse cx="158" cy="76" rx="58" ry="15.4" class="psr-far-ring-a"/>
-                  <ellipse cx="158" cy="76" rx="50" ry="13.4" class="psr-far-ring-b"/>
-                </g>
-                <circle cx="158" cy="76" r="28" class="psr-far-body"/>
+              <!-- 后景岩石行星：轻薄大气与柔和条纹 -->
+              <g>
+                <circle cx="176" cy="66" r="31" fill="color-mix(in srgb,var(--sp-accent) 26%,transparent)" filter="url(#psrGlow)" opacity=".5"/>
                 <g clip-path="url(#psrFarClip)">
-                  <g class="psr-far-spin">
-                    <g>
-                      <path class="psr-far-band" d="M124 54 Q158 49 192 55" stroke="#fff0d8" stroke-width="2.4" opacity=".42"/>
-                      <path class="psr-far-band" d="M124 61 Q158 66 192 60" stroke="#d68e70" stroke-width="3.2" opacity=".46"/>
-                      <path class="psr-far-band" d="M124 68 Q158 63 192 69" stroke="#ffe4be" stroke-width="2" opacity=".5"/>
-                      <path class="psr-far-band" d="M124 75 Q158 81 192 74" stroke="#b5746d" stroke-width="3.6" opacity=".4"/>
-                      <path class="psr-far-band" d="M124 83 Q158 78 192 84" stroke="#ffe9cc" stroke-width="2.2" opacity=".44"/>
-                      <path class="psr-far-band" d="M124 91 Q158 96 192 90" stroke="#9c6272" stroke-width="3" opacity=".36"/>
-                      <path class="psr-far-band" d="M124 98 Q158 94 192 99" stroke="#f6d4ae" stroke-width="1.8" opacity=".3"/>
-                      <ellipse cx="146" cy="77" rx="5.2" ry="2.6" fill="#e07a5f" opacity=".62"/>
-                      <ellipse cx="146" cy="77" rx="2.6" ry="1.2" fill="#ffd9b8" opacity=".5"/>
-                    </g>
-                    <g transform="translate(56 0)">
-                      <path class="psr-far-band" d="M124 54 Q158 49 192 55" stroke="#fff0d8" stroke-width="2.4" opacity=".42"/>
-                      <path class="psr-far-band" d="M124 61 Q158 66 192 60" stroke="#d68e70" stroke-width="3.2" opacity=".46"/>
-                      <path class="psr-far-band" d="M124 68 Q158 63 192 69" stroke="#ffe4be" stroke-width="2" opacity=".5"/>
-                      <path class="psr-far-band" d="M124 75 Q158 81 192 74" stroke="#b5746d" stroke-width="3.6" opacity=".4"/>
-                      <path class="psr-far-band" d="M124 83 Q158 78 192 84" stroke="#ffe9cc" stroke-width="2.2" opacity=".44"/>
-                      <path class="psr-far-band" d="M124 91 Q158 96 192 90" stroke="#9c6272" stroke-width="3" opacity=".36"/>
-                      <path class="psr-far-band" d="M124 98 Q158 94 192 99" stroke="#f6d4ae" stroke-width="1.8" opacity=".3"/>
-                      <ellipse cx="146" cy="77" rx="5.2" ry="2.6" fill="#e07a5f" opacity=".62"/>
-                      <ellipse cx="146" cy="77" rx="2.6" ry="1.2" fill="#ffd9b8" opacity=".5"/>
-                    </g>
-                  </g>
-                  <circle cx="158" cy="76" r="28" class="psr-far-limb"/>
-                  <circle cx="158" cy="76" r="28" class="psr-far-shadow"/>
+                  <circle cx="176" cy="66" r="28" fill="url(#psrFarSea)"/>
+                  <g class="psr-far-spin"><use href="#psrFarBands"/><use href="#psrFarBands" x="120"/></g>
+                  <circle cx="167" cy="57" r="3.2" fill="color-mix(in srgb,var(--sp-accent) 14%,#2a3c4d)" opacity=".32"/>
+                  <circle cx="187" cy="74" r="2.2" fill="color-mix(in srgb,var(--sp-accent) 14%,#2a3c4d)" opacity=".28"/>
+                  <circle cx="176" cy="66" r="28" fill="url(#psrFarShade)"/>
                 </g>
-                <circle cx="158" cy="76" r="28" class="psr-far-rim"/>
-                <g transform="rotate(-20 158 76)"><g clip-path="url(#psrFarRingFront)">
-                  <ellipse cx="158" cy="76" rx="64" ry="17" class="psr-far-ring-c"/>
-                  <ellipse cx="158" cy="76" rx="58" ry="15.4" class="psr-far-ring-a"/>
-                  <ellipse cx="158" cy="76" rx="53" ry="14.1" class="psr-far-ring-gap"/>
-                  <ellipse cx="158" cy="76" rx="50" ry="13.4" class="psr-far-ring-b"/>
-                </g></g>
-                <path d="M138 87 Q158 95 178 83" class="psr-far-ring-shadow"/>
-                <circle cx="196" cy="38" r="1.5" fill="#ffe8ca" opacity=".7"/>
+                <circle cx="176" cy="66" r="28" fill="none" stroke="color-mix(in srgb,var(--sp-accent) 58%,#ffffff)" stroke-width=".7" opacity=".55"/>
               </g>
-              <!-- 星球间纤细信号光弧 -->
-              <path class="psr-link-glow" d="M123 114 Q131 104 139 97"/>
-              <path class="psr-link" d="M123 114 Q131 104 139 97"/>
-              <circle class="psr-mote" r="2"><animateMotion dur="2.4s" repeatCount="indefinite" path="M123 114 Q131 104 139 97"/></circle>
-              <!-- 地球（前景 · 海洋 / 大陆地形 / 极冠 / 云层 / 大气与昼夜） -->
-              <g class="psr-earth">
-                <circle cx="92" cy="148" r="58" class="psr-earth-halo"/>
-                <circle cx="92" cy="148" r="46" class="psr-earth-body"/>
-                <g clip-path="url(#psrEarthClip)">
-                  <path class="psr-earth-sea" d="M48 138 Q70 132 92 138 T136 136 M48 160 Q72 155 94 160 T136 158"/>
-                  <g class="psr-earth-spin">
-                    <g>
-                      <path class="psr-earth-land" d="M52 118 Q58 110 68 109 Q76 108 80 114 Q86 116 84 122 Q80 125 76 124 Q72 130 66 131 Q62 137 57 134 Q52 130 52 118Z"/>
-                      <path class="psr-earth-high" d="M60 114 Q68 111 73 116 Q74 121 68 124 Q61 123 60 114Z"/>
-                      <path class="psr-earth-land" d="M94 112 Q104 106 116 110 Q126 112 132 120 Q136 126 130 132 Q124 134 120 130 Q114 136 106 134 Q100 130 98 124 Q92 120 94 112Z"/>
-                      <path class="psr-earth-high" d="M104 114 Q114 111 122 116 Q124 122 116 125 Q107 123 104 114Z"/>
-                      <path class="psr-earth-desert" d="M98 119 Q106 118 110 123 Q108 129 100 128 Q95 125 98 119Z"/>
-                      <path class="psr-earth-land" d="M82 144 Q92 138 102 144 Q108 150 106 160 Q102 170 96 180 Q90 186 85 180 Q82 170 80 160 Q78 150 82 144Z"/>
-                      <path class="psr-earth-desert" d="M84 146 Q92 143 99 148 Q100 154 94 157 Q86 156 84 146Z"/>
-                      <path class="psr-earth-land" d="M116 160 Q124 156 132 162 Q136 168 130 174 Q122 176 116 171 Q112 166 116 160Z"/>
-                      <path class="psr-earth-land" d="M112 140 Q116 138 119 141 Q118 145 114 144Z"/>
-                      <path class="psr-earth-high" d="M55 122 Q60 120 63 124 Q60 128 56 126Z"/>
-                      <path class="psr-earth-desert" d="M100 126 Q108 124 112 129 Q106 133 100 131Z"/>
-                      <path class="psr-earth-high" d="M88 158 Q94 154 98 160 Q96 166 90 165Z"/>
-                      <path class="psr-earth-land" d="M76 134 Q80 132 82 136 Q80 140 76 138Z"/>
-                      <path class="psr-earth-land" d="M108 152 Q112 150 114 154 Q112 157 108 156Z"/>
-                      <path class="psr-earth-desert" d="M122 164 Q127 163 129 167 Q125 169 121 167Z"/>
-                    </g>
-                    <g transform="translate(92 0)">
-                      <path class="psr-earth-land" d="M52 118 Q58 110 68 109 Q76 108 80 114 Q86 116 84 122 Q80 125 76 124 Q72 130 66 131 Q62 137 57 134 Q52 130 52 118Z"/>
-                      <path class="psr-earth-high" d="M60 114 Q68 111 73 116 Q74 121 68 124 Q61 123 60 114Z"/>
-                      <path class="psr-earth-land" d="M94 112 Q104 106 116 110 Q126 112 132 120 Q136 126 130 132 Q124 134 120 130 Q114 136 106 134 Q100 130 98 124 Q92 120 94 112Z"/>
-                      <path class="psr-earth-high" d="M104 114 Q114 111 122 116 Q124 122 116 125 Q107 123 104 114Z"/>
-                      <path class="psr-earth-desert" d="M98 119 Q106 118 110 123 Q108 129 100 128 Q95 125 98 119Z"/>
-                      <path class="psr-earth-land" d="M82 144 Q92 138 102 144 Q108 150 106 160 Q102 170 96 180 Q90 186 85 180 Q82 170 80 160 Q78 150 82 144Z"/>
-                      <path class="psr-earth-desert" d="M84 146 Q92 143 99 148 Q100 154 94 157 Q86 156 84 146Z"/>
-                      <path class="psr-earth-land" d="M116 160 Q124 156 132 162 Q136 168 130 174 Q122 176 116 171 Q112 166 116 160Z"/>
-                      <path class="psr-earth-land" d="M112 140 Q116 138 119 141 Q118 145 114 144Z"/>
-                      <path class="psr-earth-high" d="M55 122 Q60 120 63 124 Q60 128 56 126Z"/>
-                      <path class="psr-earth-desert" d="M100 126 Q108 124 112 129 Q106 133 100 131Z"/>
-                      <path class="psr-earth-high" d="M88 158 Q94 154 98 160 Q96 166 90 165Z"/>
-                      <path class="psr-earth-land" d="M76 134 Q80 132 82 136 Q80 140 76 138Z"/>
-                      <path class="psr-earth-land" d="M108 152 Q112 150 114 154 Q112 157 108 156Z"/>
-                      <path class="psr-earth-desert" d="M122 164 Q127 163 129 167 Q125 169 121 167Z"/>
-                    </g>
-                  </g>
-                  <g class="psr-earth-clouds">
-                    <g>
-                      <path class="psr-earth-cloud" d="M48 132 Q64 126 78 132 M96 140 Q112 134 130 141 M54 158 Q68 152 82 158 M104 172 Q118 166 134 171 M66 120 Q80 116 92 121"/>
-                      <ellipse class="psr-earth-cloud-patch" cx="70" cy="142" rx="11" ry="3"/>
-                      <ellipse class="psr-earth-cloud-patch" cx="112" cy="152" rx="13" ry="3.2"/>
-                      <ellipse class="psr-earth-cloud-patch" cx="86" cy="178" rx="9" ry="2.6"/>
-                    </g>
-                    <g transform="translate(92 0)">
-                      <path class="psr-earth-cloud" d="M48 132 Q64 126 78 132 M96 140 Q112 134 130 141 M54 158 Q68 152 82 158 M104 172 Q118 166 134 171 M66 120 Q80 116 92 121"/>
-                      <ellipse class="psr-earth-cloud-patch" cx="70" cy="142" rx="11" ry="3"/>
-                      <ellipse class="psr-earth-cloud-patch" cx="112" cy="152" rx="13" ry="3.2"/>
-                      <ellipse class="psr-earth-cloud-patch" cx="86" cy="178" rx="9" ry="2.6"/>
-                    </g>
-                  </g>
-                  <path class="psr-earth-ice" d="M52 108 Q92 100 132 108 Q112 112 92 110 Q72 112 52 108Z" opacity=".6"/>
-                  <path class="psr-earth-ice" d="M62 188 Q92 196 122 188 Q92 184 62 188Z" opacity=".72"/>
-                  <ellipse class="psr-earth-glint" cx="72" cy="124" rx="18" ry="11" transform="rotate(-28 72 124)"/>
-                  <circle cx="92" cy="148" r="46" class="psr-earth-limb"/>
-                  <circle cx="92" cy="148" r="46" class="psr-earth-shadow"/>
-                  <g class="psr-earth-city">
-                    <circle cx="112" cy="158" r=".55"/><circle cx="116" cy="161" r=".45"/><circle cx="108" cy="163" r=".4"/>
-                    <circle cx="120" cy="166" r=".5"/><circle cx="99" cy="174" r=".45"/><circle cx="103" cy="177" r=".4"/>
-                    <circle cx="126" cy="159" r=".4"/><circle cx="94" cy="169" r=".4"/>
-                  </g>
-                </g>
-                <circle cx="92" cy="148" r="46" class="psr-earth-rim"/>
+              <!-- 双星信号链接光弧 -->
+              <path class="psr-link-glow" d="M143 98 Q157 84 163 78"/>
+              <path class="psr-link" d="M143 98 Q157 84 163 78"/>
+              <circle class="psr-mote" cx="163" cy="78" r="1.3"/>
+              <!-- 前景地球：有机大陆、轻薄云丝、极冠与大气辉光 -->
+              <circle cx="100" cy="140" r="75" fill="color-mix(in srgb,var(--sp-accent) 34%,transparent)" filter="url(#psrGlow)" opacity=".62"/>
+              <g clip-path="url(#psrEarthClip)">
+                <circle cx="100" cy="140" r="72" fill="url(#psrSea)"/>
+                <g class="psr-earth-spin"><use href="#psrLand"/><use href="#psrLand" x="240"/></g>
+                <g class="psr-earth-clouds"><use href="#psrClouds"/><use href="#psrClouds" x="240"/></g>
+                <ellipse cx="100" cy="70" rx="30" ry="6.5" fill="#f2fbff" opacity=".42" filter="url(#psrMist)"/>
+                <ellipse cx="100" cy="210" rx="36" ry="6" fill="#edf7ff" opacity=".2" filter="url(#psrMist)"/>
+                <circle cx="100" cy="140" r="72" fill="url(#psrShade)"/>
               </g>
+              <circle cx="100" cy="140" r="72" fill="none" stroke="color-mix(in srgb,var(--sp-accent) 78%,#ffffff)" stroke-width="1.1" opacity=".82"/>
+              <path d="M42 110 A72 72 0 0 1 138 78" fill="none" stroke="color-mix(in srgb,var(--sp-accent) 48%,#ffffff)" stroke-width="2" stroke-linecap="round" opacity=".38"/>
             </svg>
           </div>
-          <div class="psr-meta"><span>SIGNAL <b id="psr_sig">${playing?'LOCKED':'STANDBY'}</b></span><span>RESONANCE <b id="psr_res">${playing?(180+Math.round(trackHue(curTrack||'ARC')/360*620)):0} Hz</b></span></div>
+          <canvas class="psr-spectrum" id="psr_spectrum" aria-hidden="true"></canvas>
+          <div class="psr-meta"><span>SIGNAL <b id="psr_sig">${playing?'LOCKED':'STANDBY'}</b></span><span>FREQ <b id="psr_res">${playing?(180+Math.round(trackHue(curTrack||'ARC')/360*620)):0} Hz</b></span></div>
         </div>
       </div>
 
@@ -24319,12 +24684,11 @@ renderDeck(body,v,tracks,cfg){
     if(b)b.textContent=fmtTime(dur);
     if(sk){sk.max=Math.max(1,Math.floor(dur));sk.value=Math.floor(cur);
       sk.style.setProperty('--sp-fill',(dur?Math.round(cur/dur*100):0)+'%');}
-    // 同步星球信号共振动画与外围实时音频波谱
+    // 同步 J.A.R.V.I.S. 音频核心状态
     const psr=body.querySelector('.psr-scene');
     const isP=!player.paused&&!!player.src;
-    if(psr){psr.classList.toggle('playing',isP);
-      try{const psvg=psr.querySelector('svg');if(psvg){if(isP)psvg.unpauseAnimations();else psvg.pauseAnimations();}}catch(e){}}
-    if(psrShell){psrShell.classList.toggle('playing',isP);if(PSR_SPEC.shell!==psrShell)PSR_SPEC.attach(psrShell);}
+    if(psr)psr.classList.toggle('playing',isP);
+    if(psrShell)psrShell.classList.toggle('playing',isP);
     const sig=body.querySelector('#psr_sig'),res=body.querySelector('#psr_res');
     if(sig)sig.textContent=isP?'LOCKED':'STANDBY';
     if(res&&!PSR_SPEC.active)res.textContent=(isP?(180+Math.round(trackHue(curTrack||'ARC')/360*620)):0)+' Hz';
@@ -24594,13 +24958,30 @@ async _endListenTogether(peer){
     const self=this;
     body.innerHTML=`
       <div class="card"><h3>◉ 导入音乐</h3>
-        <input type="file" id="mz_file" accept="audio/*,.lrc" multiple style="width:100%;color:var(--text)">
+        <input type="file" id="mz_file" accept="audio/*,.lrc" multiple class="so-file-native">
+        <label class="so-file-pick" for="mz_file">
+          <span class="so-file-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15.5v2.2A2.3 2.3 0 0 0 6.3 20h11.4a2.3 2.3 0 0 0 2.3-2.3v-2.2"/></svg></span>
+          <span class="so-file-txt">
+            <span class="so-file-main">选择本机音频 / 歌词文件</span>
+            <span class="so-file-sub" id="mz_file_name">支持 mp3 / m4a / flac 与同名 .lrc，可多选</span>
+          </span>
+        </label>
         <div class="hint" style="margin-top:8px">存入本机 IndexedDB，切 App 不中断播放；可同时选中同名 .lrc 歌词文件自动匹配。内置预设曲目「Back In Black」位于同目录，无需导入。</div>
+      </div>
+      <div style="margin:12px 2px 4px">
+        <div style="font-size:11px;letter-spacing:.12em;color:var(--cyan);font-weight:700">◉ 网易云歌单一键导入</div>
+        <div style="display:flex;gap:6px;align-items:center;margin-top:7px">
+          <input id="mz_nc_url" class="inp" placeholder="粘贴歌单链接 / ID / 单曲链接" style="flex:1;min-width:0">
+          <button class="btn sm" id="mz_nc_go" type="button" style="flex:0 0 auto">一键导入</button>
+        </div>
+        <div class="hint" id="mz_nc_tip" style="margin-top:5px">自动拉取曲目与 LRC 歌词并生成歌单，随后后台把在线音频缓存进 IndexedDB 以支持断网离线播放；少数受版权 / 跨域限制的曲目会保留在线播放。</div>
       </div>
       <div class="card"><h3>◉ 曲库（${tracks.length}）</h3>
         <div id="mz_tl">${tracks.length?'':'<div class="hint">还没有曲目。选择本机音频文件导入。</div>'}</div></div>`;
     body.querySelector('#mz_file').onchange=async e=>{
       const fs=[...e.target.files];
+      const fnEl=body.querySelector('#mz_file_name');
+      if(fnEl&&fs.length)fnEl.textContent=fs.length===1?fs[0].name:`已选 ${fs.length} 个文件：${fs[0].name} 等`;
       const lrcs={},audios=[];
       for(const f of fs){
         if(/\.lrc$/i.test(f.name))lrcs[f.name.replace(/\.lrc$/i,'')]=await f.text();
@@ -24613,7 +24994,40 @@ async _endListenTogether(peer){
         await db.put('music',rec);
         if(curTrackId===rec.id)setCurrentLrc(rec);
       }
+      self._tracks=null;
       toast('已导入 '+audios.length+' 首'+(Object.keys(lrcs).length?'（含歌词）':''));self.render(v);
+    };
+    const ncBtn=body.querySelector('#mz_nc_go');
+    if(ncBtn)ncBtn.onclick=async()=>{
+      const inp=body.querySelector('#mz_nc_url'),tip=body.querySelector('#mz_nc_tip');
+      const raw=(inp&&inp.value||'').trim();
+      if(!raw)return toast('先粘贴网易云歌单链接或 ID');
+      const old=ncBtn.textContent;ncBtn.disabled=true;ncBtn.textContent='导入中…';
+      try{
+        const r=await NC_MUSIC.import(raw,msg=>{if(tip)tip.textContent=msg;});
+        self._tracks=null;
+        const nLrc=r.tracks.filter(x=>x.lrc).length;
+        toast('已导入 '+r.tracks.length+' 首'+(nLrc?'（含 '+nLrc+' 份歌词）':'')+'，正在后台缓存离线音频…');
+        self.render(v);
+        // 导入完成后后台自动缓存音频到 IndexedDB（不阻塞导入结果呈现）
+        NC_CACHE.batch(r.tracks.map(x=>x.id),p=>{
+          const tEl=v.querySelector('#mz_nc_tip');
+          if(tEl)tEl.textContent='离线缓存中 '+p.done+' / '+p.total+'（成功 '+p.ok+'，失败 '+p.fail+'）…';
+        }).then(res=>{
+          self._tracks=null;
+          const tEl=v.querySelector('#mz_nc_tip');
+          if(tEl)tEl.textContent='离线缓存完成：成功 '+res.ok+' 首'+(res.fail?'，'+res.fail+' 首受跨域 / 版权限制仍为在线播放':'')+'；已缓存曲目断网可播并带实时波谱。';
+          toast('离线缓存完成：'+res.ok+' 首'+(res.fail?'（'+res.fail+' 首仅在线）':''));
+          if(self.tab==='lib')self.render(v);
+        }).catch(()=>{
+          const tEl=v.querySelector('#mz_nc_tip');
+          if(tEl)tEl.textContent='离线缓存未完成，可点曲目右侧「⬇」单独重试。';
+        });
+      }catch(err){
+        const msg=(err&&err.message)||'网络或跨域受限';
+        toast('导入失败：'+msg);
+        if(tip)tip.textContent='导入失败：'+msg+'（可检查链接或稍后重试）';
+      }finally{ncBtn.disabled=false;ncBtn.textContent=old;}
     };
     const tl=body.querySelector('#mz_tl');
     if(tracks.length){
@@ -24625,8 +25039,10 @@ async _endListenTogether(peer){
             background:radial-gradient(circle at 50% 50%,hsl(${hue},55%,42%) 0 30%,#0d1014 30%);
             display:flex;align-items:center;justify-content:center;font-size:11px">💿</div>
           <span style="flex:1;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-            ${on?'<b style="color:var(--cyan)">▶ </b>':''}${esc(t.name)}${t.preset?'<span class="tag" style="margin-left:6px">预设</span>':''}</span>
+            ${on?'<b style="color:var(--cyan)">▶ </b>':''}${esc(t.name)}${t.preset?'<span class="tag" style="margin-left:6px">预设</span>':''}${t.source==='netease'?(t.data?'<span class="tag" style="margin-left:6px">已离线</span>':'<span class="tag" style="margin-left:6px">在线</span>'):''}</span>
+          ${t.source==='netease'&&!t.data?`<span style="color:var(--gold);cursor:pointer;font-size:12px" data-mzc="${t.id}" title="缓存为离线音频">⬇</span>`:''}
           <span class="play" data-mzp="${t.id}">${on&&!player.paused?'⏸':'▶'}</span>
+          <span style="color:var(--cyan);cursor:pointer;font-size:11.5px" data-mzlrc="${t.id}" title="上传 / 编辑歌词">📝</span>
           <span style="color:var(--muted);cursor:pointer;font-size:12px" data-mzpl="${t.id}" title="加入歌单">＋</span>
           <span style="color:var(--red);cursor:pointer" data-mzd="${t.id}">✕</span>
         </div>`;
@@ -24636,9 +25052,18 @@ async _endListenTogether(peer){
         if(curTrackId===t.id&&!player.paused){player.pause();self.render(v);return;}
         self.play(t,v);
       });
+      tl.querySelectorAll('[data-mzlrc]').forEach(el=>el.onclick=()=>self.editLrc(el.dataset.mzlrc,v));
+      tl.querySelectorAll('[data-mzc]').forEach(el=>el.onclick=async()=>{
+        el.textContent='…';el.style.pointerEvents='none';
+        const r=await NC_CACHE.cacheOne(el.dataset.mzc);
+        self._tracks=null;
+        toast(r.ok?'已缓存为离线音频':(r.skip?'已是离线曲目':'缓存失败：'+(r.err&&r.err.message||'跨域或版权受限')));
+        self.render(v);
+      });
       tl.querySelectorAll('[data-mzd]').forEach(el=>el.onclick=async()=>{
         if(!confirm('从曲库删除这首？'))return;
         await db.del('music',el.dataset.mzd);
+        self._tracks=null;
         const pls=mzPlaylists();pls.forEach(p=>p.ids=(p.ids||[]).filter(x=>x!==el.dataset.mzd));mzSavePlaylists(pls);
         self.render(v);
       });
@@ -24658,6 +25083,36 @@ async _endListenTogether(peer){
         });
       });
     }
+  },
+  /* 自定义歌词：上传 .lrc / .txt 或直接编辑粘贴，保存后即时同步当前播放 */
+  async editLrc(id,v){
+    const t=await db.get('music',id);
+    if(!t)return toast('曲目不存在');
+    const d=modal(`<h2 style="color:var(--cyan);margin-top:0;font-size:15px">📝 自定义歌词</h2>
+      <div class="hint">${esc(t.name)}</div>
+      <input type="file" id="mz_lrc_file" accept=".lrc,.txt,text/plain" class="so-file-native">
+      <label class="so-file-pick" for="mz_lrc_file" style="margin:8px 0">
+        <span class="so-file-ico" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="M12 16V4"/><path d="M7.5 8.5 12 4l4.5 4.5"/><path d="M4 15.5v2.2A2.3 2.3 0 0 0 6.3 20h11.4a2.3 2.3 0 0 0 2.3-2.3v-2.2"/></svg></span>
+        <span class="so-file-txt"><span class="so-file-main">上传 .lrc / .txt 歌词文件</span>
+        <span class="so-file-sub" id="mz_lrc_fname">或在下方直接粘贴、编辑 LRC 时间轴</span></span>
+      </label>
+      <textarea id="mz_lrc_text" rows="9" placeholder="[00:12.00]第一行歌词" style="width:100%;font-family:var(--font-mono);font-size:12px">${esc(t.lrc||'')}</textarea>
+      <div class="row" style="margin-top:10px"><button class="btn" id="mz_lrc_save" type="button">保存歌词</button><button class="btn ghost" data-close type="button">取消</button></div>`);
+    const ta=d.querySelector('#mz_lrc_text'),fi=d.querySelector('#mz_lrc_file');
+    if(fi)fi.onchange=async()=>{
+      const f=fi.files&&fi.files[0];if(!f)return;
+      try{ta.value=await f.text();const fn=d.querySelector('#mz_lrc_fname');if(fn)fn.textContent='已载入 '+f.name+'，点「保存歌词」生效';}
+      catch(e){toast('歌词文件读取失败');}
+    };
+    const save=d.querySelector('#mz_lrc_save');
+    if(save)save.onclick=async()=>{
+      const rec=Object.assign({},t,{lrc:ta.value||''});
+      await db.put('music',rec);
+      this._tracks=null;
+      if(curTrackId===t.id){setCurrentLrc(rec);const b=document.querySelector('#appBody');if(b&&this.tab==='deck')syncLyricUI(b);}
+      d.remove();toast('歌词已保存');
+      if(v)this.render(v);
+    };
   },
 
   /* ---------- ③ 歌单 ---------- */
@@ -48289,11 +48744,11 @@ body[data-theme="swiss"] .bub.me,body[data-theme="swiss"] .av-msg.me .av-tx{colo
 .lg-tr-btn:hover{opacity:1;border-style:solid}
 
 /* —— 连续消息折叠：同名同分钟仅末条显头像、名称与气泡角 —— */
-.av-msg{display:flex;gap:7px;align-items:flex-end;max-width:96%}
+.av-msg{display:flex;gap:7px;align-items:flex-start;max-width:96%}
 .av-msg.me{align-self:flex-end;flex-direction:row-reverse}
 .av-side,.bubwrap .av-side{
   width:62px;flex:0 0 62px;display:flex;flex-direction:column;align-items:center;gap:2px;
-  align-self:flex-end;padding-bottom:3px;
+  align-self:flex-start;padding-top:2px;padding-bottom:0;
 }
 .av-side .av-av{width:26px;height:26px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;
   font-size:10.5px;font-weight:700;color:#04121a;border-radius:50%;overflow:hidden}
@@ -48304,8 +48759,14 @@ body[data-theme="swiss"] .av-side .av-nm{color:var(--swr)}
 .av-meta{font-size:7.5px;line-height:1.15;color:var(--muted);text-align:center;max-width:100%}
 .av-msg .av-bd{display:flex;flex-direction:column;align-items:flex-start;min-width:0;max-width:100%}
 .av-msg.me .av-bd{align-items:flex-end}
-.lg-row{display:flex;gap:7px;align-items:flex-end}
+.lg-row{display:flex;gap:7px;align-items:flex-start}
 .bubwrap.me .lg-row{flex-direction:row-reverse}
+/* 头像顶端与气泡顶端严格齐平，昵称跟随头像下方，不随气泡长短漂移 */
+#appBody #thread .lg-row,#appBody #av_thread .av-msg{align-items:flex-start}
+#appBody #thread .av-side,#appBody #av_thread .av-side{
+  align-self:flex-start;padding-top:2px!important;padding-bottom:0!important;
+  align-items:center;
+}
 .lg-stack{display:flex;flex-direction:column;align-items:flex-start;max-width:100%;min-width:0}
 .bubwrap.me .lg-stack{align-items:flex-end}
 #thread .bubwrap{max-width:96%!important}
@@ -50559,6 +51020,43 @@ img{
   mix-blend-mode:normal!important;
 }
 </style>
+<!-- ===== v12.9 去卡片化轻量文件选择器：隐藏浏览器原生控件，保留可访问性 ===== -->
+<style id="soFilePickerStyle">
+.so-file-native{
+  position:absolute!important;width:1px!important;height:1px!important;
+  padding:0!important;margin:-1px!important;border:0!important;
+  opacity:0!important;overflow:hidden!important;clip:rect(0 0 0 0)!important;
+  clip-path:inset(50%)!important;white-space:nowrap!important;pointer-events:none!important;
+}
+.so-file-pick{
+  display:flex;align-items:center;gap:11px;width:100%;min-height:42px;
+  padding:3px 0;cursor:pointer;user-select:none;-webkit-tap-highlight-color:transparent;
+  background:transparent!important;border:0!important;border-radius:0!important;
+  box-shadow:none!important;color:var(--text);transition:color .18s ease;
+}
+.so-file-ico{
+  flex:0 0 auto;width:32px;height:32px;border-radius:50%;
+  display:inline-flex;align-items:center;justify-content:center;
+  background:transparent;border:1px solid var(--line);
+  color:var(--cyan);transition:background .18s ease,border-color .18s ease,transform .18s ease,box-shadow .18s ease;
+}
+.so-file-ico svg{width:16px;height:16px;display:block}
+.so-file-txt{min-width:0;flex:1;display:flex;flex-direction:column;gap:2px}
+.so-file-main{font-size:12.5px;font-weight:600;line-height:1.3;letter-spacing:.01em;transition:color .18s ease}
+.so-file-sub{font-size:10.5px;color:var(--muted);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.so-file-pick:hover .so-file-main,
+.so-file-pick:focus-within .so-file-main{color:var(--cyan)}
+.so-file-pick:hover .so-file-ico,
+.so-file-pick:focus-within .so-file-ico{
+  background:rgba(53,208,255,.1);border-color:var(--cyan);transform:translateY(-1px);
+}
+.so-file-pick:focus-visible{outline:none}
+.so-file-pick:focus-visible .so-file-ico{box-shadow:0 0 0 3px rgba(53,208,255,.18)}
+@media(prefers-reduced-motion:reduce){
+  .so-file-pick,.so-file-ico,.so-file-main{transition:none!important}
+  .so-file-pick:hover .so-file-ico,.so-file-pick:focus-within .so-file-ico{transform:none!important}
+}
+</style>
 <!-- ===== v12.8 音乐 · 写实双星自转、信号链接与呼吸波谱 ===== -->
 <style id="soPlanetResonance">
 .psr-shell{
@@ -50568,13 +51066,11 @@ img{
   position:relative;width:min(100%,300px);aspect-ratio:1/1;margin:0 auto;
   display:flex;align-items:center;justify-content:center;flex:0 0 auto;
 }
-body.theme-light .psr-shell{--psr-a:.92;--psr-halo:rgba(53,150,196,.05)}
+body.theme-light .psr-shell{--psr-a:1;--psr-halo:rgba(53,150,196,.05)}
 body[data-theme="archive"] .psr-shell{--psr-a:.88;--psr-halo:rgba(122,116,124,.05)}
-/* 唱机页整体柔光场：与下方曲目 / 控件处于同一视觉平面 */
-#appBody.sp-deck-view #mz_body{
-  background:radial-gradient(circle at 50% 22%,color-mix(in srgb,var(--sp-accent) 5%,transparent),transparent 56%);
-}
-#appBody.sp-deck-view .sp-track-info{margin-top:2px!important}
+/* 唱机页：内容层浮于主题底之上 */
+#appBody.sp-deck-view{position:relative}
+#appBody.sp-deck-view #mz_body{position:relative;z-index:1;background:none}
 .psr-shell::before{
   content:"";position:absolute;inset:2%;border-radius:50%;pointer-events:none;
   background:radial-gradient(circle,var(--psr-halo) 0%,transparent 70%);
@@ -50587,8 +51083,8 @@ body[data-theme="archive"] .psr-shell{--psr-a:.88;--psr-halo:rgba(122,116,124,.0
 .psr-scene{
   position:relative;z-index:0;width:min(232px,calc(100% - 64px));aspect-ratio:1/1;margin:0 auto;
   flex:0 0 auto;overflow:visible;opacity:var(--psr-a);
-  -webkit-mask-image:radial-gradient(circle,rgba(0,0,0,1) 84%,rgba(0,0,0,.72) 94%,rgba(0,0,0,0) 100%);
-  mask-image:radial-gradient(circle,rgba(0,0,0,1) 84%,rgba(0,0,0,.72) 94%,rgba(0,0,0,0) 100%);
+  -webkit-mask-image:radial-gradient(circle closest-side,rgba(0,0,0,1) 58%,rgba(0,0,0,.72) 82%,rgba(0,0,0,0) 100%);
+  mask-image:radial-gradient(circle closest-side,rgba(0,0,0,1) 58%,rgba(0,0,0,.72) 82%,rgba(0,0,0,0) 100%);
 }
 .psr-svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
 .psr-dust{fill:#eaf6ff;opacity:.24}
@@ -50599,44 +51095,6 @@ body.theme-light .psr-dust{fill:#5d7488;opacity:.16}
 .psr-shell.playing .psr-link{animation:psrFlow 1.5s linear infinite;opacity:.95}
 @keyframes psrFlow{to{stroke-dashoffset:-16}}
 .psr-mote{fill:#e6faff;opacity:.9}
-/* 远端气态行星（后景） */
-.psr-far-halo{fill:url(#psrFarHalo)}
-.psr-far-body{fill:url(#psrFarGrad)}
-.psr-far-limb{fill:url(#psrFarLimb)}
-.psr-far-shadow{fill:url(#psrFarShadow)}
-.psr-far-band{fill:none;stroke-linecap:round}
-.psr-far-rim{fill:none;stroke:url(#psrFarRimGrad);stroke-width:.8;opacity:.62}
-.psr-far-ring-a{fill:none;stroke:url(#psrRingGrad);stroke-width:3.4;opacity:.82}
-.psr-far-ring-b{fill:none;stroke:url(#psrRingGrad2);stroke-width:1.5;opacity:.62}
-.psr-far-ring-c{fill:none;stroke:rgba(255,236,208,.45);stroke-width:.5;opacity:.55}
-.psr-far-ring-gap{fill:none;stroke:rgba(54,32,52,.72);stroke-width:1.1;opacity:.85}
-.psr-far-ring-shadow{fill:none;stroke:rgba(52,28,48,.34);stroke-width:3.2;stroke-linecap:round}
-.psr-orbit-hair{fill:none;stroke:var(--psr-beam);stroke-width:.5;opacity:.14}
-.psr-far-spin{animation:psrFarSpin 46s linear infinite}
-.psr-shell.playing .psr-far-spin{animation-duration:26s}
-@keyframes psrFarSpin{from{transform:translateX(0)}to{transform:translateX(-56px)}}
-/* 地球（前景 · 海洋、大陆地形、极冠、云层、大气与昼夜） */
-.psr-earth-halo{fill:url(#psrEarthHalo);transform-origin:92px 148px}
-.psr-shell.playing .psr-earth-halo{animation:psrBreathe 3.6s ease-in-out infinite}
-@keyframes psrBreathe{0%,100%{opacity:.78;transform:scale(1)}50%{opacity:1;transform:scale(1.04)}}
-.psr-earth-body{fill:url(#psrEarthGrad)}
-.psr-earth-sea{fill:none;stroke:#bdefff;stroke-width:.55;opacity:.13}
-.psr-earth-land{fill:url(#psrLandGrad);stroke:rgba(12,66,92,.3);stroke-width:.4}
-.psr-earth-high{fill:url(#psrHighGrad);opacity:.62}
-.psr-earth-desert{fill:#d2b889;opacity:.38}
-.psr-earth-ice{fill:rgba(244,253,255,.82)}
-.psr-earth-cloud{fill:none;stroke:#ffffff;stroke-width:3;stroke-linecap:round;opacity:.72;filter:url(#psrCloudBlur)}
-.psr-earth-cloud-patch{fill:#ffffff;opacity:.42;filter:url(#psrCloudBlur)}
-.psr-earth-limb{fill:url(#psrEarthLimb)}
-.psr-earth-shadow{fill:url(#psrEarthShadow)}
-.psr-earth-city{fill:#ffdca0;opacity:.62}
-.psr-earth-glint{fill:url(#psrGlintGrad)}
-.psr-earth-rim{fill:none;stroke:url(#psrEarthRimGrad);stroke-width:1.25;opacity:.82}
-.psr-earth-spin{animation:psrEarthSpin 34s linear infinite}
-.psr-shell.playing .psr-earth-spin{animation-duration:19s}
-.psr-earth-clouds{animation:psrEarthSpin 25s linear infinite}
-.psr-shell.playing .psr-earth-clouds{animation-duration:14s}
-@keyframes psrEarthSpin{from{transform:translateX(0)}to{transform:translateX(-92px)}}
 /* 同步歌词：默认两行轻预览，点击展开滚动全文 */
 .sp-lyric{
   margin:6px 2px 0;min-height:34px;padding:2px 6px;border-radius:8px;
@@ -50673,9 +51131,105 @@ body.theme-light .psr-dust{fill:#5d7488;opacity:.16}
   color:var(--muted);opacity:.7;white-space:nowrap;
 }
 .psr-meta b{font-weight:600;color:var(--sp-accent);opacity:.92}
+/* v12.6 双星自转：大陆、云层、后景行星各自独立缓速水平无缝循环 */
+@keyframes psrEarthSpin{from{transform:translateX(0)}to{transform:translateX(-240px)}}
+@keyframes psrCloudSpin{from{transform:translateX(0)}to{transform:translateX(-240px)}}
+@keyframes psrFarSpin{from{transform:translateX(0)}to{transform:translateX(-80px)}}
+.psr-earth-spin{animation:psrEarthSpin 76s linear infinite}
+.psr-earth-clouds{animation:psrCloudSpin 54s linear infinite}
+.psr-far-spin{animation:psrFarSpin 96s linear infinite}
+.psr-scene:not(.playing) .psr-earth-spin,.psr-scene:not(.playing) .psr-earth-clouds,.psr-scene:not(.playing) .psr-far-spin{animation-duration:180s}
 @media(prefers-reduced-motion:reduce){.psr-shell *,.psr-shell::before{animation:none!important}}
+@media(prefers-reduced-motion:reduce){.psr-earth-spin,.psr-earth-clouds,.psr-far-spin{transform:none!important;animation:none!important}}
 /* 减少动态效果时确保自转纹理归位到首帧 */
 @media(prefers-reduced-motion:reduce){.psr-earth-spin,.psr-earth-clouds,.psr-far-spin{transform:none!important}}
+
+/* ===== v12.9 音乐唱机：双星配色随全局色系 + 高对比可读 + 轻量渲染 ===== */
+#appBody.sp-deck-view{
+  color:var(--text);
+  background:
+    radial-gradient(circle at 50% 24%,color-mix(in srgb,var(--sp-accent) 12%,transparent),transparent 62%),
+    var(--bg);
+  isolation:isolate;
+}
+body.theme-light #appBody.sp-deck-view{--sp-on-accent:#ffffff}
+#appBody.sp-deck-view>.pad{position:relative;z-index:1}
+#appBody.sp-deck-view>.pad>.seg{
+  background:transparent!important;border:0!important;box-shadow:none!important;
+  border-radius:0;padding:2px 0 6px;gap:0;
+}
+#appBody.sp-deck-view>.pad>.seg button{color:var(--muted);font-weight:600;letter-spacing:.04em;background:none;border-radius:0}
+#appBody.sp-deck-view>.pad>.seg button.on{
+  background:none;color:var(--text);box-shadow:none;border-radius:0;
+  border-bottom:2px solid var(--sp-accent);
+}
+#appBody.sp-deck-view .psr-shell{
+  width:min(100%,292px);height:292px;aspect-ratio:auto;
+  background:radial-gradient(circle,color-mix(in srgb,var(--sp-accent) 7%,transparent) 0%,transparent 66%);
+  border:0;border-radius:50%;
+}
+#appBody.sp-deck-view .psr-shell::before{
+  inset:3%;border:0;border-radius:50%;background:radial-gradient(circle,var(--psr-halo),transparent 68%);opacity:1;
+}
+#appBody.sp-deck-view .psr-spectrum{inset:0;width:100%;height:100%}
+#appBody.sp-deck-view .psr-scene{
+  width:min(222px,calc(100% - 68px));aspect-ratio:1/1;border-radius:50%;
+  -webkit-mask-image:radial-gradient(circle closest-side,#000 62%,rgba(0,0,0,.72) 84%,transparent 100%);
+  mask-image:radial-gradient(circle closest-side,#000 62%,rgba(0,0,0,.72) 84%,transparent 100%);
+}
+#appBody.sp-deck-view .psr-meta{
+  bottom:-2px;left:12px;right:12px;gap:12px;font-size:9px;color:var(--muted);
+  opacity:1;background:none;border:0;padding:0;
+}
+#appBody.sp-deck-view .psr-meta b{color:var(--sp-accent);opacity:1;font-weight:700}
+#appBody.sp-deck-view .sp-track-info{
+  margin:8px 0 0;padding:4px 2px;border:0!important;border-radius:0;
+  background:none!important;box-shadow:none!important;
+}
+#appBody.sp-deck-view .sp-track-title{color:var(--text);font-size:20px;font-weight:700;text-shadow:none}
+#appBody.sp-deck-view .sp-track-artist{
+  color:var(--sp-accent);font-family:var(--font-mono,ui-monospace,monospace);
+  font-size:10px;letter-spacing:.18em;font-style:normal;text-shadow:none;
+}
+#appBody.sp-deck-view .sp-heart{color:var(--muted)}
+#appBody.sp-deck-view .sp-heart.on{color:var(--red)}
+#appBody.sp-deck-view .sp-lyric{
+  margin:4px 0 0;padding:4px 2px;border:0!important;border-radius:0;
+  background:none!important;box-shadow:none!important;
+}
+#appBody.sp-deck-view .sp-lyric-line{color:var(--muted);font-size:12px;text-shadow:none}
+#appBody.sp-deck-view .sp-lyric-line.cur{color:var(--text);opacity:1;font-weight:600}
+#appBody.sp-deck-view .sp-lyric-line.next{color:var(--muted);opacity:.72;font-size:11px}
+#appBody.sp-deck-view .sp-lyric-row{color:var(--muted);opacity:.62}
+#appBody.sp-deck-view .sp-lyric-row.on{color:var(--text);opacity:1}
+#appBody.sp-deck-view .sp-time-row{color:var(--text);font-family:var(--font-mono,ui-monospace,monospace);font-size:11px}
+#appBody.sp-deck-view .sp-progress-bar::-webkit-slider-runnable-track,
+#appBody.sp-deck-view .sp-vol-row input[type=range]::-webkit-slider-runnable-track{
+  background:linear-gradient(to right,var(--sp-accent) 0 var(--sp-fill,0%),color-mix(in srgb,var(--muted) 35%,transparent) var(--sp-fill,0%) 100%);
+}
+#appBody.sp-deck-view .sp-progress-bar::-moz-range-track,
+#appBody.sp-deck-view .sp-vol-row input[type=range]::-moz-range-track{
+  background:linear-gradient(to right,var(--sp-accent) 0 var(--sp-fill,0%),color-mix(in srgb,var(--muted) 35%,transparent) var(--sp-fill,0%) 100%);
+}
+#appBody.sp-deck-view .sp-btn{color:var(--text)}
+#appBody.sp-deck-view .sp-btn:hover{color:var(--sp-accent);background:color-mix(in srgb,var(--sp-accent) 12%,transparent)}
+#appBody.sp-deck-view .sp-btn.on{color:var(--sp-accent)}
+#appBody.sp-deck-view .sp-btn-main{
+  background:linear-gradient(145deg,color-mix(in srgb,var(--sp-accent) 78%,#ffffff),var(--sp-accent));
+  color:var(--sp-on-accent);border:1px solid color-mix(in srgb,var(--sp-accent) 70%,#ffffff);
+  box-shadow:0 0 0 4px color-mix(in srgb,var(--sp-accent) 16%,transparent),0 6px 18px color-mix(in srgb,var(--sp-accent) 28%,transparent);
+}
+#appBody.sp-deck-view .sp-vol-row{color:var(--muted)}
+#appBody.sp-deck-view .sp-listen-btn{
+  background:none;border:0;box-shadow:none;border-radius:0;color:var(--accent,var(--sp-accent));padding-left:0;padding-right:0;
+}
+#appBody.sp-deck-view .sp-listen-active{background:none;border:0;color:var(--sp-accent);font-weight:700}
+#appBody.sp-deck-view .sp-room-banner{background:none;border:0;border-bottom:1px solid var(--line);border-radius:0;color:var(--text);padding:6px 0}
+#appBody.sp-deck-view .sp-room-code{color:var(--sp-accent)}
+#appBody.sp-deck-view .btn.ghost{
+  color:var(--text);border:0;box-shadow:none;border-radius:0;background:transparent;
+}
+
 </style>
 <script>
 (function(){
