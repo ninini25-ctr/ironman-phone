@@ -1571,7 +1571,7 @@ body.guide-open {
 
 /* ---- 转账卡片 ---- */
 .pay-card{width:236px;border-radius:14px;overflow:hidden;cursor:pointer;box-shadow:0 4px 14px rgba(0,0,0,.2);transition:.15s;border:1px solid rgba(245,185,66,.45);background:linear-gradient(135deg,#d98a1e,#b86b11);color:#fff;}
-.pay-card.claimed{opacity:.72;filter:saturate(.65);}
+.pay-card.claimed{opacity:.72;}
 .pay-card .pc-bd{display:flex;align-items:center;gap:10px;padding:12px;}
 .pay-card .pc-ico{width:38px;height:38px;border-radius:50%;border:2px solid rgba(255,255,255,.85);display:flex;align-items:center;justify-content:center;font-size:18px;font-weight:800;flex-shrink:0;}
 .pay-card .pc-amt{font-size:17px;font-weight:800;font-family:var(--font-en);}
@@ -1580,7 +1580,7 @@ body.guide-open {
 
 /* ---- 红包卡片 ---- */
 .hb-card{width:236px;border-radius:14px;overflow:hidden;cursor:pointer;box-shadow:0 4px 16px rgba(226,54,54,.25);transition:.15s;border:1px solid rgba(255,110,90,.5);background:linear-gradient(145deg,#d93838,#a81c1c);color:#fff3d6;}
-.hb-card.claimed{opacity:.72;filter:saturate(.6);}
+.hb-card.claimed{opacity:.72;}
 .hb-card .hb-bd{display:flex;align-items:center;gap:10px;padding:13px 12px;}
 .hb-card .hb-ico {
   width: 44px;        /* 原 36px，改宽一点 */
@@ -1673,7 +1673,7 @@ body.guide-open {
 .av-chip-compact{flex:0 0 auto;display:flex;align-items:center;gap:4px;cursor:pointer;padding:2px 6px;border-radius:12px;background:var(--panel2);border:1px solid var(--line);transition:.15s;}
 .av-chip-compact .ring{width:20px;height:20px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:10px;font-weight:700;color:#04121a;}
 .av-chip-compact label{font-size:9.5px;color:var(--text);white-space:nowrap;cursor:pointer;}
-.av-chip-compact.off{opacity:.4;filter:grayscale(.7);}
+.av-chip-compact.off{opacity:.4;}
 .av-chat-wrap{display:flex;flex-direction:column;height:100%;min-height:0;}
 #av_thread{flex:1;min-height:0;overflow-y:auto;padding:10px 12px;display:flex;flex-direction:column;gap:8px;}
 .av-msg{display:flex;gap:7px;align-items:flex-start;max-width:88%;}
@@ -2751,7 +2751,7 @@ body.theme-light .tony-handwriting {
 .tm-era-cap{position:relative;min-height:44px;padding:4px 5px;line-height:1.2}
 .tm-era-cap[data-group]{padding-top:11px}
 .tm-era-cap[data-group]::before{content:attr(data-group);position:absolute;top:1px;left:5px;font-size:var(--fs-2xs);line-height:1.1;color:var(--muted);letter-spacing:.3px}
-.tm-card[data-custom="true"] .tm-era-cap:not(.tm-era-custom){opacity:.5;filter:saturate(.7)}
+.tm-card[data-custom="true"] .tm-era-cap:not(.tm-era-custom){opacity:.5}
 .tm-card[data-custom="true"] .tm-era-cap[aria-checked="true"]:not(.tm-era-custom){opacity:1}
 .tm-card[data-compact="true"] .tm-eras{grid-template-columns:repeat(4,minmax(0,1fr))}
 .tm-card[data-compact="true"] .tm-era-cap[data-group]::before{content:none}
@@ -3909,7 +3909,7 @@ body[data-theme="archive"] select optgroup{color-scheme:light;}
 body[data-theme="archive"] *{text-shadow:none!important;}
 
 /* ---------- ② 全局图像单色化：照片是档案里的灰阶印样 ---------- */
-body[data-theme="archive"] img{filter:grayscale(1) contrast(1.05);}
+body[data-theme="archive"] img{filter:none;}
 body[data-theme="archive"] .post img{
   background:#fff;padding:var(--arch-frame);box-sizing:border-box;
   border:1px solid var(--arch-hair);border-radius:2px;
@@ -3917,11 +3917,11 @@ body[data-theme="archive"] .post img{
 body[data-theme="archive"] .ks-thumb{
   background:#fff;border:1px solid var(--arch-hair);border-radius:2px;
   padding:5px;box-shadow:var(--arch-shadow);
-  filter:grayscale(1) contrast(1.05);}
+  filter:none;}
 body[data-theme="archive"] .sp-cover-art{
   background:#fff;border:1px solid var(--arch-hair);border-radius:2px;
   padding:8px;box-shadow:var(--arch-shadow);
-  filter:grayscale(1) contrast(1.05);}
+  filter:none;}
 /* 拍立得小票：纸底白边 + 下边加厚 22px + 轻微旋转（叠压感），去金色票头与光晕 */
 body[data-theme="archive"] .polaroid-ticket{
   background:#fff;color:#57525a;border-radius:2px;
@@ -3929,7 +3929,7 @@ body[data-theme="archive"] .polaroid-ticket{
   box-shadow:var(--arch-shadow);background-image:none;
   font-family:var(--font-mono);
   transform:rotate(-.8deg);
-  filter:grayscale(1) contrast(1.02);}
+  filter:none;}
 body[data-theme="archive"] .polaroid-ticket::after{background:radial-gradient(circle,transparent 4px,#fff 4px);}
 /* 唱机底座：纸底衬板 */
 body[data-theme="archive"] .vinyl-deck{
@@ -3937,15 +3937,15 @@ body[data-theme="archive"] .vinyl-deck{
   border:1px solid var(--arch-hair);border-radius:2px;
   box-shadow:var(--arch-shadow);padding:16px 12px 12px;
   transform:rotate(.4deg);
-  filter:grayscale(1) contrast(1.02);}
+  filter:none;}
 body[data-theme="archive"] .vinyl-deck::after{display:none;}
 /* 唱片本体为圆形旋转元素：白边用描边环实现（padding 会破坏 translate(-50%,-50%) 定位） */
 body[data-theme="archive"] .vinyl{
   box-shadow:0 0 0 6px #fff,0 0 0 7px var(--arch-hair),0 2px 10px rgba(60,55,66,.1),inset 0 0 40px rgba(0,0,0,.7);
-  filter:grayscale(1) contrast(1.05);}
+  filter:none;}
 body[data-theme="archive"] .vt-vinyl{
   box-shadow:0 0 0 6px #fff,0 0 0 7px var(--arch-hair),0 2px 10px rgba(60,55,66,.1),inset 0 0 50px rgba(0,0,0,.7);
-  filter:grayscale(1) contrast(1.05);}
+  filter:none;}
 
 /* ---------- ③ 编辑式骨架：所有页面共享同一套印刷语法 ---------- */
 /* 顶栏：纸白 + 发丝线，衬线居中大字距 */
@@ -4080,7 +4080,7 @@ body[data-theme="archive"] .jhud .jl{font-family:var(--font-ui);font-style:norma
    <span class="arch-cap">一行图注 <i class="arch-date">日期</i></span></div></div> */
 body[data-theme="archive"] .arch-card{display:flex;flex-direction:column;background:#fff;border:1px solid var(--arch-hair);border-radius:2px;box-shadow:var(--arch-shadow);overflow:hidden;transform:rotate(-.4deg);}
 body[data-theme="archive"] .arch-card .arch-fig{position:relative;flex:1 1 70%;min-height:0;background:var(--arch-panel2);overflow:hidden;}
-body[data-theme="archive"] .arch-card .arch-fig img{width:100%;height:100%;object-fit:cover;display:block;filter:grayscale(1) contrast(1.05);}
+body[data-theme="archive"] .arch-card .arch-fig img{width:100%;height:100%;object-fit:cover;display:block;filter:none;}
 body[data-theme="archive"] .arch-card .arch-meta{flex:0 0 30%;display:flex;align-items:baseline;gap:9px;padding:10px 12px;border-top:1px solid var(--arch-line);flex-wrap:wrap;}
 body[data-theme="archive"] .arch-no{font-family:var(--font-en);font-size:30px;line-height:1;color:var(--arch-ink);font-weight:500;letter-spacing:.02em;flex:none;}
 body[data-theme="archive"] .arch-eyebrow{font-family:var(--font-ui);font-size:9px;text-transform:uppercase;letter-spacing:.18em;color:var(--arch-muted);flex:none;}
@@ -4242,7 +4242,7 @@ body[data-theme="archive"] .arch-cap .arch-date{font-family:var(--font-ui);font-
     <div class="grid-dots" id="gridDots"></div>
     <div class="gd-swipe" id="gridSwipe">← 左右滑动切换分屏 →</div>
     <div class="wm">@ nini</div>
-    <div class="ver-chip" id="deskVerChip">STARK OS · v12.4</div>
+    <div class="ver-chip" id="deskVerChip">STARK OS · v12.8</div>
   </div>
 
   <!-- App 视图 -->
@@ -10879,7 +10879,7 @@ function openIconArrangeModal(){
     <style>
       .ia-row{display:flex;align-items:center;gap:9px;padding:8px 9px;border:1px solid var(--line);
         border-radius:11px;background:var(--panel2);margin-bottom:7px;transition:.15s}
-      .ia-row.off{opacity:.45;filter:grayscale(.7)}
+      .ia-row.off{opacity:.45}
       .ia-ico{flex:0 0 34px;height:34px;border-radius:9px;background:var(--icon-bg);border:1px solid var(--line);
         display:flex;align-items:center;justify-content:center}
       .ia-ico svg{width:19px;height:19px;stroke:var(--cyan);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
@@ -15630,8 +15630,24 @@ host.querySelector('#s_file_inp').onchange = (e) => {
 /* ============================================================
    版本检测与更新说明（纯本地常量；可配置远端端点）
    ============================================================ */
-const APP_VERSION = { current:'v12.4', released:'2026-12-27' };
+const APP_VERSION = { current:'v12.8', released:'2026-12-30' };
 const UPDATE_NOTES = [
+{ version:'v12.8', date:'2026-12-30', items:[
+  {tag:'美化',text:'音乐双星改为写实图样并加入自转：地球拥有分层海洋、真实感大陆地形与高地沙漠、极冠、柔化云带、大气边缘散射、太阳反光与夜面城市灯火，地表与云层以不同速度无缝循环自转；后景气态行星具备多层条纹云带、风暴眼、晨昏阴影与前后穿插的卡西尼缝光环及环影，云带同步自转。仍保持地球在前、另一星球在后，信号光弧与外围实时音频波谱自然衔接。'},
+  {tag:'新增',text:'内置预设曲目「Back In Black – AC/DC」（读取同目录音频文件）自动出现在曲库并在首次进入唱机时装载，无需手动导入；配套中英同步歌词随播放逐行高亮，默认两行轻预览，点击可展开滚动全文；导入本地音频时如同时选中同名 .lrc 文件也会自动匹配歌词。'}
+]},
+{ version:'v12.7', date:'2026-12-30', items:[
+  {tag:'新增',text:'全局大小控制：状态栏「Aa」、桌面外观面板与「外观 App」均新增 80%–130% 全局大小滑块与快捷档位，一处调节即可同步缩放桌面图标、对应 App 名称与英文副标、组件卡及全站文字，自动持久化，恢复默认外观时一并复位。'},
+  {tag:'美化',text:'音乐内界面改版为「极简星轨 · 呼吸波谱」：移除深色圆形底盘、发光边框、仪表盘刻度与饱和卡通色块，改以无边界主题柔光场承载柔和渐层地球、单环远端星球与纤细信号光弧；外围 72 根细笔触镜像径向线随音频实时起伏，底部保留轻量状态行，所有配色与当前外观预设同源，深浅主题均自然融合。'}
+]},
+{ version:'v12.6', date:'2026-12-30', items:[
+  {tag:'新增',text:'音乐唱机星球共振外围新增随音频实时波动的圆形波谱：通过 Web Audio 分析器实时采样播放音频的 45Hz–9kHz 频段，以 96 根镜像对称的环形频谱柱、柔滑包络线和外圈细刻度呈现；起音迅捷、回落平缓，并随整体响度呼吸发光，底部共振频率 HUD 同步显示实时主频。未取得音频分析数据时自动切换为平滑待机波动，兼容全部外观预设与减少动态效果设置。'},
+  {tag:'美化',text:'精修双星与信号链路：地球扩充海洋渐层、分层大陆与极冠、柔化云带、夜面城市灯火与大气高光；远端气态行星增加条纹云带、风暴眼、前后穿插的双层光环、环影与带尾迹的卫星。两星之间改为多层全息共振光束（柔光晕 + 渐变芯线 + 双向流动虚线 + 往返信号粒子 + 端点脉冲信标），光束亮度随实时音频能量起伏，前后景深与链路可读性更清晰。'}
+]},
+{ version:'v12.5', date:'2026-12-30', items:[
+  {tag:'修复',text:'玩家上传的图片不再被二次调色：移除典藏档案主题与桌面组件板对 img 的灰度 / 对比度 / 饱和度滤镜，个人简介头像与封面、图片组件卡、方卡 / 长方卡、编辑预览、联系人头像及所有图片容器均按原图色彩显示；新增全局图片保真护盾，禁止任何主题或组件通过滤镜、混合模式或父级容器灰度改变玩家图片色彩。'},
+  {tag:'美化',text:'音乐 App 唱机界面改为「地球在前 · 另一星球在后」的信号链接共振动效：前景为带陆地、云层、经纬网与大气辉光的地球（背光面明暗过渡、云层缓慢漂移），后景为带光环与卫星的暖色远端星球，两者之间以流动虚线光束与往返信号粒子相连，地球向外错峰扩散共振波纹；播放时链路锁频、共振加速并显示实时频率，暂停时信号粒子停驻并进入待机呼吸，兼容全部外观预设与减少动态效果设置。'}
+]},
 { version:'v12.4', date:'2026-12-27', items:[
   {tag:'新增',text:'典藏档案桌面新增组件板：磨砂透明个人简介卡（封面图 + 圆形头像 + 名字 / 日期 / 简介 / 所在地，可编辑）、纪念日倒数（大号天数，点按在托尼生日 / 我的生日 / 圣诞节 / 新年 / 相识纪念日间切换，可增删改日期，按游戏内日期计算）、音乐播放卡（唱片随播放旋转，可播放 / 暂停并直达音乐 App）、外观卡与图片组件卡。'},
   {tag:'调整',text:'桌面重排：抬头日期移入简介卡；首屏为简介卡 + 纪念日倒数 + 8 个 App，其后各页每页不超过 8 个 App；行高与每页行数按屏幕高度自适应，最后一行始终留空，所有端口（手机 / 平板 / 桌面）显示一致。'},
@@ -23351,6 +23367,368 @@ const player=new Audio();
 let curTrack=null,curTrackId=null;
 let musicTick=null;
 
+/* ===== v12.6 实时音频分析 + 外围圆形波谱引擎 ===== */
+const PSR_AUDIO={ctx:null,src:null,analyser:null,freq:null};
+function psrEnsureAudio(){
+  try{
+    if(PSR_AUDIO.analyser){
+      if(PSR_AUDIO.ctx&&PSR_AUDIO.ctx.state==='suspended')PSR_AUDIO.ctx.resume().catch(()=>{});
+      return PSR_AUDIO.analyser;
+    }
+    const AC=window.AudioContext||window.webkitAudioContext;
+    if(!AC)return null;
+    const c=new AC(),src=c.createMediaElementSource(player),an=c.createAnalyser();
+    an.fftSize=2048;an.smoothingTimeConstant=.76;an.minDecibels=-92;an.maxDecibels=-12;
+    src.connect(an);an.connect(c.destination);
+    PSR_AUDIO.ctx=c;PSR_AUDIO.src=src;PSR_AUDIO.analyser=an;PSR_AUDIO.freq=new Uint8Array(an.frequencyBinCount);
+    if(c.state==='suspended')c.resume().catch(()=>{});
+    return an;
+  }catch(e){return null;}
+}
+const PSR_SPEC={
+  shell:null,canvas:null,scene:null,ctx:null,raf:0,active:false,
+  bars:72,half:36,smooth:null,target:null,rgb:[53,208,255],hue:193,
+  rms:0,domHz:0,domTick:0,energyTick:0,lastEnergy:-1,palTick:0,specA:1,light:false,hi:[238,250,255],last:0,t0:0,reduced:false,_frame:null,
+  attach(shell){
+    if(!shell)return;
+    const cv=shell.querySelector('.psr-spectrum'),sc=shell.querySelector('.psr-scene');
+    if(!cv||!sc)return;
+    this.detach();
+    if(!this._frame)this._frame=this.frame.bind(this);
+    this.shell=shell;this.canvas=cv;this.scene=sc;this.ctx=cv.getContext('2d');
+    this.smooth=new Float32Array(this.bars);this.target=new Float32Array(this.half);
+    this.reduced=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    this.rms=0;this.domHz=0;this.domTick=0;this.last=0;this.t0=performance.now();
+    this.resize();this.active=true;this.wake();
+  },
+  detach(){
+    if(this.raf)cancelAnimationFrame(this.raf);
+    this.raf=0;this.active=false;
+    this.shell=null;this.canvas=null;this.scene=null;this.ctx=null;
+  },
+  wake(){if(this.active&&!this.raf)this.raf=requestAnimationFrame(this._frame);},
+  parseColor(v){
+    v=String(v||'').trim();
+    if(v[0]==='#'){
+      const h=v.slice(1);
+      if(h.length===3)return [parseInt(h[0]+h[0],16),parseInt(h[1]+h[1],16),parseInt(h[2]+h[2],16)];
+      if(h.length>=6)return [parseInt(h.slice(0,2),16),parseInt(h.slice(2,4),16),parseInt(h.slice(4,6),16)];
+    }
+    const m=v.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i);
+    if(m)return [+m[1],+m[2],+m[3]];
+    return [53,208,255];
+  },
+  readPalette(){
+    try{
+      const cs=getComputedStyle(this.scene);
+      this.rgb=this.parseColor(cs.getPropertyValue('--sp-accent'));
+      this.hue=parseFloat(cs.getPropertyValue('--sp-h'))||193;
+      this.specA=parseFloat(cs.getPropertyValue('--psr-a'))||1;
+      this.light=(parseFloat(cs.getPropertyValue('--psr-light'))||0)>.5;
+    }catch(e){this.rgb=[53,208,255];this.hue=193;this.specA=1;this.light=false;}
+    /* 浅色主题下柱顶向深色墨调收拢，保证纸感底色上仍有足够对比而不刺眼 */
+    this.hi=this.light
+      ? [Math.round(this.rgb[0]*.55+28),Math.round(this.rgb[1]*.55+42),Math.round(this.rgb[2]*.55+50)]
+      : [238,250,255];
+  },
+  resize(){
+    if(!this.canvas||!this.shell||!this.scene||!this.ctx)return;
+    const w=this.shell.clientWidth||300,h=this.shell.clientHeight||w;
+    const dpr=Math.min(window.devicePixelRatio||1,2);
+    this.canvas.width=Math.round(w*dpr);this.canvas.height=Math.round(h*dpr);
+    this.ctx.setTransform(dpr,0,0,dpr,0,0);
+    this.w=w;this.h=h;this.cx=w/2;this.cy=h/2;
+    const sw=this.scene.offsetWidth||232;
+    this.r0=sw/2-8;
+    this.maxLen=Math.max(10,Math.min(30,Math.min(w,h)/2-6-this.r0));
+    this.readPalette();
+  },
+  frame(now){
+    this.raf=0;
+    if(!this.active||!this.ctx||!this.shell||document.hidden){return;}
+    if(!this.shell.isConnected){this.detach();return;}
+    const dt=Math.min(50,now-(this.last||now));this.last=now;
+    const t=(now-this.t0)/1000;
+    const playing=!player.paused&&!!player.src;
+    const half=this.half,N=this.bars,tg=this.target,sm=this.smooth;
+    const an=PSR_AUDIO.analyser,f=PSR_AUDIO.freq;
+    const live=!!(an&&f&&playing&&PSR_AUDIO.ctx&&PSR_AUDIO.ctx.state==='running');
+
+    if(live){
+      const binHz=(PSR_AUDIO.ctx.sampleRate||44100)/an.fftSize;
+      const fMin=45,fMax=9000,ratio=Math.pow(fMax/fMin,1/half);
+      let f0=fMin;
+      for(let k=0;k<half;k++){
+        const f1=f0*ratio;
+        let b0=Math.max(1,Math.floor(f0/binHz)),b1=Math.min(f.length-1,Math.ceil(f1/binHz));
+        if(b1<b0)b1=b0;
+        let mx=0,avg=0,c=0;
+        for(let b=b0;b<=b1;b++){const v=f[b];avg+=v;if(v>mx)mx=v;c++;}
+        let val=((avg/(c||1))*.76+mx*.24)/255;
+        val=Math.max(0,(val-.06)/.94);
+        val*=0.74+0.48*(k/half);
+        tg[k]=Math.min(1,Math.pow(val,1.4));
+        f0=f1;
+      }
+      const bLo=Math.max(2,Math.floor(60/binHz)),bHi=Math.min(f.length,Math.floor(2400/binHz));
+      let sum=0,dv=0,dBin=bLo;
+      for(let b=bLo;b<bHi;b++){const v=f[b];sum+=v;if(v>dv){dv=v;dBin=b;}}
+      this.rms+=(sum/Math.max(1,bHi-bLo)/255-this.rms)*(1-Math.exp(-dt/110));
+      if(dv>65)this.domHz+=(dBin*binHz-this.domHz)*(1-Math.exp(-dt/180));
+    }else{
+      for(let k=0;k<half;k++){
+        tg[k]=playing
+          ? Math.min(1,.16+.14*Math.abs(Math.sin(t*2.3+k*.31))+.08*Math.abs(Math.sin(t*3.7-k*.19)))
+          : .04+.022*(.5+.5*Math.sin(t*1.15+k*.18));
+      }
+      this.rms+=((playing?.26:.03)-this.rms)*(1-Math.exp(-dt/160));
+      if(!playing)this.domHz*=.9;
+    }
+    // 3-tap 邻域柔化，让环带连贯不锯齿
+    const soft=new Float32Array(half);
+    for(let k=0;k<half;k++)soft[k]=(tg[Math.max(0,k-1)]+tg[k]*2+tg[Math.min(half-1,k+1)])/4;
+    const atk=1-Math.exp(-dt/42),rel=1-Math.exp(-dt/155);
+    for(let i=0;i<N;i++){
+      const k=i<half?i:N-1-i,v=soft[k];
+      sm[i]+=(v-sm[i])*(v>sm[i]?atk:rel);
+    }
+
+    if(now-this.palTick>900){this.palTick=now;this.readPalette();}
+    const ctx=this.ctx,rgb=this.rgb,hi=this.hi,sa=this.specA,cx=this.cx,cy=this.cy,r0=this.r0,mL=this.maxLen;
+    const amp=this.reduced?.35:1;
+    ctx.clearRect(0,0,this.w,this.h);
+
+    // 极轻的呼吸光晕，无硬边圆盘
+    const haloA=(0.035+Math.min(.1,this.rms*.24))*(playing?1:.5)*sa;
+    const hg=ctx.createRadialGradient(cx,cy,r0-16,cx,cy,r0+mL+6);
+    hg.addColorStop(0,`rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
+    hg.addColorStop(.45,`rgba(${rgb[0]},${rgb[1]},${rgb[2]},${haloA.toFixed(3)})`);
+    hg.addColorStop(1,`rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
+    ctx.fillStyle=hg;ctx.beginPath();ctx.arc(cx,cy,r0+mL+6,0,Math.PI*2);ctx.fill();
+
+    // 72 根纤细镜像径向线：细笔触、低对比、随音频平滑呼吸
+    for(let i=0;i<N;i++){
+      const v=Math.min(1,0.12+sm[i]*amp*.88),len=3+v*mL;
+      const a=-Math.PI/2+i/N*Math.PI*2,c=Math.cos(a),s=Math.sin(a);
+      const x1=cx+c*r0,y1=cy+s*r0,x2=cx+c*(r0+len),y2=cy+s*(r0+len);
+      const m=Math.min(1,v*1.1);
+      const rr=Math.round(rgb[0]+(hi[0]-rgb[0])*m);
+      const gg=Math.round(rgb[1]+(hi[1]-rgb[1])*m);
+      const bb=Math.round(rgb[2]+(hi[2]-rgb[2])*m);
+      ctx.strokeStyle=`rgba(${rr},${gg},${bb},${((0.14+v*.46)*sa).toFixed(3)})`;
+      ctx.lineWidth=1.05+v*.45;ctx.lineCap='round';
+      ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);ctx.stroke();
+    }
+
+    // 链路亮度随音频能量呼吸（节流以避免频繁样式重算）
+    if(now-this.energyTick>90){
+      this.energyTick=now;
+      const e=Math.round(Math.min(1,this.rms*1.5)*100)/100;
+      if(e!==this.lastEnergy){this.lastEnergy=e;this.shell.style.setProperty('--psr-energy',String(e));}
+    }
+    // 实时主频写入状态行
+    if(now-this.domTick>240){
+      this.domTick=now;
+      const res=this.shell.querySelector('#psr_res');
+      if(res){
+        if(playing){
+          const hz=Math.round(this.domHz||(180+Math.round(this.hue/360*620)));
+          res.textContent=hz>=1000?(hz/1000).toFixed(2)+' kHz':hz+' Hz';
+        }else res.textContent='0 Hz';
+      }
+    }
+    this.raf=requestAnimationFrame(this._frame);
+  }
+};
+player.addEventListener('play',()=>{psrEnsureAudio();PSR_SPEC.wake();});
+player.addEventListener('pause',()=>{PSR_SPEC.wake();});
+window.addEventListener('resize',()=>{try{PSR_SPEC.resize();}catch(e){}});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)PSR_SPEC.wake();});
+/* 若分析器在自动播放恢复时建立导致音频上下文挂起，首次交互立即恢复，确保声音与频谱同步 */
+function psrUnlockAudio(){if(PSR_AUDIO.ctx&&PSR_AUDIO.ctx.state==='suspended')PSR_AUDIO.ctx.resume().catch(()=>{});}
+document.addEventListener('pointerdown',psrUnlockAudio,true);
+document.addEventListener('keydown',psrUnlockAudio,true);
+
+/* ===== v12.8 预设曲目与同步歌词 ===== */
+const PRESET_MUSIC_URL='./Back%2BIn%2BBlack-AC%EF%BC%8FDC.mp3';
+const PRESET_LRC=`[00:00.00]Back In Black - AC/DC (交流/直流)
+[00:08.00]   
+[00:08.00]Lyrics by：Malcolm You
+[00:17.00]   
+[00:17.00]Composed by：Malcolm You
+[00:26.00]   
+[00:26.00]Back in black I hit the sack
+[00:29.00]终于回到黑暗了 我陷入了沉睡
+[00:29.00]I've been too long I'm glad to be back
+[00:31.00]我已游荡了太久 黑暗使我欣喜若狂
+[00:31.00]Yes I'm let loose from the noose
+[00:35.00]是的 我已从那折磨我的套索中释放出来
+[00:35.00]That's kept me hanging about
+[00:36.00]枷锁使我仿佛行尸走肉
+[00:36.00]I'm just looking at the sky 'cause it's getting me high
+[00:40.00]像繁星一样生活只为那耀眼的一瞬
+[00:40.00]Forget the hearse 'cause I'll never die
+[00:42.00]去他的灵车 因为我从未死亡
+[00:42.00]I got nine lives cat's eyes
+[00:45.00]我有九条命和看穿黑暗的眼睛
+[00:45.00]Abusing every one of them and running wild
+[00:47.00]他们谁都别想摆脱我的虐待 我要疯狂地毒打他们
+[00:47.00]'Cause I'm back yes I'm back
+[00:52.00]因为噩梦回来了 我回来了
+[00:52.00]Well I'm back yes I'm back
+[00:57.00]我回来了 是的 我回来了
+[00:57.00]Well I'm back back
+[01:02.00]是的 我回来了
+[01:02.00]Well I'm back in black
+[01:05.00]我终于回到黑暗之中
+[01:05.00]Yes I'm back in black
+[01:08.00]我终于回到黑暗之中
+[01:08.00]Back in the back of a Cadillac
+[01:10.00]坐着凯迪拉克 回归黑暗
+[01:10.00]Number one with a bullet I'm a power pack
+[01:12.00]黑夜中我打响了第一发子弹
+[01:12.00]Yes I'm in a bang with a gang
+[01:16.00]在那声巨响中只有我和一只枪
+[01:16.00]They've got to catch me if they want me to hang
+[01:17.00]他们想绞死我 可要先能捉住我 
+[01:17.00]'Cause I'm back on the track and I'm beatin' the flack
+[01:20.00]因为我回到了自己的地盘 我还要宣告
+[01:20.00]Nobody's gonna get me on another rap
+[01:23.00]没人能再惩罚我
+[01:23.00]So look at me now I'm just making my play
+[01:26.00]瞪大眼睛看好了 我现在才刚刚开始
+[01:26.00]Don't try to push your luck just get out of my way
+[01:28.00]别想着心存侥幸 马上走开
+[01:28.00]'Cause I'm back yes I'm back
+[01:33.00]因为噩梦回来了 我回来了
+[01:33.00]Well I'm back yes I'm back
+[01:38.00]我回来了 是的 我回来了
+[01:38.00]Well I'm back back
+[01:43.00]是的 我回来了
+[01:43.00]Well I'm back in black
+[01:46.00]我终于回到黑暗之中
+[01:46.00]Yes I'm back in black
+[02:29.00]我终于回到黑暗之中
+[02:29.00]Well I'm back yes I'm back
+[02:34.00]我回来了 是的 我回来了
+[02:34.00]Well I'm back yes I'm back
+[02:39.00]我回来了 是的 我回来了
+[02:39.00]Well I'm back back
+[02:44.00]是的 我回来了
+[02:44.00]Well I'm back in black
+[02:47.00]我终于回到黑暗之中
+[02:47.00]Yes I'm back in black yow
+[02:52.00]我终于回到黑暗之中
+[02:52.00]Ah yeah
+[02:54.00]   
+[02:54.00]Oh yeah
+[02:57.00]   
+[02:57.00]Take my love
+[02:59.00]带上我的爱
+[02:59.00]Yeah yeah
+[03:03.00]   
+[03:03.00]Yeah
+[03:05.00]   
+[03:05.00]Ah hey yeah
+[03:07.00]   
+[03:07.00]Ooh yeah
+[03:09.00]   
+[03:09.00]Well I'm back
+[03:12.00]我回来了
+[03:12.00]I'm back
+[03:13.00]我回来了
+[03:13.00]Back well I'm
+[03:15.00]我回来了
+[03:15.00]I'm back
+[03:15.00]我回来了
+[03:15.00]Back
+[03:17.00]回来
+[03:17.00]I'm back
+[03:18.00]我回来了
+[03:18.00]Back
+[03:20.00]回来
+[03:20.00]I'm back
+[03:20.00]我回来了
+[03:20.00]Back
+[03:22.00]回来
+[03:22.00]I'm back
+[03:23.00]我回来了
+[03:23.00]Back back in black
+[03:27.00]回到了黑暗
+[03:27.00]Yes I'm back in black
+[03:33.00]我终于回到黑暗之中
+[03:33.00]I've hit the sack
+[03:38.00]一片漆黑`;
+const PRESET_TRACKS=[
+  {id:'preset_back_in_black',name:'Back In Black',artist:'AC/DC',
+   url:PRESET_MUSIC_URL,type:'audio/mpeg',lrc:PRESET_LRC,preset:true}
+];
+let __presetSeeded=false;
+async function seedPresetMusic(){
+  if(__presetSeeded)return;
+  if(!await db._ensure())return;
+  for(const p of PRESET_TRACKS){
+    const ex=await db.get('music',p.id);
+    if(!ex)await db.put('music',p);
+    else if(ex.lrc!==p.lrc||ex.url!==p.url)await db.put('music',Object.assign({},ex,{lrc:p.lrc,url:p.url,artist:p.artist,preset:true}));
+  }
+  __presetSeeded=true;
+}
+function parseLrc(raw){
+  if(!raw||typeof raw!=='string')return [];
+  const out=[];
+  String(raw).split(/\r?\n/).forEach(line=>{
+    const ms=[...line.matchAll(/\[(\d{1,2}):(\d{2})(?:[.:](\d{1,3}))?\]/g)];
+    if(!ms.length)return;
+    const txt=line.replace(/\[[^\]]*\]/g,'').trim();
+    if(!txt)return;
+    ms.forEach(m=>{
+      const frac=+String(m[3]||'0').padEnd(3,'0')/1000;
+      out.push({t:+m[1]*60+ +m[2]+frac,txt});
+    });
+  });
+  return out.sort((a,b)=>a.t-b.t);
+}
+let curLrcKey=null,curLrcLines=[];
+function setCurrentLrc(t){
+  curLrcKey=t?(t.id||t.name):null;
+  curLrcLines=t&&t.lrc?parseLrc(t.lrc):[];
+}
+function activeLrcIndex(lines,t){
+  if(!lines.length||!isFinite(t))return -1;
+  let lo=0,hi=lines.length-1,ans=-1;
+  while(lo<=hi){const mid=(lo+hi)>>1;
+    if(lines[mid].t<=t+0.12){ans=mid;lo=mid+1;}else hi=mid-1;}
+  return ans;
+}
+function buildLyricList(box){
+  const full=box&&box.querySelector('#sp_lyric_full');if(!full)return;
+  full.innerHTML=curLrcLines.map((l,i)=>'<div class="sp-lyric-row" data-li="'+i+'">'+esc(l.txt)+'</div>').join('');
+}
+function syncLyricUI(body){
+  if(!body)return;
+  const box=body.querySelector('#sp_lyric');if(!box)return;
+  const valid=!!curLrcKey&&curLrcKey===(curTrackId||curTrack)&&curLrcLines.length>0;
+  box.classList.toggle('has-lrc',valid);
+  if(!valid)return;
+  const t=player.currentTime||0,i=activeLrcIndex(curLrcLines,t);
+  const cur=box.querySelector('#sp_lyric_cur'),nxt=box.querySelector('#sp_lyric_next');
+  if(cur)cur.textContent=i>=0?curLrcLines[i].txt:'♪  '+((curTrack||'').split(' - ')[0]||'STARK AUDIO');
+  if(nxt)nxt.textContent=(i>=0&&i+1<curLrcLines.length)?curLrcLines[i+1].txt:'';
+  if(box.classList.contains('open')){
+    const full=box.querySelector('#sp_lyric_full');
+    if(full){
+      if(!full.children.length)buildLyricList(box);
+      const rows=full.children;
+      for(let k=0;k<rows.length;k++)rows[k].classList.toggle('on',k===i);
+      if(i>=0&&rows[i]){
+        const target=rows[i].offsetTop-full.clientHeight/2+rows[i].clientHeight/2;
+        if(Math.abs(full.scrollTop-target)>12)full.scrollTop=Math.max(0,target);
+      }
+    }
+  }
+}
+
 function mzCfg(){
   return store.get('mzCfg',{vol:80,shuffle:false,repeat:'off',playlist:'all',ambMix:{}});
 }
@@ -23379,6 +23757,20 @@ const arm=body&&body.querySelector('.vt-arm-wrap');
 if(vn)vn.classList.toggle('spin',playing);
 if(arm)arm.classList.toggle('on',playing);
   const wrap=q('.sp-cover-wrap');if(wrap)wrap.classList.toggle('playing',playing);
+  const psr=q('.psr-scene');
+  if(psr){
+    psr.classList.toggle('playing',playing);
+    const shell=q('.psr-shell');
+    if(shell){
+      shell.classList.toggle('playing',playing);
+      if(PSR_SPEC.shell!==shell)PSR_SPEC.attach(shell);
+    }
+    const svg=psr.querySelector('svg');
+    try{if(svg){if(playing)svg.unpauseAnimations();else svg.pauseAnimations();}}catch(e){}
+    const sig=q('#psr_sig'),res=q('#psr_res');
+    if(sig)sig.textContent=playing?'LOCKED':'STANDBY';
+    if(res&&!PSR_SPEC.active)res.textContent=(playing?(180+Math.round(trackHue(curTrack||'ARC')/360*620)):0)+' Hz';
+  }
   const dur=player.duration||0,cur=player.currentTime||0,fill=dur?Math.round(cur/dur*100):0;
   const seek=q('#sp_seek');
   if(seek){seek.max=Math.max(1,Math.floor(dur));seek.value=Math.floor(cur);seek.style.setProperty('--sp-fill',fill+'%');seek.setAttribute('aria-valuetext',fmtTime(cur)+' / '+fmtTime(dur));}
@@ -23398,6 +23790,7 @@ if(arm)arm.classList.toggle('on',playing);
   if(listen){listen.classList.toggle('sp-listen-active',!!session);listen.textContent=session?'🎧 一起听中…':'🎧 邀请一起听';listen.setAttribute('aria-label',session?'一起听进行中':'邀请一起听');}
   const banner=q('.sp-room-banner');
   if(banner){banner.hidden=!session;if(session){const code=banner.querySelector('.sp-room-code');if(code)code.textContent=session.code;const peer=banner.querySelector('[data-sp-peer]');if(peer)peer.textContent='正在与 '+session.peer+' 一起听';}}
+  syncLyricUI(body);
 }
 
 /* ============================================================
@@ -23574,7 +23967,17 @@ ltInitPlayerHooks();
 apps.music={title:'音乐',tab:'deck',
   async render(v){
     const self=this;$('#actBtn').style.display='none';
+    await seedPresetMusic();
     const tracks=await db.all('music');
+    /* 首次进入唱机自动装载内置预设曲目（仅装载，不自动播放） */
+    if(self.tab==='deck'&&!player.src){
+      const pre=tracks.find(t=>t.preset)||tracks[0];
+      if(pre){
+        if(pre.url){player.src=pre.url;this._objUrl=null;}
+        else{this._objUrl=URL.createObjectURL(new Blob([pre.data],{type:pre.type||'audio/mpeg'}));player.src=this._objUrl;}
+        curTrack=pre.name;curTrackId=pre.id;setCurrentLrc(pre);
+      }
+    }
     const cfg=mzCfg();
     const TABS=[['deck','💿 唱机'],['lib','📚 曲库'],['pl','🎼 歌单'],['amb','🌊 声景']];
     v.innerHTML=`<div class="pad">
@@ -23616,36 +24019,193 @@ renderDeck(body,v,tracks,cfg){
         <button class="btn ghost sm" id="sp_leave_room" type="button" style="flex:0 0 auto;font-size:11px">离开</button>
       </div>
 
-      <!-- 黑胶转盘区域 -->
-      <div style="display:flex;justify-content:center;align-items:center;flex:0 0 auto;padding:8px 0 4px;position:relative">
-        <div class="vt-platter ${playing?'is-playing':''}">
-          <div class="vt-well"></div>
-          <!-- 唱片 -->
-          <div class="vt-vinyl ${playing?'spin':''}">
-            <div class="vt-shine"></div>
+      <!-- 星球信号链接共振 + 外围实时音频圆形波谱 -->
+      <div style="display:flex;justify-content:center;align-items:center;flex:0 0 auto;padding:4px 0 2px;position:relative">
+        <div class="psr-shell ${playing?'playing':''}" id="psr_shell" aria-label="写实双星自转、信号链接与实时音频波谱">
+          <canvas class="psr-spectrum" id="psr_spectrum" aria-hidden="true"></canvas>
+          <div class="psr-scene ${playing?'playing':''}" id="psr_scene" aria-hidden="true">
+            <svg class="psr-svg" viewBox="0 0 240 240">
+              <defs>
+                <radialGradient id="psrFarHalo"><stop offset="38%" stop-color="#f6cfa4" stop-opacity=".34"/><stop offset="100%" stop-color="#f6cfa4" stop-opacity="0"/></radialGradient>
+                <radialGradient id="psrFarGrad" cx="30%" cy="24%" r="82%">
+                  <stop offset="0%" stop-color="#ffe8c8"/><stop offset="28%" stop-color="#f3c498"/>
+                  <stop offset="58%" stop-color="#cf8c72"/><stop offset="84%" stop-color="#8b5870"/><stop offset="100%" stop-color="#4a2e50"/>
+                </radialGradient>
+                <radialGradient id="psrFarLimb" cx="30%" cy="24%" r="78%">
+                  <stop offset="52%" stop-color="#3f2444" stop-opacity="0"/><stop offset="100%" stop-color="#3f2444" stop-opacity=".52"/>
+                </radialGradient>
+                <linearGradient id="psrFarShadow" x1="0" y1="0" x2=".95" y2=".85">
+                  <stop offset="36%" stop-color="#2a1438" stop-opacity="0"/><stop offset="76%" stop-color="#2a1438" stop-opacity=".28"/><stop offset="100%" stop-color="#24102f" stop-opacity=".62"/>
+                </linearGradient>
+                <linearGradient id="psrFarRimGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#fff1d6" stop-opacity=".85"/><stop offset="60%" stop-color="#e8b58e" stop-opacity=".35"/><stop offset="100%" stop-color="#8b5870" stop-opacity="0"/>
+                </linearGradient>
+                <linearGradient id="psrRingGrad" x1="110" y1="86" x2="206" y2="62" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#e6c29c" stop-opacity=".2"/><stop offset="26%" stop-color="#f9e3c4" stop-opacity=".88"/>
+                  <stop offset="62%" stop-color="#d9a882" stop-opacity=".78"/><stop offset="100%" stop-color="#f0cfaa" stop-opacity=".26"/>
+                </linearGradient>
+                <linearGradient id="psrRingGrad2" x1="110" y1="86" x2="206" y2="62" gradientUnits="userSpaceOnUse">
+                  <stop offset="0%" stop-color="#c8a481" stop-opacity=".14"/><stop offset="40%" stop-color="#f6d9b4" stop-opacity=".58"/><stop offset="100%" stop-color="#c89f7e" stop-opacity=".18"/>
+                </linearGradient>
+                <radialGradient id="psrEarthHalo"><stop offset="52%" stop-color="#79d0ff" stop-opacity=".4"/><stop offset="80%" stop-color="#4ea6e8" stop-opacity=".12"/><stop offset="100%" stop-color="#79d0ff" stop-opacity="0"/></radialGradient>
+                <radialGradient id="psrEarthGrad" cx="28%" cy="22%" r="86%">
+                  <stop offset="0%" stop-color="#a9e9ff"/><stop offset="22%" stop-color="#4eb8ee"/>
+                  <stop offset="52%" stop-color="#1e7bc5"/><stop offset="80%" stop-color="#0e4a8c"/><stop offset="100%" stop-color="#062b5c"/>
+                </radialGradient>
+                <linearGradient id="psrLandGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#7cbe8a"/><stop offset="40%" stop-color="#4e946e"/><stop offset="78%" stop-color="#6b8f5e"/><stop offset="100%" stop-color="#3d6b52"/>
+                </linearGradient>
+                <linearGradient id="psrHighGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#c6d89a"/><stop offset="100%" stop-color="#8c9c68"/>
+                </linearGradient>
+                <radialGradient id="psrEarthLimb" cx="30%" cy="26%" r="78%">
+                  <stop offset="56%" stop-color="#04264e" stop-opacity="0"/><stop offset="100%" stop-color="#04264e" stop-opacity=".56"/>
+                </radialGradient>
+                <linearGradient id="psrEarthShadow" x1=".05" y1=".05" x2=".95" y2=".9">
+                  <stop offset="34%" stop-color="#03132c" stop-opacity="0"/><stop offset="72%" stop-color="#03132c" stop-opacity=".24"/><stop offset="100%" stop-color="#020c20" stop-opacity=".66"/>
+                </linearGradient>
+                <radialGradient id="psrGlintGrad" cx="50%" cy="50%" r="50%">
+                  <stop offset="0%" stop-color="#ffffff" stop-opacity=".38"/><stop offset="100%" stop-color="#ffffff" stop-opacity="0"/>
+                </radialGradient>
+                <linearGradient id="psrEarthRimGrad" x1="0" y1="0" x2="1" y2="1">
+                  <stop offset="0%" stop-color="#dffaff" stop-opacity=".95"/><stop offset="45%" stop-color="#7fd5ff" stop-opacity=".55"/><stop offset="100%" stop-color="#3a8fd6" stop-opacity="0"/>
+                </linearGradient>
+                <filter id="psrCloudBlur" x="-30%" y="-30%" width="160%" height="160%"><feGaussianBlur stdDeviation=".9"/></filter>
+                <clipPath id="psrEarthClip"><circle cx="92" cy="148" r="46"/></clipPath>
+                <clipPath id="psrFarClip"><circle cx="158" cy="76" r="28"/></clipPath>
+                <clipPath id="psrFarRingFront"><rect x="90" y="76" width="140" height="60"/></clipPath>
+              </defs>
+              <!-- 稀薄星尘 -->
+              <g class="psr-dust">
+                <circle cx="44" cy="66" r=".7"/><circle cx="72" cy="42" r=".5"/><circle cx="112" cy="32" r=".6"/>
+                <circle cx="196" cy="138" r=".6"/><circle cx="178" cy="172" r=".5"/><circle cx="52" cy="188" r=".6"/>
+                <circle cx="142" cy="196" r=".5"/><circle cx="210" cy="104" r=".5"/><circle cx="34" cy="126" r=".5"/>
+                <circle cx="126" cy="58" r=".45"/><circle cx="82" cy="206" r=".45"/><circle cx="204" cy="52" r=".45"/>
+              </g>
+              <!-- 远端气态行星（后景 · 条纹自转 + 前后穿插光环） -->
+              <circle cx="158" cy="76" r="52" class="psr-orbit-hair" stroke-dasharray="1 6"/>
+              <g class="psr-far">
+                <circle cx="158" cy="76" r="44" class="psr-far-halo"/>
+                <g transform="rotate(-20 158 76)" opacity=".5">
+                  <ellipse cx="158" cy="76" rx="64" ry="17" class="psr-far-ring-c"/>
+                  <ellipse cx="158" cy="76" rx="58" ry="15.4" class="psr-far-ring-a"/>
+                  <ellipse cx="158" cy="76" rx="50" ry="13.4" class="psr-far-ring-b"/>
+                </g>
+                <circle cx="158" cy="76" r="28" class="psr-far-body"/>
+                <g clip-path="url(#psrFarClip)">
+                  <g class="psr-far-spin">
+                    <g>
+                      <path class="psr-far-band" d="M124 54 Q158 49 192 55" stroke="#fff0d8" stroke-width="2.4" opacity=".42"/>
+                      <path class="psr-far-band" d="M124 61 Q158 66 192 60" stroke="#d68e70" stroke-width="3.2" opacity=".46"/>
+                      <path class="psr-far-band" d="M124 68 Q158 63 192 69" stroke="#ffe4be" stroke-width="2" opacity=".5"/>
+                      <path class="psr-far-band" d="M124 75 Q158 81 192 74" stroke="#b5746d" stroke-width="3.6" opacity=".4"/>
+                      <path class="psr-far-band" d="M124 83 Q158 78 192 84" stroke="#ffe9cc" stroke-width="2.2" opacity=".44"/>
+                      <path class="psr-far-band" d="M124 91 Q158 96 192 90" stroke="#9c6272" stroke-width="3" opacity=".36"/>
+                      <path class="psr-far-band" d="M124 98 Q158 94 192 99" stroke="#f6d4ae" stroke-width="1.8" opacity=".3"/>
+                      <ellipse cx="146" cy="77" rx="5.2" ry="2.6" fill="#e07a5f" opacity=".62"/>
+                      <ellipse cx="146" cy="77" rx="2.6" ry="1.2" fill="#ffd9b8" opacity=".5"/>
+                    </g>
+                    <g transform="translate(56 0)">
+                      <path class="psr-far-band" d="M124 54 Q158 49 192 55" stroke="#fff0d8" stroke-width="2.4" opacity=".42"/>
+                      <path class="psr-far-band" d="M124 61 Q158 66 192 60" stroke="#d68e70" stroke-width="3.2" opacity=".46"/>
+                      <path class="psr-far-band" d="M124 68 Q158 63 192 69" stroke="#ffe4be" stroke-width="2" opacity=".5"/>
+                      <path class="psr-far-band" d="M124 75 Q158 81 192 74" stroke="#b5746d" stroke-width="3.6" opacity=".4"/>
+                      <path class="psr-far-band" d="M124 83 Q158 78 192 84" stroke="#ffe9cc" stroke-width="2.2" opacity=".44"/>
+                      <path class="psr-far-band" d="M124 91 Q158 96 192 90" stroke="#9c6272" stroke-width="3" opacity=".36"/>
+                      <path class="psr-far-band" d="M124 98 Q158 94 192 99" stroke="#f6d4ae" stroke-width="1.8" opacity=".3"/>
+                      <ellipse cx="146" cy="77" rx="5.2" ry="2.6" fill="#e07a5f" opacity=".62"/>
+                      <ellipse cx="146" cy="77" rx="2.6" ry="1.2" fill="#ffd9b8" opacity=".5"/>
+                    </g>
+                  </g>
+                  <circle cx="158" cy="76" r="28" class="psr-far-limb"/>
+                  <circle cx="158" cy="76" r="28" class="psr-far-shadow"/>
+                </g>
+                <circle cx="158" cy="76" r="28" class="psr-far-rim"/>
+                <g transform="rotate(-20 158 76)"><g clip-path="url(#psrFarRingFront)">
+                  <ellipse cx="158" cy="76" rx="64" ry="17" class="psr-far-ring-c"/>
+                  <ellipse cx="158" cy="76" rx="58" ry="15.4" class="psr-far-ring-a"/>
+                  <ellipse cx="158" cy="76" rx="53" ry="14.1" class="psr-far-ring-gap"/>
+                  <ellipse cx="158" cy="76" rx="50" ry="13.4" class="psr-far-ring-b"/>
+                </g></g>
+                <path d="M138 87 Q158 95 178 83" class="psr-far-ring-shadow"/>
+                <circle cx="196" cy="38" r="1.5" fill="#ffe8ca" opacity=".7"/>
+              </g>
+              <!-- 星球间纤细信号光弧 -->
+              <path class="psr-link-glow" d="M123 114 Q131 104 139 97"/>
+              <path class="psr-link" d="M123 114 Q131 104 139 97"/>
+              <circle class="psr-mote" r="2"><animateMotion dur="2.4s" repeatCount="indefinite" path="M123 114 Q131 104 139 97"/></circle>
+              <!-- 地球（前景 · 海洋 / 大陆地形 / 极冠 / 云层 / 大气与昼夜） -->
+              <g class="psr-earth">
+                <circle cx="92" cy="148" r="58" class="psr-earth-halo"/>
+                <circle cx="92" cy="148" r="46" class="psr-earth-body"/>
+                <g clip-path="url(#psrEarthClip)">
+                  <path class="psr-earth-sea" d="M48 138 Q70 132 92 138 T136 136 M48 160 Q72 155 94 160 T136 158"/>
+                  <g class="psr-earth-spin">
+                    <g>
+                      <path class="psr-earth-land" d="M52 118 Q58 110 68 109 Q76 108 80 114 Q86 116 84 122 Q80 125 76 124 Q72 130 66 131 Q62 137 57 134 Q52 130 52 118Z"/>
+                      <path class="psr-earth-high" d="M60 114 Q68 111 73 116 Q74 121 68 124 Q61 123 60 114Z"/>
+                      <path class="psr-earth-land" d="M94 112 Q104 106 116 110 Q126 112 132 120 Q136 126 130 132 Q124 134 120 130 Q114 136 106 134 Q100 130 98 124 Q92 120 94 112Z"/>
+                      <path class="psr-earth-high" d="M104 114 Q114 111 122 116 Q124 122 116 125 Q107 123 104 114Z"/>
+                      <path class="psr-earth-desert" d="M98 119 Q106 118 110 123 Q108 129 100 128 Q95 125 98 119Z"/>
+                      <path class="psr-earth-land" d="M82 144 Q92 138 102 144 Q108 150 106 160 Q102 170 96 180 Q90 186 85 180 Q82 170 80 160 Q78 150 82 144Z"/>
+                      <path class="psr-earth-desert" d="M84 146 Q92 143 99 148 Q100 154 94 157 Q86 156 84 146Z"/>
+                      <path class="psr-earth-land" d="M116 160 Q124 156 132 162 Q136 168 130 174 Q122 176 116 171 Q112 166 116 160Z"/>
+                      <path class="psr-earth-land" d="M112 140 Q116 138 119 141 Q118 145 114 144Z"/>
+                      <path class="psr-earth-high" d="M55 122 Q60 120 63 124 Q60 128 56 126Z"/>
+                      <path class="psr-earth-desert" d="M100 126 Q108 124 112 129 Q106 133 100 131Z"/>
+                      <path class="psr-earth-high" d="M88 158 Q94 154 98 160 Q96 166 90 165Z"/>
+                      <path class="psr-earth-land" d="M76 134 Q80 132 82 136 Q80 140 76 138Z"/>
+                      <path class="psr-earth-land" d="M108 152 Q112 150 114 154 Q112 157 108 156Z"/>
+                      <path class="psr-earth-desert" d="M122 164 Q127 163 129 167 Q125 169 121 167Z"/>
+                    </g>
+                    <g transform="translate(92 0)">
+                      <path class="psr-earth-land" d="M52 118 Q58 110 68 109 Q76 108 80 114 Q86 116 84 122 Q80 125 76 124 Q72 130 66 131 Q62 137 57 134 Q52 130 52 118Z"/>
+                      <path class="psr-earth-high" d="M60 114 Q68 111 73 116 Q74 121 68 124 Q61 123 60 114Z"/>
+                      <path class="psr-earth-land" d="M94 112 Q104 106 116 110 Q126 112 132 120 Q136 126 130 132 Q124 134 120 130 Q114 136 106 134 Q100 130 98 124 Q92 120 94 112Z"/>
+                      <path class="psr-earth-high" d="M104 114 Q114 111 122 116 Q124 122 116 125 Q107 123 104 114Z"/>
+                      <path class="psr-earth-desert" d="M98 119 Q106 118 110 123 Q108 129 100 128 Q95 125 98 119Z"/>
+                      <path class="psr-earth-land" d="M82 144 Q92 138 102 144 Q108 150 106 160 Q102 170 96 180 Q90 186 85 180 Q82 170 80 160 Q78 150 82 144Z"/>
+                      <path class="psr-earth-desert" d="M84 146 Q92 143 99 148 Q100 154 94 157 Q86 156 84 146Z"/>
+                      <path class="psr-earth-land" d="M116 160 Q124 156 132 162 Q136 168 130 174 Q122 176 116 171 Q112 166 116 160Z"/>
+                      <path class="psr-earth-land" d="M112 140 Q116 138 119 141 Q118 145 114 144Z"/>
+                      <path class="psr-earth-high" d="M55 122 Q60 120 63 124 Q60 128 56 126Z"/>
+                      <path class="psr-earth-desert" d="M100 126 Q108 124 112 129 Q106 133 100 131Z"/>
+                      <path class="psr-earth-high" d="M88 158 Q94 154 98 160 Q96 166 90 165Z"/>
+                      <path class="psr-earth-land" d="M76 134 Q80 132 82 136 Q80 140 76 138Z"/>
+                      <path class="psr-earth-land" d="M108 152 Q112 150 114 154 Q112 157 108 156Z"/>
+                      <path class="psr-earth-desert" d="M122 164 Q127 163 129 167 Q125 169 121 167Z"/>
+                    </g>
+                  </g>
+                  <g class="psr-earth-clouds">
+                    <g>
+                      <path class="psr-earth-cloud" d="M48 132 Q64 126 78 132 M96 140 Q112 134 130 141 M54 158 Q68 152 82 158 M104 172 Q118 166 134 171 M66 120 Q80 116 92 121"/>
+                      <ellipse class="psr-earth-cloud-patch" cx="70" cy="142" rx="11" ry="3"/>
+                      <ellipse class="psr-earth-cloud-patch" cx="112" cy="152" rx="13" ry="3.2"/>
+                      <ellipse class="psr-earth-cloud-patch" cx="86" cy="178" rx="9" ry="2.6"/>
+                    </g>
+                    <g transform="translate(92 0)">
+                      <path class="psr-earth-cloud" d="M48 132 Q64 126 78 132 M96 140 Q112 134 130 141 M54 158 Q68 152 82 158 M104 172 Q118 166 134 171 M66 120 Q80 116 92 121"/>
+                      <ellipse class="psr-earth-cloud-patch" cx="70" cy="142" rx="11" ry="3"/>
+                      <ellipse class="psr-earth-cloud-patch" cx="112" cy="152" rx="13" ry="3.2"/>
+                      <ellipse class="psr-earth-cloud-patch" cx="86" cy="178" rx="9" ry="2.6"/>
+                    </g>
+                  </g>
+                  <path class="psr-earth-ice" d="M52 108 Q92 100 132 108 Q112 112 92 110 Q72 112 52 108Z" opacity=".6"/>
+                  <path class="psr-earth-ice" d="M62 188 Q92 196 122 188 Q92 184 62 188Z" opacity=".72"/>
+                  <ellipse class="psr-earth-glint" cx="72" cy="124" rx="18" ry="11" transform="rotate(-28 72 124)"/>
+                  <circle cx="92" cy="148" r="46" class="psr-earth-limb"/>
+                  <circle cx="92" cy="148" r="46" class="psr-earth-shadow"/>
+                  <g class="psr-earth-city">
+                    <circle cx="112" cy="158" r=".55"/><circle cx="116" cy="161" r=".45"/><circle cx="108" cy="163" r=".4"/>
+                    <circle cx="120" cy="166" r=".5"/><circle cx="99" cy="174" r=".45"/><circle cx="103" cy="177" r=".4"/>
+                    <circle cx="126" cy="159" r=".4"/><circle cx="94" cy="169" r=".4"/>
+                  </g>
+                </g>
+                <circle cx="92" cy="148" r="46" class="psr-earth-rim"/>
+              </g>
+            </svg>
           </div>
-          <!-- 中心标签 -->
-          <div class="vt-label">
-            <div class="vt-label-text">
-              ${playing?`<div class="vt-eq"><i style="height:4px"></i><i style="height:9px"></i><i style="height:6px"></i></div>`:esc(shortTitle.slice(0,8))}
-            </div>
-          </div>
-          <div class="vt-spindle"></div>
-          <!-- 闭合唱臂：支点、配重、臂管、唱头、托架一体成形，始终停靠闭合 -->
-          <svg class="vt-arm-wrap ${playing?'on':''}" viewBox="0 0 220 220" aria-hidden="true">
-            <defs><linearGradient id="vtArmMetal" x1="0" y1="0" x2="1" y2="1">
-              <stop offset="0" stop-color="#eef3f7"/><stop offset=".5" stop-color="#aeb8c2"/><stop offset="1" stop-color="#727c86"/>
-            </linearGradient></defs>
-            <circle class="vt-arm-base-ring" cx="176" cy="44" r="20"/>
-            <circle class="vt-arm-base" cx="176" cy="44" r="14"/>
-            <path class="vt-arm-counter" d="M176 44 L193 27"/>
-            <circle class="vt-arm-weight" cx="196" cy="24" r="7.5"/>
-            <path class="vt-arm-tube" d="M176 44 L132 78 L118 88"/>
-            <path class="vt-arm-head" d="M118 88 L108 95 L113 102 L124 94 Z"/>
-            <path class="vt-arm-rest" d="M102 99 L114 108 M105 96 L117 105"/>
-            <circle class="vt-arm-led" cx="176" cy="44" r="3.2"/>
-          </svg>
-          <span class="vt-deck-led" aria-hidden="true"></span>
+          <div class="psr-meta"><span>SIGNAL <b id="psr_sig">${playing?'LOCKED':'STANDBY'}</b></span><span>RESONANCE <b id="psr_res">${playing?(180+Math.round(trackHue(curTrack||'ARC')/360*620)):0} Hz</b></span></div>
         </div>
       </div>
 
@@ -23657,6 +24217,15 @@ renderDeck(body,v,tracks,cfg){
         </div>
         <button class="sp-heart ${isLiked?'on':''}" id="sp_like" type="button"
           aria-label="收藏" aria-pressed="${isLiked}">♥</button>
+      </div>
+
+      <!-- 同步歌词（默认两行轻预览，点击展开全文） -->
+      <div class="sp-lyric" id="sp_lyric" role="button" tabindex="0" aria-label="展开或收起歌词">
+        <div class="sp-lyric-mini">
+          <div class="sp-lyric-line cur" id="sp_lyric_cur"></div>
+          <div class="sp-lyric-line next" id="sp_lyric_next"></div>
+        </div>
+        <div class="sp-lyric-full" id="sp_lyric_full"></div>
       </div>
 
       <!-- 进度条 -->
@@ -23723,31 +24292,52 @@ renderDeck(body,v,tracks,cfg){
       <button class="btn" id="sp_tolib2" type="button" style="margin-bottom:14px">📥 导入音乐</button>`}
     </div>`;
 
+  // 同步歌词交互
+  const lyricBox=body.querySelector('#sp_lyric');
+  if(lyricBox){
+    const toggleLyric=()=>{
+      lyricBox.classList.toggle('open');
+      if(lyricBox.classList.contains('open'))buildLyricList(lyricBox);
+      syncLyricUI(body);
+    };
+    lyricBox.onclick=toggleLyric;
+    lyricBox.onkeydown=e=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();toggleLyric();}};
+  }
+  syncLyricUI(body);
+
   // 进度定时器
   clearInterval(musicTick);
+  const psrShell=body.querySelector('.psr-shell');
+  if(psrShell)PSR_SPEC.attach(psrShell);
   musicTick=setInterval(()=>{
-    if(currentApp!=='music'||self.tab!=='deck'){clearInterval(musicTick);musicTick=null;return;}
+    if(currentApp!=='music'||self.tab!=='deck'||!body.isConnected){
+      clearInterval(musicTick);musicTick=null;PSR_SPEC.detach();return;
+    }
     const dur=player.duration||0,cur=player.currentTime||0;
     const a=body.querySelector('#sp_cur'),b=body.querySelector('#sp_dur'),sk=body.querySelector('#sp_seek');
     if(a)a.textContent=fmtTime(cur);
     if(b)b.textContent=fmtTime(dur);
     if(sk){sk.max=Math.max(1,Math.floor(dur));sk.value=Math.floor(cur);
       sk.style.setProperty('--sp-fill',(dur?Math.round(cur/dur*100):0)+'%');}
-    // 同步转盘动画
-    const vn=body.querySelector('.vt-vinyl');
-    const arm=body.querySelector('.vt-arm-wrap');
+    // 同步星球信号共振动画与外围实时音频波谱
+    const psr=body.querySelector('.psr-scene');
     const isP=!player.paused&&!!player.src;
-    if(vn)vn.classList.toggle('spin',isP);
-    if(arm)arm.classList.toggle('on',isP);
+    if(psr){psr.classList.toggle('playing',isP);
+      try{const psvg=psr.querySelector('svg');if(psvg){if(isP)psvg.unpauseAnimations();else psvg.pauseAnimations();}}catch(e){}}
+    if(psrShell){psrShell.classList.toggle('playing',isP);if(PSR_SPEC.shell!==psrShell)PSR_SPEC.attach(psrShell);}
+    const sig=body.querySelector('#psr_sig'),res=body.querySelector('#psr_res');
+    if(sig)sig.textContent=isP?'LOCKED':'STANDBY';
+    if(res&&!PSR_SPEC.active)res.textContent=(isP?(180+Math.round(trackHue(curTrack||'ARC')/360*620)):0)+' Hz';
     const pb=body.querySelector('#sp_play');
     if(pb){pb.textContent=isP?'⏸':'▶';pb.setAttribute('aria-pressed',isP?'true':'false');}
+    syncLyricUI(body);
   },250);
 
   player.volume=cfg.vol/100;
 
   body.querySelector('#sp_play').onclick=()=>{
     if(!player.src){if(!tracks.length)return toast('请先导入音乐');return self.play(tracks[0],v);}
-    if(player.paused)player.play().catch(e=>toast('播放失败：'+e.message));
+    if(player.paused){psrEnsureAudio();player.play().catch(e=>toast('播放失败：'+e.message));}
     else player.pause();
     syncDeckUI(body); ltHostAction();
   };
@@ -24004,19 +24594,26 @@ async _endListenTogether(peer){
     const self=this;
     body.innerHTML=`
       <div class="card"><h3>◉ 导入音乐</h3>
-        <input type="file" id="mz_file" accept="audio/*" multiple style="width:100%;color:var(--text)">
-        <div class="hint" style="margin-top:8px">存入本机 IndexedDB，切 App 不中断播放。托尼的实验室歌单通常是 AC/DC、Blue Öyster Cult，以及一段他绝不承认听过的爵士。</div>
+        <input type="file" id="mz_file" accept="audio/*,.lrc" multiple style="width:100%;color:var(--text)">
+        <div class="hint" style="margin-top:8px">存入本机 IndexedDB，切 App 不中断播放；可同时选中同名 .lrc 歌词文件自动匹配。内置预设曲目「Back In Black」位于同目录，无需导入。</div>
       </div>
       <div class="card"><h3>◉ 曲库（${tracks.length}）</h3>
         <div id="mz_tl">${tracks.length?'':'<div class="hint">还没有曲目。选择本机音频文件导入。</div>'}</div></div>`;
     body.querySelector('#mz_file').onchange=async e=>{
       const fs=[...e.target.files];
+      const lrcs={},audios=[];
       for(const f of fs){
-        const buf=await f.arrayBuffer();
-        await db.put('music',{id:Date.now()+''+Math.random().toString(36).slice(2),
-          name:f.name.replace(/\.[^.]+$/,''),type:f.type,data:buf});
+        if(/\.lrc$/i.test(f.name))lrcs[f.name.replace(/\.lrc$/i,'')]=await f.text();
+        else audios.push(f);
       }
-      toast('已导入 '+fs.length+' 首');self.render(v);
+      for(const f of audios){
+        const base=f.name.replace(/\.[^.]+$/,''),buf=await f.arrayBuffer();
+        const rec={id:Date.now()+''+Math.random().toString(36).slice(2),
+          name:base,type:f.type,data:buf,lrc:lrcs[base]||''};
+        await db.put('music',rec);
+        if(curTrackId===rec.id)setCurrentLrc(rec);
+      }
+      toast('已导入 '+audios.length+' 首'+(Object.keys(lrcs).length?'（含歌词）':''));self.render(v);
     };
     const tl=body.querySelector('#mz_tl');
     if(tracks.length){
@@ -24028,7 +24625,7 @@ async _endListenTogether(peer){
             background:radial-gradient(circle at 50% 50%,hsl(${hue},55%,42%) 0 30%,#0d1014 30%);
             display:flex;align-items:center;justify-content:center;font-size:11px">💿</div>
           <span style="flex:1;font-size:13px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">
-            ${on?'<b style="color:var(--cyan)">▶ </b>':''}${esc(t.name)}</span>
+            ${on?'<b style="color:var(--cyan)">▶ </b>':''}${esc(t.name)}${t.preset?'<span class="tag" style="margin-left:6px">预设</span>':''}</span>
           <span class="play" data-mzp="${t.id}">${on&&!player.paused?'⏸':'▶'}</span>
           <span style="color:var(--muted);cursor:pointer;font-size:12px" data-mzpl="${t.id}" title="加入歌单">＋</span>
           <span style="color:var(--red);cursor:pointer" data-mzd="${t.id}">✕</span>
@@ -24177,13 +24774,22 @@ async _endListenTogether(peer){
   /* ---------- 播放控制 ---------- */
   async play(t,v,silent){
     try{
-      const blob=new Blob([t.data],{type:t.type||'audio/mpeg'});
-      if(player.src)URL.revokeObjectURL(player.src);
-      player.src=URL.createObjectURL(blob);
+      const oldUrl=this._objUrl||null;
+      let objUrl=null;
+      if(t.data){
+        const blob=new Blob([t.data],{type:t.type||'audio/mpeg'});
+        objUrl=URL.createObjectURL(blob);
+        player.src=objUrl;
+      }else if(t.url){
+        player.src=t.url;
+      }else throw new Error('曲目缺少音频数据');
+      this._objUrl=objUrl;
+      if(oldUrl)URL.revokeObjectURL(oldUrl);
       player.loop=(mzCfg().repeat==='one');
       player.volume=mzCfg().vol/100;
+      psrEnsureAudio();
       await player.play();
-      curTrack=t.name;curTrackId=t.id;
+      curTrack=t.name;curTrackId=t.id;setCurrentLrc(t);
       player.onended=()=>{
         const ss=ltSession();
         if(ss&&!ss.host){player.pause();ltPost({type:'request-sync'});return;}  /* 客端不自行切歌，等房主下发状态 */
@@ -39756,14 +40362,19 @@ function applyAppearance(){
   document.body.classList.toggle('theme-light',!!t.light);
   document.body.dataset.theme=id;
   try{localStorage.setItem('so_theme',t.light?'light':'dark');}catch(e){}
- const curSize = (a.size || t.size || 14) + 'px';
-document.documentElement.style.setProperty('--font-size-base', curSize);
-document.body.style.setProperty('--font-size-base', curSize);
+ const uiScale=getGlobalUiScale();
+ const curSize = (Math.round((a.size || t.size || 14) * uiScale * 10) / 10) + 'px';
+[document.documentElement,document.body,document.querySelector('.device')].forEach(function(el){
+  if(!el)return;
+  el.style.setProperty('--font-size-base', curSize);
+  el.style.setProperty('--ui-scale', String(uiScale));
+});
 document.body.style.fontSize = curSize;
 const dev = document.querySelector('.device');
-if(dev) {
-  dev.style.setProperty('--font-size-base', curSize);
-  dev.style.fontSize = curSize;
+if(dev) dev.style.fontSize = curSize;
+if(window.__soLastUiScale!==uiScale){
+  window.__soLastUiScale=uiScale;
+  try{window.dispatchEvent(new CustomEvent('so-ui-scale-change'));}catch(e){}
 }
 /* ---- UI 密度 / 间距 / 行高 / 圆角自定义（v2 紧凑默认） ---- */
 const ui=a.ui||{};
@@ -39815,6 +40426,16 @@ function getGlobalBasePx(){
 function setGlobalBasePx(v){
   v=Math.round(Math.max(11,Math.min(20,(+v||14)))*2)/2;
   const x=store.get('appearance',{});x.size=v;store.set('appearance',x);
+  applyAppearance();syncFsQuick();return v;
+}
+/* v12.7 全局大小：等比缩放文字、桌面图标与对应 App 名称（80%–130%） */
+function getGlobalUiScale(){
+  const a=store.get('appearance',{});
+  return Math.max(.8,Math.min(1.3,+(a.uiScale||1)));
+}
+function setGlobalUiScale(v){
+  v=Math.round(Math.max(.8,Math.min(1.3,(+v||1)))*100)/100;
+  const x=store.get('appearance',{});x.uiScale=v;store.set('appearance',x);
   applyAppearance();syncFsQuick();return v;
 }
 /* 聊天字号：玩家未单独设定时，默认跟随全局字号（14px 全局 ≈ 11.5px 聊天，与原默认一致） */
@@ -39902,13 +40523,17 @@ function syncFsQuick(){
   if(s)s.value=v;
   if(lab)lab.textContent=(Math.round(v*10)/10)+'px';
   p.querySelectorAll('[data-fs]').forEach(b=>b.classList.toggle('on',Math.abs((+b.dataset.fs)-v)<.01));
+  const sc=getGlobalUiScale(),sr=p.querySelector('#fpScale'),sl=p.querySelector('#fpScaleVal');
+  if(sr)sr.value=sc;
+  if(sl)sl.textContent=Math.round(sc*100)+'%';
+  p.querySelectorAll('[data-scale]').forEach(b=>b.classList.toggle('on',Math.abs((+b.dataset.scale)-sc)<.005));
 }
 function initFsQuick(){
   const dev=document.querySelector('.device');
   if(!dev||$('#fsPop'))return;
   const pop=document.createElement('div');
   pop.className='fs-pop';pop.id='fsPop';pop.style.display='none';
-  pop.innerHTML='<h4>🔤 字号调节</h4>'
+  pop.innerHTML='<h4>◉ 全局大小与字号</h4>'
     +'<div class="fp-row">'
     +'<button class="fp-btn" id="fpMinus" title="减小（-0.5px）">−</button>'
     +'<input type="range" id="fpRange" min="11" max="20" step="0.5">'
@@ -39919,7 +40544,18 @@ function initFsQuick(){
     +'<button data-fs="12">紧凑 12</button><button data-fs="14">标准 14</button>'
     +'<button data-fs="16">大 16</button><button data-fs="18">特大 18</button>'
     +'</div>'
-    +'<div class="fp-hint">拖动或点按实时调节，全站文字等比缩放并自动保存；「外观 → 字体」与聊天内「🔤」提供更多排版选项。</div>';
+    +'<div class="fp-hint" style="margin:2px 0 8px">基础字号：全站文字按此等比缩放。</div>'
+    +'<div class="fp-row" style="margin-bottom:6px">'
+    +'<span style="font-size:10px;color:var(--muted);white-space:nowrap">全局大小</span>'
+    +'<input type="range" id="fpScale" min="0.8" max="1.3" step="0.05">'
+    +'<span class="fp-val" id="fpScaleVal" style="min-width:38px">100%</span>'
+    +'</div>'
+    +'<div class="fp-pres" style="margin-bottom:6px">'
+    +'<button data-scale="0.8">小 80%</button><button data-scale="0.9">90%</button>'
+    +'<button data-scale="1">标准</button><button data-scale="1.15">大 115%</button>'
+    +'<button data-scale="1.3">特大 130%</button>'
+    +'</div>'
+    +'<div class="fp-hint">同步缩放桌面图标、App 名称与全站界面；「外观」中也可调节。</div>';
   dev.appendChild(pop);
   const open=()=>{syncFsQuick();pop.style.display='block';SFX.tap('nav');};
   const close=()=>{pop.style.display='none';};
@@ -39937,6 +40573,10 @@ function initFsQuick(){
   pop.querySelector('#fpRange').oninput=e=>setGlobalBasePx(+e.target.value);
   pop.querySelectorAll('[data-fs]').forEach(b=>b.onclick=()=>{
     setGlobalBasePx(+b.dataset.fs);toast('全局字号 '+(+b.dataset.fs)+'px · 全站已缩放');});
+  pop.querySelector('#fpScale').oninput=e=>setGlobalUiScale(+e.target.value);
+  pop.querySelectorAll('[data-scale]').forEach(b=>b.onclick=()=>{
+    const v=setGlobalUiScale(+b.dataset.scale);
+    toast('全局大小 '+Math.round(v*100)+'% · 桌面图标与应用名称已同步');});
 }
 /* 全屏自适应模式 · 幂等单一入口 fsReconcile（沿用原 applyFullscreen 检测口径） */
 function fsIsIOS(){return /iPad|iPhone|iPod/.test(navigator.userAgent)&&!window.MSStream;}
@@ -40025,7 +40665,7 @@ window.addEventListener('resize', () => {
 });
 window.addEventListener('orientationchange',()=>fsReconcile());
 function resetAppearance(){
-  store.set('appearance',{theme:'graphite',font:'elegant',size:14,enDecor:true,css:'',ui:{cardPad:12,cardGap:9,pad:11,lineH:1.78,bubPadY:6,bubPadX:11,radius:12,bubRadius:13,preset:'standard'}});
+  store.set('appearance',{theme:'graphite',font:'elegant',size:14,uiScale:1,enDecor:true,css:'',ui:{cardPad:12,cardGap:9,pad:11,lineH:1.78,bubPadY:6,bubPadX:11,radius:12,bubRadius:13,preset:'standard'}});
   store.set('hiddenApps',[]);applyAppearance();renderGrid();
   if($('#skinPanel').style.display!=='none')renderSkinPanel();
   if(currentApp==='appearance')safeRender('appearance', $('#appBody'));
@@ -40044,6 +40684,7 @@ function renderSkinPanel(){
       <div class="hint" style="margin-bottom:6px">字体</div>
       <div class="seg" style="flex-wrap:wrap;margin-bottom:9px"><button data-skf="__default__" class="${(!a.fontSet&&a.font!=='custom')?'on':''}">默认</button>${Object.entries(FONT_PRESETS).map(([k,f])=>`<button data-skf="${k}" class="${(a.fontSet&&a.font===k)?'on':''}">${f.label.split('（')[0]}</button>`).join('')}<button data-skf="__custom__" class="${a.font==='custom'?'on':''}">⬆ 自定义</button></div>
       <div class="field" style="margin-bottom:9px"><label>字号 ${a.size||THEMES[cur].size}px</label><input id="sk_size" type="range" min="11" max="20" step="0.5" value="${a.size||THEMES[cur].size}"></div>
+      <div class="field" style="margin-bottom:9px"><label id="sk_scale_lbl">全局大小 ${Math.round(getGlobalUiScale()*100)}%（桌面图标 / App 名称）</label><input id="sk_scale" type="range" min="0.8" max="1.3" step="0.05" value="${getGlobalUiScale()}"></div>
       <div class="srow" style="padding:6px 0;border-bottom:none"><div><div class="t" style="font-size:12.5px">英文装饰</div></div>
         <label class="switch"><input type="checkbox" id="sk_en" ${a.enDecor!==false?'checked':''}><span class="slider"></span></label></div></div>
     <div class="row" style="position:sticky;bottom:0;background:var(--panel);padding:9px 0 3px;margin-top:2px"><button class="btn ghost" id="sk_full">⚙ 完整外观设置</button><button class="btn ghost" id="sk_reset">↺ 恢复默认</button></div>`;
@@ -40066,6 +40707,11 @@ function renderSkinPanel(){
   const l=p.querySelector('label[for="sk_size"]')||q('#sk_size').previousElementSibling;
   if(l)l.textContent='字号 '+v0+'px';
 };
+  q('#sk_scale').oninput=e=>{
+    const v=setGlobalUiScale(+e.target.value);
+    const l=p.querySelector('label[for="sk_scale"]')||q('#sk_scale_lbl');
+    if(l)l.textContent='全局大小 '+Math.round(v*100)+'%（桌面图标 / App 名称）';
+  };
   q('#sk_en').onchange=e=>{const x=store.get('appearance',{});x.enDecor=e.target.checked;store.set('appearance',x);applyAppearance();};
   q('#sk_full').onclick=()=>{closeSkinPanel();openApp('appearance');};
   q('#sk_reset').onclick=()=>{resetAppearance();if($('#skinPanel').style.display==='none')toast('已恢复默认外观');};
@@ -40194,6 +40840,11 @@ apps.appearance={title:'外观',_view:'landing',
         <label class="switch"><input type="checkbox" id="ap_ob" ${store.get('alwaysOnboard',false)?'checked':''}><span class="slider"></span></label></div>
       <div class="srow"><div><div class="t">每次启动都显示操作说明</div><div class="d">关闭后仅首次自动显示；任何时候都可在「设置 → 关于 / 帮助」重看。</div></div>
         <label class="switch"><input type="checkbox" id="ap_gd" ${store.get('alwaysGuide',false)?'checked':''}><span class="slider"></span></label></div></div>
+    <div class="card" data-sec="density" id="ap_sec_global_size"><h3>◉ 全局大小（含桌面图标与 App 名称）</h3>
+      <div class="hint" style="margin-bottom:9px">一处调节，桌面图标、对应 App 名称、英文副标、组件卡与全站文字同步等比缩放；不增删任何功能。状态栏「Aa」也可随时快捷调整。</div>
+      <div class="seg" style="flex-wrap:wrap;margin-bottom:10px">${[[.8,'小 80%'],[.9,'90%'],[1,'标准 100%'],[1.15,'大 115%'],[1.3,'特大 130%']].map(([v,t])=>`<button data-gscale="${v}" class="${Math.abs(getGlobalUiScale()-v)<.005?'on':''}">${t}</button>`).join('')}</div>
+      <div class="field"><label>全局大小 <b id="ap_gs_v">${Math.round(getGlobalUiScale()*100)}%</b>（80% – 130%）</label><input id="ap_gs" type="range" min="0.8" max="1.3" step="0.05" value="${getGlobalUiScale()}"></div>
+    </div>
     <div class="card" data-sec="density" id="ap_sec_density"><h3>◉ UI 密度 / 间距 / 行高 / 圆角</h3>
       <div class="hint" style="margin-bottom:9px">统一控制卡片内边距、卡片间距、页面边距、正文行高、气泡内边距与圆角。先选预设密度，再逐项微调。所有数值实时预览，点「保存外观」持久化。</div>
       <div class="seg" style="flex-wrap:wrap;margin-bottom:10px">${Object.entries(UI_DENSITY_PRESETS).map(([k,p])=>`<button data-uid="${k}" class="${(ui.preset||'standard')===k?'on':''}">${p.label}</button>`).join('')}</div>
@@ -40261,6 +40912,18 @@ apps.appearance={title:'外观',_view:'landing',
   const l=v.querySelector('#ap_size').previousElementSibling;
   if(l)l.textContent='字号 '+v0+'px';
 };
+  const gsLbl=v.querySelector('#ap_gs_v');
+  v.querySelector('#ap_gs').oninput=e=>{
+    const s=setGlobalUiScale(+e.target.value);
+    if(gsLbl)gsLbl.textContent=Math.round(s*100)+'%';
+    v.querySelectorAll('[data-gscale]').forEach(b=>b.classList.toggle('on',Math.abs((+b.dataset.gscale)-s)<.005));
+  };
+  v.querySelectorAll('[data-gscale]').forEach(b=>b.onclick=()=>{
+    const s=setGlobalUiScale(+b.dataset.gscale);
+    if(gsLbl)gsLbl.textContent=Math.round(s*100)+'%';
+    v.querySelector('#ap_gs').value=s;
+    v.querySelectorAll('[data-gscale]').forEach(x=>x.classList.toggle('on',x===b));
+  });
   v.querySelector('#ap_en').onchange=e=>{const x=store.get('appearance',{});x.enDecor=e.target.checked;store.set('appearance',x);applyAppearance();};
   v.querySelector('#ap_ob').onchange=e=>store.set('alwaysOnboard',e.target.checked);
   v.querySelector('#ap_gd').onchange=e=>store.set('alwaysGuide',e.target.checked);
@@ -41682,7 +42345,7 @@ parsed.forEach((item, i) => {
       ${mem.map(m => {
         const cnt = msgs.filter(x => x.name === m.name).length;
         const muted = cfg.muted.includes(m.name);
-        return `<div class="rel-card" style="padding:10px;margin-bottom:6px;${muted || m.absent ? 'opacity:.55;filter:grayscale(.4);' : ''}">
+        return `<div class="rel-card" style="padding:10px;margin-bottom:6px;${muted || m.absent ? 'opacity:.55;' : ''}">
           <div class="rh">
                        <div class="av" style="width:30px;height:30px;font-size:12px;background:${esc(m.color)}">${esc(avatarInitial(m.name))}</div>
             <div style="flex:1;min-width:0">
@@ -46739,7 +47402,7 @@ apps.vault={title:'私藏',render(v){
       <h2>🔒 私藏 · ${esc(tierOf(aff).name)}</h2>
       <div class="sm">${esc(g.en)}<br>${esc(g.zh)}</div></div>
     <div class="card"><h3>◉ 好感里程碑 · ${store.get('affMilestones',[]).length} 档已解锁</h3>
-      ${AFF_TIERS.slice(1).map(t=>`<div class="ms-card" style="padding:9px 11px;margin-bottom:7px;${store.get('affMilestones',[]).includes(t.key)?'':'opacity:.45;filter:grayscale(.6)'}">
+      ${AFF_TIERS.slice(1).map(t=>`<div class="ms-card" style="padding:9px 11px;margin-bottom:7px;${store.get('affMilestones',[]).includes(t.key)?'':'opacity:.45;'}">
         <div class="lv">${esc(t.en)} · ${t.min}–${t.max}</div><h3 style="font-size:13.5px;margin:3px 0">${t.emoji} ${esc(t.name)}</h3>
         <div class="mini">${store.get('affMilestones',[]).includes(t.key)?'已解锁 · 专属小剧场 / 托尼来信 / 实验室物品':'尚未跨入'}</div></div>`).join('')}</div>
     <div class="card"><h3>◉ 托尼的信（${letters.length}）</h3>
@@ -48628,7 +49291,7 @@ body[data-theme="archive"] .post{
 }
 body[data-theme="archive"] .post .tx{font-size:13px;line-height:1.95;color:var(--arch-text)}
 body[data-theme="archive"] .post .ft{border-top:1px solid var(--arch-line)}
-body[data-theme="archive"] img{filter:grayscale(1) contrast(1.04)}
+body[data-theme="archive"] img{filter:none}
 body[data-theme="archive"] .post img,
 body[data-theme="archive"] .ks-thumb,
 body[data-theme="archive"] .sp-cover-art{
@@ -49075,14 +49738,14 @@ body[data-theme="archive"] #deskEdit{display:none!important}
 #home .grid-page .qb-cover{position:absolute;left:0;right:0;top:0;height:calc(var(--qb-row,76px)*1.5);overflow:hidden;display:block;border-radius:26px 26px 0 0;
   background:var(--qb-cover,linear-gradient(160deg,#efe9ef 0%,#dfd2df 55%,#f5f3ea 100%));}
 #home .grid-page .qb-cover::after{content:"";position:absolute;inset:0;background:radial-gradient(circle,rgba(122,116,124,.16) 0 1px,transparent 1.6px) center/14px 14px;opacity:.6}
-#home .grid-page .qb-cover img{width:100%;height:100%;object-fit:cover;display:block;filter:grayscale(1) contrast(1.04)}
+#home .grid-page .qb-cover img{width:100%;height:100%;object-fit:cover;display:block;filter:none}
 #home .grid-page .qb-av{
   position:absolute;left:50%;top:calc(var(--qb-row,76px)*1.5 - 30px);transform:translateX(-50%);width:60px;height:60px;border-radius:50%;
   border:3px solid rgba(255,253,248,.95);background:var(--qb-lilac-soft,var(--arch-lilac-soft)) center/cover no-repeat;overflow:hidden;
   box-shadow:0 8px 22px rgba(122,116,124,.18);display:flex;align-items:center;justify-content:center;
   font-family:var(--font-serif);font-size:26px;color:var(--qb-ink,var(--arch-ink));
 }
-#home .grid-page .qb-av img{width:100%;height:100%;object-fit:cover;display:block;filter:grayscale(1) contrast(1.04)}
+#home .grid-page .qb-av img{width:100%;height:100%;object-fit:cover;display:block;filter:none}
 #home .grid-page .qb-profile{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;padding:calc(var(--qb-row,76px)*1.5 + 38px) 18px 14px;gap:0;height:100%;box-sizing:border-box;font-weight:400}
 #home .grid-page .qb-profile .qb-name{font-family:var(--font-serif);font-size:16px;font-weight:500;letter-spacing:.1em;color:var(--qb-ink-deep,var(--arch-ink-deep))}
 #home .grid-page .qb-profile .qb-bio{margin-top:6px;font-family:var(--font-serif);font-size:11.5px;font-weight:400;line-height:1.5;color:var(--qb-text,var(--arch-text));text-align:center;letter-spacing:.04em}
@@ -49129,7 +49792,7 @@ body[data-theme="archive"] #deskEdit{display:none!important}
 #home .grid-page .icon.qb-w .qb-fig::after{content:none!important;display:none!important}
 #home .grid-page .icon.qb-w .qb-fig img{
   position:absolute;inset:6px;width:calc(100% - 12px);height:calc(100% - 12px);object-fit:cover;display:block;
-  border-radius:9px;filter:grayscale(1) contrast(1.04);background:#fff;
+  border-radius:9px;filter:none;background:#fff;
   box-shadow:0 0 0 4px #fff,0 0 0 5px rgba(122,116,124,.12);animation:qbPhotoIn .6s var(--qb-ease,var(--arch-ease)) both;pointer-events:none;
 }
 @keyframes qbPhotoIn{from{opacity:0;transform:scale(.96)}to{opacity:1;transform:none}}
@@ -49423,10 +50086,10 @@ body[data-theme="archive"] .ks-atelier .btn.gold,body[data-theme="archive"] .ks-
 .qb-modal h4{margin:0 0 14px;font-family:var(--font-serif);font-weight:400;font-size:16px;letter-spacing:.12em;color:#635e66}
 .qb-modal h4 small{display:block;margin-top:4px;font-family:var(--font-ui);font-size:9px;letter-spacing:.24em;color:#918993}
 .qb-modal .qb-prev{position:relative;height:150px;border-radius:14px;overflow:hidden;background:#e9e2ea center/14px 14px;background-image:radial-gradient(circle,rgba(122,116,124,.16) 0 1px,transparent 1.6px);border:1px solid rgba(122,116,124,.12);margin-bottom:14px;display:flex;align-items:center;justify-content:center}
-.qb-modal .qb-prev img{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);object-fit:cover;border-radius:9px;filter:grayscale(1) contrast(1.04);box-shadow:0 0 0 4px #fff,0 0 0 5px rgba(122,116,124,.12)}
+.qb-modal .qb-prev img{position:absolute;inset:8px;width:calc(100% - 16px);height:calc(100% - 16px);object-fit:cover;border-radius:9px;filter:none;box-shadow:0 0 0 4px #fff,0 0 0 5px rgba(122,116,124,.12)}
 .qb-modal .qb-prev b{font-size:30px;font-weight:300;color:#7a747c}
 .qb-modal .qb-avprev{width:72px;height:72px;border-radius:50%;overflow:hidden;border:3px solid #fff;box-shadow:0 4px 14px rgba(122,116,124,.2);background:#efe9ef center/cover;margin:0 auto 14px;display:flex;align-items:center;justify-content:center;font-family:var(--font-serif);font-size:24px;color:#635e66}
-.qb-modal .qb-avprev img{width:100%;height:100%;object-fit:cover;filter:grayscale(1)}
+.qb-modal .qb-avprev img{width:100%;height:100%;object-fit:cover;filter:none}
 .qb-modal .qb-f{margin-bottom:12px}
 .qb-modal .qb-f label{display:block;font-size:10px;letter-spacing:.16em;color:#918993;margin-bottom:6px}
 .qb-modal .qb-f input[type=text],.qb-modal .qb-f input[type=date]{width:100%;box-sizing:border-box;min-height:40px;padding:9px 12px;font-size:13px;font-family:var(--font-serif);color:#56515a;background:#faf8f3;border:1px solid #e3dbe2;border-radius:10px;outline:none}
@@ -49620,7 +50283,7 @@ body[data-theme="archive"] #home .grid-page .qb-sq{
 }
 #home .grid-page .qb-sq-img{
   position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;
-  border-radius:11px;filter:grayscale(.25) contrast(1.02);
+  border-radius:11px;filter:none;
 }
 #home .grid-page .qb-sq::after{
   content:"";position:absolute;inset:0;pointer-events:none;z-index:1;
@@ -49665,7 +50328,7 @@ body[data-theme="archive"] #home .grid-page .qb-sq{
 }
 #home .grid-page .qb-wd-img{
   position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;
-  border-radius:13px;filter:grayscale(.3) contrast(1.02) blur(1.4px);
+  border-radius:13px;filter:none;
 }
 /* 柔焦花影（仿参考图失焦摄影花卉质感，原创构图）：
    上部一团失焦花簇 + 手写环内一朵五瓣柔焦小花 + 深色小花芯对比焦点，
@@ -49876,6 +50539,144 @@ body[data-theme="swiss"] #home .grid-dots{--qb-ink-deep:#000}
   #home .grid-page{gap:clamp(10px,calc(var(--qb-row,76px)*0.18),14px) 6px!important;padding:0 12px 46px!important}
 }
 </style>
+<!-- ===== v12.5 玩家图片保真护盾：任何主题 / 任何组件都不得对玩家上传的图片二次调色 ===== -->
+<style id="soImageFidelityGuard">
+/* 1) 所有图片一律禁二次调色（灰度 / 对比度 / 饱和度 / 色相 / 亮度 / 棕褐 / 混合模式） */
+img{
+  -webkit-filter:none!important;
+  filter:none!important;
+  mix-blend-mode:normal!important;
+}
+/* 2) 父级容器滤镜会穿透污染其内部图片：含玩家图片的容器同样强制清滤镜 */
+[class]:has(img[src^="data:image"]),
+[id]:has(img[src^="data:image"]),
+[class]:has([style*="data:image"]),
+[id]:has([style*="data:image"]),
+[style*="background-image"][style*="data:image"],
+[style*="background:"][style*="data:image"]{
+  -webkit-filter:none!important;
+  filter:none!important;
+  mix-blend-mode:normal!important;
+}
+</style>
+<!-- ===== v12.8 音乐 · 写实双星自转、信号链接与呼吸波谱 ===== -->
+<style id="soPlanetResonance">
+.psr-shell{
+  --psr-a:1;
+  --psr-halo:rgba(96,196,244,.1);
+  --psr-beam:var(--sp-accent);
+  position:relative;width:min(100%,300px);aspect-ratio:1/1;margin:0 auto;
+  display:flex;align-items:center;justify-content:center;flex:0 0 auto;
+}
+body.theme-light .psr-shell{--psr-a:.92;--psr-halo:rgba(53,150,196,.05)}
+body[data-theme="archive"] .psr-shell{--psr-a:.88;--psr-halo:rgba(122,116,124,.05)}
+/* 唱机页整体柔光场：与下方曲目 / 控件处于同一视觉平面 */
+#appBody.sp-deck-view #mz_body{
+  background:radial-gradient(circle at 50% 22%,color-mix(in srgb,var(--sp-accent) 5%,transparent),transparent 56%);
+}
+#appBody.sp-deck-view .sp-track-info{margin-top:2px!important}
+.psr-shell::before{
+  content:"";position:absolute;inset:2%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(circle,var(--psr-halo) 0%,transparent 70%);
+  opacity:.6;transition:opacity .6s ease;
+}
+.psr-shell.playing::before{opacity:1}
+.psr-spectrum{
+  position:absolute;inset:0;width:100%;height:100%;display:block;pointer-events:none;z-index:1;
+}
+.psr-scene{
+  position:relative;z-index:0;width:min(232px,calc(100% - 64px));aspect-ratio:1/1;margin:0 auto;
+  flex:0 0 auto;overflow:visible;opacity:var(--psr-a);
+  -webkit-mask-image:radial-gradient(circle,rgba(0,0,0,1) 84%,rgba(0,0,0,.72) 94%,rgba(0,0,0,0) 100%);
+  mask-image:radial-gradient(circle,rgba(0,0,0,1) 84%,rgba(0,0,0,.72) 94%,rgba(0,0,0,0) 100%);
+}
+.psr-svg{position:absolute;inset:0;width:100%;height:100%;display:block;overflow:visible}
+.psr-dust{fill:#eaf6ff;opacity:.24}
+body.theme-light .psr-dust{fill:#5d7488;opacity:.16}
+/* 纤细信号光弧 */
+.psr-link-glow{fill:none;stroke:var(--psr-beam);stroke-width:8;stroke-linecap:round;opacity:calc(.08 + var(--psr-energy,0)*.2);filter:blur(3px)}
+.psr-link{fill:none;stroke:var(--psr-beam);stroke-width:1.35;stroke-linecap:round;stroke-dasharray:2 5;opacity:.78}
+.psr-shell.playing .psr-link{animation:psrFlow 1.5s linear infinite;opacity:.95}
+@keyframes psrFlow{to{stroke-dashoffset:-16}}
+.psr-mote{fill:#e6faff;opacity:.9}
+/* 远端气态行星（后景） */
+.psr-far-halo{fill:url(#psrFarHalo)}
+.psr-far-body{fill:url(#psrFarGrad)}
+.psr-far-limb{fill:url(#psrFarLimb)}
+.psr-far-shadow{fill:url(#psrFarShadow)}
+.psr-far-band{fill:none;stroke-linecap:round}
+.psr-far-rim{fill:none;stroke:url(#psrFarRimGrad);stroke-width:.8;opacity:.62}
+.psr-far-ring-a{fill:none;stroke:url(#psrRingGrad);stroke-width:3.4;opacity:.82}
+.psr-far-ring-b{fill:none;stroke:url(#psrRingGrad2);stroke-width:1.5;opacity:.62}
+.psr-far-ring-c{fill:none;stroke:rgba(255,236,208,.45);stroke-width:.5;opacity:.55}
+.psr-far-ring-gap{fill:none;stroke:rgba(54,32,52,.72);stroke-width:1.1;opacity:.85}
+.psr-far-ring-shadow{fill:none;stroke:rgba(52,28,48,.34);stroke-width:3.2;stroke-linecap:round}
+.psr-orbit-hair{fill:none;stroke:var(--psr-beam);stroke-width:.5;opacity:.14}
+.psr-far-spin{animation:psrFarSpin 46s linear infinite}
+.psr-shell.playing .psr-far-spin{animation-duration:26s}
+@keyframes psrFarSpin{from{transform:translateX(0)}to{transform:translateX(-56px)}}
+/* 地球（前景 · 海洋、大陆地形、极冠、云层、大气与昼夜） */
+.psr-earth-halo{fill:url(#psrEarthHalo);transform-origin:92px 148px}
+.psr-shell.playing .psr-earth-halo{animation:psrBreathe 3.6s ease-in-out infinite}
+@keyframes psrBreathe{0%,100%{opacity:.78;transform:scale(1)}50%{opacity:1;transform:scale(1.04)}}
+.psr-earth-body{fill:url(#psrEarthGrad)}
+.psr-earth-sea{fill:none;stroke:#bdefff;stroke-width:.55;opacity:.13}
+.psr-earth-land{fill:url(#psrLandGrad);stroke:rgba(12,66,92,.3);stroke-width:.4}
+.psr-earth-high{fill:url(#psrHighGrad);opacity:.62}
+.psr-earth-desert{fill:#d2b889;opacity:.38}
+.psr-earth-ice{fill:rgba(244,253,255,.82)}
+.psr-earth-cloud{fill:none;stroke:#ffffff;stroke-width:3;stroke-linecap:round;opacity:.72;filter:url(#psrCloudBlur)}
+.psr-earth-cloud-patch{fill:#ffffff;opacity:.42;filter:url(#psrCloudBlur)}
+.psr-earth-limb{fill:url(#psrEarthLimb)}
+.psr-earth-shadow{fill:url(#psrEarthShadow)}
+.psr-earth-city{fill:#ffdca0;opacity:.62}
+.psr-earth-glint{fill:url(#psrGlintGrad)}
+.psr-earth-rim{fill:none;stroke:url(#psrEarthRimGrad);stroke-width:1.25;opacity:.82}
+.psr-earth-spin{animation:psrEarthSpin 34s linear infinite}
+.psr-shell.playing .psr-earth-spin{animation-duration:19s}
+.psr-earth-clouds{animation:psrEarthSpin 25s linear infinite}
+.psr-shell.playing .psr-earth-clouds{animation-duration:14s}
+@keyframes psrEarthSpin{from{transform:translateX(0)}to{transform:translateX(-92px)}}
+/* 同步歌词：默认两行轻预览，点击展开滚动全文 */
+.sp-lyric{
+  margin:6px 2px 0;min-height:34px;padding:2px 6px;border-radius:8px;
+  text-align:center;cursor:pointer;user-select:none;
+  color:var(--muted);transition:background .25s ease,color .25s ease;
+}
+.sp-lyric:not(.has-lrc){display:none}
+.sp-lyric:hover{background:color-mix(in srgb,var(--sp-accent) 5%,transparent)}
+.sp-lyric-line{
+  font-size:11.5px;line-height:1.55;letter-spacing:.01em;
+  overflow:hidden;text-overflow:ellipsis;white-space:nowrap;
+  transition:color .3s ease,opacity .3s ease;
+}
+.sp-lyric-line.cur{color:var(--text);opacity:.94}
+.sp-lyric-line.next{font-size:10.5px;opacity:.46}
+.sp-lyric-full{display:none}
+.sp-lyric.open .sp-lyric-mini{display:none}
+.sp-lyric.open .sp-lyric-full{
+  display:block;max-height:136px;overflow-y:auto;scrollbar-width:none;
+  padding:8px 0;
+  -webkit-mask-image:linear-gradient(to bottom,transparent,#000 20%,#000 80%,transparent);
+  mask-image:linear-gradient(to bottom,transparent,#000 20%,#000 80%,transparent);
+}
+.sp-lyric.open .sp-lyric-full::-webkit-scrollbar{display:none}
+.sp-lyric-row{
+  font-size:11.5px;line-height:1.75;color:var(--muted);opacity:.44;
+  padding:2px 8px;transition:color .25s ease,opacity .25s ease;
+}
+.sp-lyric-row.on{color:var(--text);opacity:1;font-weight:600}
+/* 轻量状态行 */
+.psr-meta{
+  position:absolute;left:0;right:0;bottom:8px;display:flex;justify-content:center;gap:14px;
+  pointer-events:none;font-family:var(--font-mono);font-size:8px;letter-spacing:.14em;
+  color:var(--muted);opacity:.7;white-space:nowrap;
+}
+.psr-meta b{font-weight:600;color:var(--sp-accent);opacity:.92}
+@media(prefers-reduced-motion:reduce){.psr-shell *,.psr-shell::before{animation:none!important}}
+/* 减少动态效果时确保自转纹理归位到首帧 */
+@media(prefers-reduced-motion:reduce){.psr-earth-spin,.psr-earth-clouds,.psr-far-spin{transform:none!important}}
+</style>
 <script>
 (function(){
   'use strict';
@@ -49883,8 +50684,11 @@ body[data-theme="swiss"] #home .grid-dots{--qb-ink-deep:#000}
   var MAX_ROWS=7,MAX_APPS=12;  /* 单页最多 12 个 App；实际行数/行高由 fitRows 按屏幕高度自适应 */
   function fitRows(){var gap=14,avail=grid.clientHeight-34-52;if(avail<300)avail=300;
     var row=Math.floor((avail+gap)/8)-gap;row=Math.max(60,Math.min(96,row));
-    MAX_ROWS=Math.max(4,Math.min(7,Math.floor((avail+gap)/(row+gap))-1));
+    var s=1;try{s=Math.max(.8,Math.min(1.3,+((store.get('appearance',{})||{}).uiScale||1)));}catch(e){}
+    row=Math.round(row*s);
+    MAX_ROWS=Math.max(3,Math.min(7,Math.floor((avail+gap)/(row+gap))-1));
     grid.style.setProperty('--qb-row',row+'px');document.body.classList.toggle('qb-short',row<70);}
+  window.addEventListener('so-ui-scale-change',function(){grid.__qbBuilt=false;try{_renderGrid();}catch(e){}apply();});
   var rsz=null;window.addEventListener('resize',function(){clearTimeout(rsz);rsz=setTimeout(function(){grid.__qbBuilt=false;try{_renderGrid();}catch(e){}apply();},150);});  /* 每页 ≤ 8 个 App，且 ≤ 8 行（4 列 × 2 行格 = 24） */
   var T_PROFILE='__profile',T_COUNT='__countdown',T_MUSIC='__music',T_THEME='__theme',T_ORG='__organize',T_SQUARE='__square',T_WIDE='__wide';
   var SQ_EN='A quiet kind of light';  /* 方卡默认英文眉标（旧值自动迁移） */
