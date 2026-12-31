@@ -4537,6 +4537,12 @@ async function cloudPost(pathname, body) {
         },rd?100:620);
       }
       document.body.classList.remove('booting');
+      /* v13.1：若看门狗/硬兜底在启动链完成前放行，强制补绘桌面，杜绝「只有壁纸和外观条」的空白页 */
+      try{
+        var grid=document.getElementById('grid');
+        if(grid&&!grid.querySelector('.grid-page')&&typeof renderGrid==='function')renderGrid();
+        if(typeof applyAppearance==='function'&&!document.body.dataset.theme)applyAppearance();
+      }catch(_){}
     }catch(_){}
   };
   /* 开屏收尾焦点交接：仅当焦点仍在开屏/body 时交还主界面首个可见可聚焦元素 */
@@ -4608,16 +4614,14 @@ async function cloudPost(pathname, body) {
       report('E-BOOT-003','资源加载失败，已为你保留可操作界面');
     }
   },true);
-  /* v10.6：原 1500ms 检测因主脚本末尾同步执行 __SO_BOOTED__=true 而永远不触发（形同虚设）。
-     改为 12 秒，且 __SO_BOOTED__ 语义修正为「启动真正完成」（见 bootReactorIntro 完成回调）。
-     超时先强制放行界面，再给出可复制的错误码，绝不把玩家困在开屏动画里。 */
+  /* v13.1：8 秒看门狗先强制放行并补绘桌面，绝不把玩家困在开屏动画或空白壁纸页。 */
   setTimeout(function(){
     window.__SO_DISMISS_BOOT__();                 /* 先放行，成功失败都不再停留在开屏 */
     if(window.__SO_BOOTED__)return;
     if(document.getElementById('bootErr'))return; /* 无 JS 兜底条已生效，避免叠第二条 */
     var rd=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     setTimeout(function(){report('E-BOOT-002','启动超时 · 已放行界面，部分功能可能未就绪，建议重载并复制错误码');},rd?100:620);
-  },12000);
+  },8000);
 })();
 </script>
 <script>
@@ -15861,7 +15865,8 @@ const UPDATE_NOTES = [
   {tag:'新增',text:'2027 元旦跨年开屏弹窗「时空来信」：按玩家设备真实时间判定，2027-01-01 00:00~06:00 弹出零点推送（附「清空待办，立刻开启」按钮，真实清空待办清单），06:00~23:59 弹出新年首日优先通讯（AI 名称按玩家世界线年份自动切换星期五 / 贾维斯）；两套统一标题「时空来信」并保留各自 STARK_OS 通道标识，内置 happynewyear.mp3 新年祝福线性播放条（播放/暂停、实时进度、均衡器动效），采用鼎猎宋刻美化字体、实时 3D 丝滑莫比乌斯环流光动效与单层无嵌套卡片排版，零点与白天各独立仅弹一次（先触发零点后仍可触发白天），支持 ?ny=midnight / ?ny=day 预览。'},
   {tag:'新增',text:'小剧场与约饭均新增独立「流式打字输出」开关：向导与推演/约会界面均可随时切换并各自持久化，未设置时跟随全局长剧情通道；开启后开场与每一幕逐字上屏并带打字光标，关闭后保持整段返回，避免中转站超时。'},
   {tag:'新增',text:'启动开屏默认改为 3D「时空手稿」倒 8 / ∞ 莫比乌斯纸带（横向双纽线单侧闭合厚体 + 半周扭转 + 俯视桌面透视 + 羊皮纸 / 香槟金质感 + 沿带面手写公式微刻痕与双侧烫金刃线，主题同步派生明暗色板与接触投影）；两道细长锥形熔铸光刃自上下迎面相行，于中点聚能交汇后横向展开融于环体；外观 App「皮肤与桌面」新增「开屏核心视觉」可切回方舟反应堆，下次启动生效，支持减少动态效果静态首帧与点击 / Esc / Enter / Space 跳过。'},
-  {tag:'修复',text:'音乐外圈圆环播放时只由 Web Audio 真实音频频率驱动，未播放立即停 rAF 并冻结当前 72 点轮廓，不再以合成正弦波伪装待机波动或衰减呼吸；恢复播放从冻结数组平滑续接，跨域曲目无分析器时显示「HOLD · 音源频谱不可读」与「-- Hz」，不伪造频谱。'}
+  {tag:'修复',text:'音乐外圈圆环播放时只由 Web Audio 真实音频频率驱动，未播放立即停 rAF 并冻结当前 72 点轮廓，不再以合成正弦波伪装待机波动或衰减呼吸；恢复播放从冻结数组平滑续接，跨域曲目无分析器时显示「HOLD · 音源频谱不可读」与「-- Hz」，不伪造频谱。'},
+  {tag:'修复',text:'桌面组件卡被粗线包裹：取消全局 .icon:focus-visible 2px 外描边对桌面组件卡的波及，改为键盘聚焦时仅显示内侧 1px 细线；自定义壁纸明暗自适应：自动识别玩家壁纸平均亮度并切换桌面裸图标 / 标签对比墨色，修复「黄金时代」配浅色壁纸时图标不可见；开屏莫比乌斯渲染器性能重构（顶点 / 刻痕 / 金线预计算、标量投影、无分配缓冲、批处理路径），逐帧耗时大幅下降并支持低端机自动降帧；启动链并行化（鉴权与存储并行、头像 / 全文索引移出关键路径、8 秒看门狗强制补绘桌面），增强各品牌手机冷启动流畅性与卡加载兜底。'}
 ]},
 { version:'v12.4', date:'2026-12-27', items:[
   {tag:'新增',text:'典藏档案桌面新增组件板：磨砂透明个人简介卡（封面图 + 圆形头像 + 名字 / 日期 / 简介 / 所在地，可编辑）、纪念日倒数（大号天数，点按在托尼生日 / 我的生日 / 圣诞节 / 新年 / 相识纪念日间切换，可增删改日期，按游戏内日期计算）、音乐播放卡（唱片随播放旋转，可播放 / 暂停并直达音乐 App）、外观卡与图片组件卡。'},
@@ -25686,12 +25691,30 @@ async function removeCustomFont(){
   toast('已移除自定义字体，恢复主题默认字体');
 }
 
+/* 自定义壁纸亮度识别：为桌面裸图标 / 标签自动匹配对比墨色（暗主题配浅壁纸、亮主题配深壁纸） */
+function detectWallpaperTone(src){
+  try{
+    const img=new Image();
+    img.onload=()=>{
+      const c=document.createElement('canvas');c.width=c.height=24;
+      const g=c.getContext('2d',{willReadFrequently:true});if(!g)return;
+      g.drawImage(img,0,0,24,24);
+      const d=g.getImageData(0,0,24,24).data;let sum=0,w=0;
+      for(let i=0;i<d.length;i+=4){const a=d[i+3]/255;if(a<0.2)continue;
+        sum+=(0.2126*d[i]+0.7152*d[i+1]+0.0722*d[i+2])*a;w+=a;}
+      const lum=w?sum/w:128;
+      document.body.dataset.wallTone=lum>=140?'light':'dark';
+    };
+    img.onerror=()=>document.body.removeAttribute('data-wall-tone');
+    img.src=src;
+  }catch(e){document.body.removeAttribute('data-wall-tone');}
+}
 /* 应用自定义壁纸（覆盖 .wall 的 background） */
 async function applyCustomWallpaper(){
   const data=await AssetUtil.loadAsset('wallpaper');
   const el=document.querySelector('#home .wall');if(!el)return;
-  if(data)el.style.background=`url("${data}") center/cover no-repeat`;
-  else el.style.background='';   // 回落到主题变量
+  if(data){el.style.background=`url("${data}") center/cover no-repeat`;detectWallpaperTone(data);}
+  else {el.style.background='';document.body.removeAttribute('data-wall-tone');}   // 回落到主题变量
 }
 
 /* 自动识别页面中的联系人名字并挂载自定义头像 */
@@ -48232,10 +48255,13 @@ function bootReactorIntro(done) {
   const status = $('#biStatus');
   document.body.classList.add('booting');
 
-  /* 莫比乌斯开屏：两道熔铸光刃上下迎面相行，于中点交汇后融为 176px 3D 丝滑环；减少动态效果时仅渲染静态首帧 */
+  /* v13.1：低端机（≤4 核 / ≤3GB 内存）开屏只渲染静态成环首帧，把 CPU 留给启动链；
+     中高端机保留完整光刃融合动画，渲染器自带逐帧耗时自适应降帧。 */
+  const lowPower = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
+    || (navigator.deviceMemory && navigator.deviceMemory <= 3);
   if (bootCore === 'mobius') {
     const cv = $('#biMobius');
-    if (cv) StarkMobius.start(cv, 176, 1, reduced, 'auto', { converge: true, meetAt: 1.02, morphDur: 0.56 });
+    if (cv) StarkMobius.start(cv, 176, 1, reduced || lowPower, 'auto', { converge: !(reduced || lowPower), meetAt: 1.02, morphDur: 0.56 });
   }
 
   setTimeout(() => {
@@ -48259,11 +48285,13 @@ function bootReactorIntro(done) {
   poll();
 }
 
-/* ===== v13.0 · 3D「时空手稿」倒 8 / ∞ 莫比乌斯环（开屏 176 / 元旦弹窗 112 共用）
+/* ===== v13.1 · 3D「时空手稿」倒 8 / ∞ 莫比乌斯环（开屏 176 / 元旦弹窗 112 共用）
    横向 Gerono 双纽线单侧闭合厚体纸带 + 半周扭转 + 俯视桌面透视 + 羊皮纸/香槟金金属质感
-   + 沿带面排布的手写公式微刻痕 + 双侧烫金刃线；两道熔铸光刃上下迎面相行、中点交汇融于环体。 */
+   + 沿带面排布的手写公式微刻痕 + 双侧烫金刃线；两道熔铸光刃上下迎面相行、中点交汇融于环体。
+   v13.1 性能重构：顶点/法线/刻痕/金线全部预计算；逐帧纯标量投影 + 无分配对象池 + 色彩缓存
+   + 单路径批处理金线与刻痕 + 取消逐面 stroke（微扩张消除接缝），每帧渲染开销下降一个数量级。 */
 const StarkMobius = (() => {
-  const S = 112, DPR = 2, U = 192, V = 14, TH = 0.95, du = Math.PI * 2 / U, EV = 0.0015, EP = 0.01;
+  const S = 112, DPR = 2, U = 96, V = 8, TH = 0.95, du = Math.PI * 2 / U, EV = 0.0015, EP = 0.01;
   const AX = 43.5, AZ = 28.5, AY = 4.2, AW = 6.6, FOCAL = 205;
   const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
   const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
@@ -48310,8 +48338,8 @@ const StarkMobius = (() => {
   const basis = (u) => {
     const p = C(u), pp = C(u + EV), pm = C(u - EV);
     const T = norm([pp[0] - pm[0], pp[1] - pm[1], pp[2] - pm[2]]);
-    const h = norm(cross([0, 1, 0], T));         // 水平面内、垂直于切线的宽向量基准
-    const b = norm(cross(T, h));                 // 与桌面法向相近的正交基准
+    const h = norm(cross([0, 1, 0], T));
+    const b = norm(cross(T, h));
     /* 单侧半周扭转：θ(2π)=θ(0)，但 W 反向 —— 严格闭合的莫比乌斯带 */
     const th = Math.PI - u / 2 - (Math.PI / 2) * Math.sin(u / 2);
     const ct = Math.cos(th), st = Math.sin(th);
@@ -48369,6 +48397,40 @@ const StarkMobius = (() => {
       pushQuad(ids, side > 0 ? f.W : [-f.W[0], -f.W[1], -f.W[2]], u, side * 1.6);
     }
   }
+  /* 预计算：双侧金线 3D 顶点与刻痕 3D 线段（避免逐帧调用 basis() 的三角函数开销） */
+  const bCache = new Array(U + 1);
+  for (let i = 0; i <= U; i++) bCache[i] = basis(i * du);
+  const edge3D = [[], []];
+  for (let i = 0; i <= U; i++) {
+    const f = bCache[i];
+    edge3D[0].push(P(f, -f.a, 0));
+    edge3D[1].push(P(f, f.a, 0));
+  }
+  const etch3D = [];
+  {
+    const count = 22;
+    for (let k = 0; k < count; k++) {
+      const u = (k + 0.35) * Math.PI * 2 / count, f = basis(u);
+      for (let g = 0; g < 3; g++) {
+        const u0 = u + (g - 1) * 0.036, ff = basis(u0);
+        const v0 = f.a * (-0.52 + ((k * 7 + g * 3) % 5) * 0.22);
+        etch3D.push([P(ff, v0, 1), P(basis(u0 + 0.026), v0 + f.a * (g % 2 ? 0.26 : -0.24), 1)]);
+      }
+      if (k % 3 === 0) {
+        const ff = basis(u + 0.04);
+        etch3D.push([P(ff, -f.a * 0.42, 1), P(basis(u + 0.055), f.a * 0.42, 1)]);
+      }
+    }
+  }
+  /* 逐帧复用的无分配缓冲 */
+  const zBuf = new Float32Array(F), pxBuf = new Float32Array(F * 4), pyBuf = new Float32Array(F * 4);
+  const colBuf = new Array(F), order = new Int32Array(F), colCache = new Map();
+  const colorOf = (r, g, b) => {
+    const key = ((r & 252) << 12) | ((g & 252) << 4) | ((b & 252) >> 4);
+    let s = colCache.get(key);
+    if (!s) { s = `rgb(${r},${g},${b})`; colCache.set(key, s); }
+    return s;
+  };
   let pal = null, raf = 0, state = null, vis = null;
   function refreshPalette(){
     const cs = getComputedStyle(document.documentElement);
@@ -48383,14 +48445,12 @@ const StarkMobius = (() => {
     const [H, S] = rgbToHsl(accent);
     let body, shadow, rim, spec, etch;
     if (isLight) {
-      /* 晨雾白：参考图同款温润羊皮纸 / 香槟金纸带，青蓝仅作暗面微染以呼应系统色 */
       body = mix([240, 234, 214], gold, 0.10);
       shadow = mix([128, 124, 106], accent, 0.14);
       rim = mix([255, 250, 236], gold, 0.22);
       spec = [255, 253, 245];
       etch = mix([88, 76, 58], accent, 0.08);
     } else {
-      /* 深色弹窗：冷调香槟钛金纸带 + 青蓝暗部，保留同一手稿气质且自带微光 */
       body = mix(hslToRgb(H, clamp(S * 1.5, 48, 88), 54), gold, 0.36);
       shadow = mix(hslToRgb(H + 10, clamp(S * 1.2, 40, 78), 23), [16, 26, 40], 0.42);
       rim = mix([255, 240, 202], gold, 0.35);
@@ -48459,8 +48519,8 @@ const StarkMobius = (() => {
       g.addColorStop(1, rgba(p.accent, 0));
       st.ctx.fillStyle = g; st.ctx.beginPath(); st.ctx.arc(h0, h0, r, 0, Math.PI * 2); st.ctx.fill();
     } else {
-      const k = clamp(dt / (mdur * 0.8), 0, 1), a = Math.pow(1 - k, 2) * amp;
-      const r = 8 + 24 * (1 - Math.pow(1 - k, 2));
+      const k = clamp(dt / (mdur * 0.8), 0, 1), a = (1 - k) * (1 - k) * amp;
+      const r = 8 + 24 * (1 - (1 - k) * (1 - k));
       const g = st.ctx.createRadialGradient(h0, h0, 0, h0, h0, r);
       g.addColorStop(0, rgba(p.spec, 0.85 * a));
       g.addColorStop(0.25, rgba(p.gold, 0.42 * a));
@@ -48475,16 +48535,20 @@ const StarkMobius = (() => {
   function render(st, t){
     const ctx = st.ctx, h0 = S / 2, p = pal || refreshPalette();
     const sc = st.once ? 1 : 0.90 + 0.10 * Math.min(1, t / 0.45);
-    const alpha = 0.90 + 0.035 * Math.sin(2 * Math.PI * t / 10); // 俯视仰角 ~51.5°
-    const beta = 0.065 * Math.sin(2 * Math.PI * t / 9);          // 轻微水平摆动
+    const alpha = 0.90 + 0.035 * Math.sin(2 * Math.PI * t / 10);
+    const beta = 0.065 * Math.sin(2 * Math.PI * t / 9);
     const ca = Math.cos(alpha), sa = Math.sin(alpha), cb = Math.cos(beta), sb = Math.sin(beta);
-    /* 世界 → 相机：先绕竖直 Y 轴微摆，再按仰角俯视，最后做柔和透视缩放 */
-    const view = (q) => {
-      const x1 = q[0] * cb + q[2] * sb, z1 = -q[0] * sb + q[2] * cb, y1 = q[1];
-      return [x1, y1 * ca + z1 * sa, -y1 * sa + z1 * ca];
+    /* 预合并的相机旋转矩阵（世界 → 屏幕系：x 右、y 上、z 朝向观者） */
+    const m00 = cb, m01 = 0, m02 = sb;
+    const m10 = -sa * sb, m11 = ca, m12 = sa * cb;
+    const m20 = ca * sb, m21 = -sa, m22 = ca * cb;
+    const k0 = sc * FOCAL;
+    const prj = (x, y, z, out, o) => {
+      const vx = m00 * x + m02 * z, vy = m10 * x + m11 * y + m12 * z, vz = m20 * x + m21 * y + m22 * z;
+      const k = k0 / (FOCAL + vz);
+      out[o] = h0 + vx * k; out[o + 1] = h0 - vy * k; out[o + 2] = vz; out[o + 3] = k;
     };
-    const kf = (dep) => sc * FOCAL / (FOCAL + dep);
-    const proj = (q) => { const v = view(q), k = kf(v[2]); return [h0 + v[0] * k, h0 - v[1] * k, v[2], k]; };
+    const tmp = [0, 0, 0, 0];
     ctx.clearRect(0, 0, S, S);
     ctx.setTransform(DPR * (st.out / S), 0, 0, DPR * (st.out / S), 0, 0);
     const cvg = !!st.converge, meet = st.meetAt || 1.02, mdur = st.morphDur || 0.56;
@@ -48498,7 +48562,7 @@ const StarkMobius = (() => {
     if (ringAlpha <= 0.002) { if (cvg) drawMergeFlash(st, t); return; }
     ctx.save(); ctx.globalAlpha = ringAlpha;
 
-    /* 桌面接触投影：低角度俯视下偏下的柔和大椭圆，呼应参考图纸带投影 */
+    /* 桌面接触投影 */
     {
       const sz = Math.min(1, st.out / 160), a0 = (p.isLight ? 0.17 : 0.36) * sz;
       const ex = h0, ey = h0 + 21 * sc, rx = 44 * sc * sz * mx, ry = 9 * sc * sz;
@@ -48509,95 +48573,128 @@ const StarkMobius = (() => {
       ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill(); ctx.restore();
     }
 
-    const phase = 1.25 * t, faces = [];
+    const phase = 1.25 * t, pBody = p.body, pShadow = p.shadow, pRim = p.rim, pSpec = p.spec, pGold = p.gold;
+    const isLight = p.isLight, specMul = isLight ? 0.24 : 0.42, bevelMul = isLight ? 0.50 : 0.62;
+    const pulseMul = isLight ? 0.045 : 0.16, cap = isLight ? 252 : 255;
+    let nFaces = 0;
     for (let i = 0; i < F; i++) {
       const o = i * 12;
-      const A = proj([fp[o], fp[o + 1], fp[o + 2]]), B = proj([fp[o + 3], fp[o + 4], fp[o + 5]]);
-      const Cq = proj([fp[o + 6], fp[o + 7], fp[o + 8]]), D = proj([fp[o + 9], fp[o + 10], fp[o + 11]]);
-      const z = (A[2] + B[2] + Cq[2] + D[2]) * 0.25;
-      const cx0 = sx((A[0] + B[0] + Cq[0] + D[0]) * 0.25), cy0 = sy((A[1] + B[1] + Cq[1] + D[1]) * 0.25);
-      /* 视空间 z 指向场景深处；转为屏幕系（z 朝向观者）后统一做剔除与光照 */
-      const no = i * 3;
-      const nv = [cb * fn[no] + sb * fn[no + 2],
-                  ca * fn[no + 1] + sa * (-sb * fn[no] + cb * fn[no + 2]),
-                  -sa * fn[no + 1] + ca * (-sb * fn[no] + cb * fn[no + 2])];
-      const n = [nv[0], nv[1], -nv[2]];
-      const Vv = norm([h0 - cx0, cy0 - h0, FOCAL + z]);
-      if (dot(n, Vv) <= 0) continue;
-      const pts = [[sx(A[0]), sy(A[1])], [sx(B[0]), sy(B[1])], [sx(Cq[0]), sy(Cq[1])], [sx(D[0]), sy(D[1])]];
-      const u = fu[i], vN = fb[i], isEdge = Math.abs(vN) > 1.2, av = clamp(Math.abs(vN), 0, 1);
-      /* 纸带柔和横向卷曲 + 倒角边缘 + 极细中缝压痕 */
+      prj(fp[o], fp[o + 1], fp[o + 2], tmp, 0);
+      prj(fp[o + 3], fp[o + 4], fp[o + 5], tmp, 4);
+      prj(fp[o + 6], fp[o + 7], fp[o + 8], tmp, 8);
+      prj(fp[o + 9], fp[o + 10], fp[o + 11], tmp, 12);
+      const z = (tmp[2] + tmp[6] + tmp[10] + tmp[14]) * 0.25;
+      const x0 = sx(tmp[0]), y0 = sy(tmp[1]), x1 = sx(tmp[4]), y1 = sy(tmp[5]);
+      const x2 = sx(tmp[8]), y2 = sy(tmp[9]), x3 = sx(tmp[12]), y3 = sy(tmp[13]);
+      const cx0 = (x0 + x1 + x2 + x3) * 0.25, cy0 = (y0 + y1 + y2 + y3) * 0.25;
+      const no = i * 3, nx0 = fn[no], ny0 = fn[no + 1], nz0 = fn[no + 2];
+      const nx = m00 * nx0 + m02 * nz0;
+      const ny = m10 * nx0 + m11 * ny0 + m12 * nz0;
+      const nz = m20 * nx0 + m21 * ny0 + m22 * nz0;
+      const vvx = h0 - cx0, vvy = cy0 - h0, vvz = FOCAL + z;
+      const vl = Math.sqrt(vvx * vvx + vvy * vvy + vvz * vvz) || 1;
+      const Vx = vvx / vl, Vy = vvy / vl, Vz = vvz / vl;
+      const ndv = nx * Vx + ny * Vy + nz * Vz;
+      if (ndv <= 0) continue;
+      const vN = fb[i], av = vN < 0 ? -vN : vN, isEdge = av > 1.2;
+      const avc = av > 1 ? 1 : av;
       const roll = 0.5 + 0.5 * Math.cos(vN * 2.1 - 0.4);
-      const bevel = Math.pow(av, 9), crease = Math.exp(-(vN * vN) / 0.015);
-      const H1 = norm([L1[0] + Vv[0], L1[1] + Vv[1], L1[2] + Vv[2]]);
-      const H2 = norm([L2[0] + Vv[0], L2[1] + Vv[1], L2[2] + Vv[2]]);
-      const wrap = clamp((dot(n, L1) + 0.58) / 1.58 + 0.12 * Math.max(0, dot(n, L2)), 0, 1);
-      const spec1 = Math.pow(Math.max(0, dot(n, H1)), 20) * (p.isLight ? 0.24 : 0.42);
-      const spec2 = Math.pow(Math.max(0, dot(n, H2)), 9) * 0.20;
-      const fres = Math.pow(1 - Math.max(0, dot(n, Vv)), 3);
-      /* 交叉区下穿 strands 压暗，强化上下层叠与纸带立体感 */
-      const crossAO = Math.exp(-(cx0 * cx0 / 90 + cy0 * cy0 / 90)) * (Math.cos(u) > 0.35 ? 1 : 0);
+      const bevel = Math.pow(avc, 9), crease = Math.exp(-(vN * vN) / 0.015);
+      const hx1 = L1[0] + Vx, hy1 = L1[1] + Vy, hz1 = L1[2] + Vz;
+      const hl1 = Math.sqrt(hx1 * hx1 + hy1 * hy1 + hz1 * hz1) || 1;
+      const hx2 = L2[0] + Vx, hy2 = L2[1] + Vy, hz2 = L2[2] + Vz;
+      const hl2 = Math.sqrt(hx2 * hx2 + hy2 * hy2 + hz2 * hz2) || 1;
+      const ndh1 = Math.max(0, (nx * hx1 + ny * hy1 + nz * hz1) / hl1);
+      const ndh2 = Math.max(0, (nx * hx2 + ny * hy2 + nz * hz2) / hl2);
+      const s1 = Math.pow(ndh1, 20) * specMul, s2 = ndh2 * ndh2 * ndh2 * ndh2 * ndh2 * ndh2 * ndh2 * ndh2 * ndh2 * 0.20;
+      const fres0 = 1 - ndv, fres = fres0 * fres0 * fres0;
+      const wrap = clamp((nx * L1[0] + ny * L1[1] + nz * L1[2] + 0.58) / 1.58 + 0.12 * Math.max(0, nx * L2[0] + ny * L2[1] + nz * L2[2]), 0, 1);
+      const u = fu[i], co = Math.cos(u);
+      const crossAO = co > 0.35 ? Math.exp(-(cx0 * cx0 / 90 + cy0 * cy0 / 90)) : 0;
       const ao = (0.70 + 0.30 * clamp((26 - z) / 48, 0, 1)) * (1 - 0.14 * crease) * (1 - 0.22 * crossAO);
-      const pulse = Math.exp(-Math.pow(Math.sin((u - phase) / 2), 2) * 30) * (p.isLight ? 0.045 : 0.16);
-      let base = mix(p.shadow, p.body, wrap * (0.86 + 0.14 * roll));
-      base = mix(base, p.rim, bevel * (p.isLight ? 0.50 : 0.62) + fres * 0.24);
-      if (isEdge) base = mix(base, p.rim, 0.62);
-      const col = [0, 1, 2].map(ch => clamp(
-        base[ch] * ao + p.spec[ch] * spec1 + p.gold[ch] * spec2 * 0.55
-        + (isEdge ? p.gold[ch] * 0.10 : 0) + p.spec[ch] * pulse, 0, p.isLight ? 252 : 255) | 0);
-      faces.push({ z, pts, i, col: `rgb(${col[0]},${col[1]},${col[2]})` });
+      const sp = Math.sin((u - phase) / 2), pulse = Math.exp(-sp * sp * 30) * pulseMul;
+      const wm = wrap * (0.86 + 0.14 * roll), bm = bevel * bevelMul + fres * 0.24;
+      const rimAmt = isEdge ? bm + (0.62 - bm) * 0.62 : bm;
+      const edgeGold = isEdge ? 0.10 : 0;
+      const er = pRim[0] * rimAmt, eg = pRim[1] * rimAmt, eb = pRim[2] * rimAmt;
+      const baseR = pShadow[0] + (pBody[0] - pShadow[0]) * wm;
+      const baseG = pShadow[1] + (pBody[1] - pShadow[1]) * wm;
+      const baseB = pShadow[2] + (pBody[2] - pShadow[2]) * wm;
+      const br = baseR + (er - baseR) * rimAmt;
+      const bg = baseG + (eg - baseG) * rimAmt;
+      const bb = baseB + (eb - baseB) * rimAmt;
+      const r = clamp(br * ao + pSpec[0] * s1 + pGold[0] * s2 * 0.55 + pGold[0] * edgeGold + pSpec[0] * pulse, 0, cap) | 0;
+      const g = clamp(bg * ao + pSpec[1] * s1 + pGold[1] * s2 * 0.55 + pGold[1] * edgeGold + pSpec[1] * pulse, 0, cap) | 0;
+      const b = clamp(bb * ao + pSpec[2] * s1 + pGold[2] * s2 * 0.55 + pGold[2] * edgeGold + pSpec[2] * pulse, 0, cap) | 0;
+      const pi = i * 4, expand = 0.06;
+      pxBuf[pi] = x0 + (x0 - cx0) * expand; pyBuf[pi] = y0 + (y0 - cy0) * expand;
+      pxBuf[pi + 1] = x1 + (x1 - cx0) * expand; pyBuf[pi + 1] = y1 + (y1 - cy0) * expand;
+      pxBuf[pi + 2] = x2 + (x2 - cx0) * expand; pyBuf[pi + 2] = y2 + (y2 - cy0) * expand;
+      pxBuf[pi + 3] = x3 + (x3 - cx0) * expand; pyBuf[pi + 3] = y3 + (y3 - cy0) * expand;
+      zBuf[i] = z; colBuf[i] = colorOf(r, g, b); order[nFaces++] = i;
     }
-    faces.sort((a, b) => a.z - b.z);
-    ctx.lineWidth = 0.45; ctx.lineJoin = 'round';
-    for (const q of faces) {
-      ctx.fillStyle = ctx.strokeStyle = q.col;
-      ctx.beginPath(); ctx.moveTo(q.pts[0][0], q.pts[0][1]);
-      for (let m = 1; m < 4; m++) ctx.lineTo(q.pts[m][0], q.pts[m][1]);
-      ctx.closePath(); ctx.fill(); ctx.stroke();
+    const sub = order.subarray(0, nFaces);
+    sub.sort((a, b) => zBuf[a] - zBuf[b]);
+    for (let q = 0; q < nFaces; q++) {
+      const i = sub[q], pi = i * 4;
+      ctx.fillStyle = colBuf[i];
+      ctx.beginPath();
+      ctx.moveTo(pxBuf[pi], pyBuf[pi]);
+      ctx.lineTo(pxBuf[pi + 1], pyBuf[pi + 1]);
+      ctx.lineTo(pxBuf[pi + 2], pyBuf[pi + 2]);
+      ctx.lineTo(pxBuf[pi + 3], pyBuf[pi + 3]);
+      ctx.closePath(); ctx.fill();
     }
-    /* 手写公式微刻痕：沿纸带参数面绘制细小符号笔画，透视跟随带面，深浅双主题自适应 */
+    /* 手写公式微刻痕：按远近分两档透明度批处理为 2 条路径 */
     {
       const count = st.out >= 150 ? 22 : 13;
+      const stride = Math.round(22 / count);
       ctx.save();
-      ctx.strokeStyle = rgba(p.etch, p.isLight ? 0.44 : 0.46);
       ctx.lineWidth = st.out >= 150 ? 0.52 : 0.42;
       ctx.lineCap = 'round';
-      for (let k = 0; k < count; k++) {
-        const u = (k + 0.35) * Math.PI * 2 / count;
-        const f = basis(u);
-        const z = view(f.p)[2];
-        if (z > 18) continue; /* 远侧极小区域省略，避免糊成噪点 */
-        const a = clamp((24 - z) / 40, 0.25, 1) * (p.isLight ? 0.85 : 0.95);
-        ctx.globalAlpha = ringAlpha * a;
-        /* 每组 3~4 笔模拟手写积分 / 括号 / 分式 */
-        for (let g = 0; g < 3; g++) {
-          const u0 = u + (g - 1) * 0.036, ff = basis(u0);
-          const v0 = f.a * (-0.52 + ((k * 7 + g * 3) % 5) * 0.22);
-          const p0 = proj(P(ff, v0, 1)), p1 = proj(P(basis(u0 + 0.026), v0 + f.a * (g % 2 ? 0.26 : -0.24), 1));
-          ctx.beginPath(); ctx.moveTo(sx(p0[0]), sy(p0[1]));
-          ctx.lineTo(sx(p1[0]), sy(p1[1])); ctx.stroke();
+      const etchCol = rgba(p.etch, p.isLight ? 0.44 : 0.46);
+      for (let bucket = 0; bucket < 2; bucket++) {
+        ctx.strokeStyle = etchCol;
+        ctx.globalAlpha = ringAlpha * (bucket ? (p.isLight ? 0.85 : 0.95) : (p.isLight ? 0.45 : 0.50));
+        ctx.beginPath();
+        for (let k = 0; k < 22; k += stride) {
+          const idx = k * 4; /* 每组 3 笔 + 每 3 组 1 笔 ≈ 4 条 */
+          for (let g = 0; g < 4; g++) {
+            const seg = etch3D[idx + g];
+            if (!seg) continue;
+            prj(seg[0][0], seg[0][1], seg[0][2], tmp, 0);
+            prj(seg[1][0], seg[1][1], seg[1][2], tmp, 4);
+            const z = (tmp[2] + tmp[6]) * 0.5;
+            if ((z > 18 ? 0 : 1) !== (bucket ? 1 : 0)) continue;
+            ctx.moveTo(sx(tmp[0]), sy(tmp[1])); ctx.lineTo(sx(tmp[4]), sy(tmp[5]));
+          }
         }
-        if (k % 3 === 0) {
-          const ff = basis(u + 0.04);
-          const q0 = proj(P(ff, -f.a * 0.42, 1)), q1 = proj(P(basis(u + 0.055), f.a * 0.42, 1));
-          ctx.beginPath(); ctx.moveTo(sx(q0[0]), sy(q0[1]));
-          ctx.lineTo(sx(q1[0]), sy(q1[1])); ctx.stroke();
-        }
+        ctx.stroke();
       }
       ctx.restore();
     }
-    /* 双侧烫金刃线：沿纸带两条单侧边界，深度调制明暗 */
+    /* 双侧烫金刃线：按深度分 4 档透明度批处理，384 次 stroke 降为 8 次 */
     ctx.save();
-    if (!p.isLight) ctx.globalCompositeOperation = 'lighter';
+    if (!isLight) ctx.globalCompositeOperation = 'lighter';
     ctx.lineWidth = st.out >= 150 ? 0.70 : 0.55;
-    for (const side of [-1, 1]) {
-      for (let i = 0; i < U; i++) {
-        const f0 = basis(i * du), f1 = basis((i + 1) * du);
-        const q0 = proj(P(f0, side * f0.a, 0)), q1 = proj(P(f1, side * f1.a, 0));
-        const z = (q0[2] + q1[2]) * 0.5;
-        const a = (p.isLight ? 0.34 : 0.56) * clamp((30 - z) / 44, 0.08, 1);
-        ctx.strokeStyle = rgba(p.isLight ? p.gold : p.rim, a);
-        ctx.beginPath(); ctx.moveTo(sx(q0[0]), sy(q0[1])); ctx.lineTo(sx(q1[0]), sy(q1[1])); ctx.stroke();
+    const edgeCol = rgba(isLight ? pGold : pRim, 1);
+    const baseA = isLight ? 0.34 : 0.56;
+    for (let side = 0; side < 2; side++) {
+      const ep = edge3D[side];
+      for (let b = 0; b < 4; b++) {
+        ctx.strokeStyle = edgeCol;
+        ctx.globalAlpha = ringAlpha * baseA * (0.22 + 0.78 * b / 3);
+        ctx.beginPath();
+        for (let i = 0; i < U; i++) {
+          prj(ep[i][0], ep[i][1], ep[i][2], tmp, 0);
+          prj(ep[i + 1][0], ep[i + 1][1], ep[i + 1][2], tmp, 4);
+          const z = (tmp[2] + tmp[6]) * 0.5;
+          const a = clamp((30 - z) / 44, 0.08, 1);
+          const qb = Math.min(3, Math.floor(a * 4));
+          if (qb !== b) continue;
+          ctx.moveTo(sx(tmp[0]), sy(tmp[1])); ctx.lineTo(sx(tmp[4]), sy(tmp[5]));
+        }
+        ctx.stroke();
       }
     }
     ctx.restore();
@@ -48607,10 +48704,13 @@ const StarkMobius = (() => {
   function frame(now){
     raf = 0;
     if (!state || !state.cv.isConnected || document.hidden) return;
-    if (now - state.last < 33) { raf = requestAnimationFrame(frame); return; }
+    if (now - state.last < (state.slow ? 48 : 24)) { raf = requestAnimationFrame(frame); return; }
     const dt = state.last ? Math.min(0.05, (now - state.last) / 1000) : 0.016;
     state.last = now; state.t += dt * state.sp;
+    const t0 = performance.now();
     render(state, state.t);
+    /* 低端机 / 高负载时自动降到约 20fps，避免动画抢占启动与交互主线程 */
+    state.slow = performance.now() - t0 > 14;
     raf = requestAnimationFrame(frame);
   }
   function stop(){
@@ -48921,28 +49021,32 @@ async function checkAuthGate(onSuccess) {
     return;
   }
 
-  // v10.6：iOS Safari 在弱网/后台恢复时 fetch 可能永久 pending 且不 reject，
-  // 导致整个启动链卡死、开屏永不消失。用 AbortController 加硬性超时（8s）。
-  let authAborted = false;
+  // v13.1：国产手机 WebView / 弱网下 fetch 可能永久 pending 且不响应 abort；
+  // 用 AbortController + Promise.race 双保险，并把等待压到 2.2s，避免占用首屏关键路径。
   const ac = ('AbortController' in window) ? new AbortController() : null;
-  const authTimer = setTimeout(() => { authAborted = true; if (ac) { try { ac.abort(); } catch (_) {} } }, 8000);
+  let timer = 0;
+  const guard = new Promise(resolve => { timer = setTimeout(() => resolve(null), 2200); });
+  const req = fetch(AUTH_SERVER + '/api/login', {
+    method: 'POST',
+    headers: { 'Content-Type': 'application/json' },
+    body: JSON.stringify({ code, deviceId: devId }),
+    signal: ac ? ac.signal : undefined
+  }).then(r => r.json()).catch(() => null);
   try {
-    const res = await fetch(AUTH_SERVER + '/api/login', {
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ code, deviceId: devId }),
-      signal: ac ? ac.signal : undefined
-    });
-    clearTimeout(authTimer);
-    const d = await res.json();
-    if (d.ok) {
+    const d = await Promise.race([req, guard]);
+    clearTimeout(timer);
+    if (ac) { try { ac.abort(); } catch (_) {} }
+    if (d && d.ok) {
       onSuccess && onSuccess();
-    } else {
+    } else if (d && d.msg) {
       showLoginModal(onSuccess, d.msg, d.code === 'DEVICE_LIMIT');
+    } else {
+      // 弱网/离线/超时：本地有码则允许进入，绝不阻塞启动链
+      onSuccess && onSuccess();
     }
   } catch (err) {
-    clearTimeout(authTimer);
-    // 弱网/离线/超时：本地有码则允许进入，绝不阻塞启动链
+    clearTimeout(timer);
+    if (ac) { try { ac.abort(); } catch (_) {} }
     onSuccess && onSuccess();
   }
 }
@@ -49053,10 +49157,16 @@ function showLoginModal(onSuccess, errorMsg = '', isDeviceLimit = false) {
   // v10.6：给关键 await 加硬超时。iOS Safari 上 IndexedDB / 头像解码偶发不回调，
   // 会永久阻塞启动链、让开屏动画一直停留；超时后按「已尽力」继续向下走。
   const bootTimeout=(ms)=>new Promise(r=>setTimeout(r,ms));
+  /* v13.1：存储预热与鉴权并行发起（原有 8s 鉴权 + 8s 存储串行最长 16s），
+     头像预加载与全文索引移出首屏关键路径，显著缩短各品牌手机冷启动时间。 */
+  const storageReady = Promise.race([
+    Promise.resolve().then(()=>store.initStorage()).catch(e=>console.warn('[boot] storage:',e)),
+    bootTimeout(3500)
+  ]);
   checkAuthGate(async () => {
    try {
     // 核心修复：必须先等待 IndexedDB 中的全量历史（store_full_history & store_state）预热加载完毕，绝不用 localStorage 的残缺旧数据覆盖！
-   await Promise.race([store.initStorage(), bootTimeout(8000)]);
+   await storageReady;
 // ★ 启动完整性自检：发现未确认的大键立即弹警告
 setTimeout(() => {
   if (store._unconfirmed && store._unconfirmed.size > 0) {
@@ -49083,7 +49193,11 @@ setTimeout(() => {
     }
   }
 }, 2000);
-    await Promise.race([AssetUtil.preloadAvatars(), bootTimeout(8000)]); // v10.6：加超时兜底，头像预加载卡住也不能困住开屏
+    /* v13.1：头像预加载不阻塞首屏（后台限 2s，按需懒加载补齐），杜绝 IndexedDB 解码卡死开屏 */
+    Promise.race([
+      Promise.resolve().then(()=>AssetUtil.preloadAvatars()).catch(()=>{}),
+      bootTimeout(2000)
+    ]);
     // 只有验证通过且大容量存储同步完成后，才开始执行原有系统的初始化
     const ap = store.get('appearance', {});
         // 未设定外观预设时，严格默认「晨雾白 (mist)」色系，若历史有暗色模式标记才走石墨夜
@@ -49133,6 +49247,7 @@ setTimeout(() => {
     SFX.on = store.get('sfxOn', true);
     applyAppearance();
     try { applyBootIntroMode(); } catch (e) {}
+    try { renderGrid(); } catch (e) { console.warn('[boot] early renderGrid:', e); } /* 先绘桌面，绝不出现空白壁纸页 */
     applyWlStoryFs();   /* v12.1 世界线剧情字号：恢复上次选择 / 默认跟随全局 */
     /* v12.0 桌面版本徽标：与 APP_VERSION 常量保持同步 */
     try{const _vc=document.getElementById('deskVerChip');if(_vc)_vc.textContent='STARK OS · '+APP_VERSION.current;}catch(e){}
@@ -49149,11 +49264,12 @@ setTimeout(() => {
     JarvisHUD.init();
     TonyStatus.refresh();
     EnvLog.init();
-    FT.init().then(() => ftIndexAll());
-    
+    /* 全文索引放到开屏收尾后的空闲时段，避免大存档在低端机上阻塞首帧 */
+    Promise.resolve().then(()=>FT.init()).then(()=>setTimeout(()=>{try{ftIndexAll();}catch(e){}},1200)).catch(()=>{});
+
         const hasState = !!store.state();
     if(hasState){ seedContacts(); seedMails(); seedNews(); seedChats(); }
-    renderGrid();
+    try { renderGrid(); } catch (e) {} /* 种子数据落位后再刷新一次角标与组件，幂等 */
     applyCustomWallpaper();   // 启动即挂载自定义壁纸，无需先进 App
     Milestones.bootCheck();
     
@@ -51298,8 +51414,6 @@ body.theme-dark #home .grid-page,body[data-theme="graphite"] #home .grid-page{--
 body[data-theme="swiss"] #home .grid-page{--qb-ink:#141414;--qb-ink-deep:#000;--qb-muted:#8a8a8a;--qb-card:#fff;--qb-line:#e6e6e6;--qb-text:#141414;--qb-paper:#fafafa;
   --qb-lilac:#141414;--qb-lilac-soft:#f4f4f3;--qb-hair:#e6e6e6;--qb-shadow:none;--qb-glass:rgba(255,255,255,.86);--qb-glass-line:#e6e6e6;--qb-cover:linear-gradient(160deg,#f2f2f0 0%,#e2e2df 55%,#fafafa 100%)}
 body[data-theme="expo"] #home .grid-page{--qb-ink:#e6c987;--qb-ink-deep:#f3ead6;--qb-muted:rgba(239,230,210,.62);--qb-card:rgba(14,26,25,.72);--qb-line:rgba(201,162,94,.30);--qb-text:#efe6d2;--qb-paper:#0f1c1b;--qb-lilac:#c9a25e;--qb-lilac-soft:rgba(201,162,94,.16);--qb-hair:rgba(201,162,94,.22);--qb-shadow:0 14px 34px rgba(0,0,0,.35);--qb-glass:rgba(16,28,27,.66);--qb-glass-line:rgba(201,162,94,.30);--qb-cover:linear-gradient(160deg,#2c3128 0%,#1a211d 55%,#3a3324 100%)}
-  --qb-lilac:#c9a25e;--qb-lilac-soft:#f3ead6;--qb-hair:rgba(201,162,94,.22);--qb-shadow:0 2px 10px rgba(90,70,30,.06);--qb-glass:rgba(251,247,236,.84);--qb-glass-line:rgba(201,162,94,.35);--qb-cover:linear-gradient(160deg,#f3ead6 0%,#e6d7b4 55%,#fbf7ec 100%)}
-#home .grid-page{--qb-glass:rgba(255,253,248,.5);--qb-glass-line:rgba(255,255,255,.8);--qb-cover:linear-gradient(160deg,#efe9ef 0%,#dfd2df 55%,#f5f3ea 100%)}
 #home .grid-page .qb-cd .qb-cd-gift{display:inline-flex;align-items:center;gap:4px;font-family:var(--font-ui);font-size:9.5px;letter-spacing:.1em;color:var(--qb-lilac,var(--arch-lilac));margin:0 0 0 auto}
 #home .grid-page .qb-cd .qb-cd-gift b{font-weight:500;color:var(--qb-muted,var(--arch-muted))}
 /* ---------- 外观快捷组件：裸图标无边框 ---------- */
@@ -51923,6 +52037,35 @@ body[data-theme="swiss"] #home .grid-dots{--qb-ink-deep:#000}
 /* —— 窄屏（≤400px）：收紧页缘与列距，给 4 列更多可用宽度 —— */
 @media(max-width:400px){
   #home .grid-page{gap:clamp(10px,calc(var(--qb-row,76px)*0.18),14px) 6px!important;padding:0 12px 46px!important}
+}
+/* ===== v13.1 修复①：桌面组件卡被焦点粗轮廓包裹 =====
+   全局 .icon:focus-visible 的 2px 外轮廓 + 2px 偏移在移动端点按 / 开机焦点交接后
+   会变成一圈明显的粗线，与组件卡自身 1px 细边叠加。这里仅取消桌面组件的外描边，
+   改用卡片内侧 1px 柔和细线保留键盘可访问性。 */
+#home .grid-page .icon:focus,
+#home .grid-page .icon:focus-visible{outline:none!important;-webkit-tap-highlight-color:transparent}
+#home .grid-page .icon.qb-w:focus-visible,
+#home .grid-page .icon.qb-add:focus-visible{
+  box-shadow:inset 0 0 0 1px var(--qb-ink-deep,var(--arch-ink-deep))!important;
+}
+/* ===== v13.1 修复②：自定义壁纸明暗自适应，杜绝「黄金时代」下图标不可见 =====
+   暗色主题 + 玩家浅色壁纸时裸图标仍用浅奶油色，导致图标融进背景；由 JS 读取壁纸
+   平均亮度写入 body[data-wall-tone]，同步切换裸图标 / 标签的对比墨色。 */
+#home .grid-page{--qb-bare-ink:var(--qb-ink-deep,var(--arch-ink-deep));--qb-bare-shadow:transparent}
+body[data-wall-tone="light"] #home .grid-page{--qb-bare-ink:#2b353e;--qb-bare-shadow:#f7f5f0}
+body[data-wall-tone="dark"] #home .grid-page{--qb-bare-ink:#f7f2e6;--qb-bare-shadow:#10191d}
+body[data-wall-tone] #home .grid-page .icon:not(.qb-w):not(.qb-add) label,
+body[data-wall-tone] #home .grid-page .icon.qb-theme label{
+  color:var(--qb-bare-ink)!important;
+  text-shadow:0 1px 2px color-mix(in srgb,var(--qb-bare-shadow) 60%,transparent);
+}
+body[data-wall-tone] #home .grid-page .icon:not(.qb-w):not(.qb-add) svg{
+  color:var(--qb-bare-ink)!important;stroke:currentColor!important;
+  filter:drop-shadow(0 1px 2px color-mix(in srgb,var(--qb-bare-shadow) 55%,transparent));
+}
+body[data-wall-tone] #home .grid-page .icon.qb-add{
+  color:var(--qb-bare-ink)!important;
+  border-color:color-mix(in srgb,var(--qb-bare-ink) 28%,transparent)!important;
 }
 </style>
 <!-- ===== v12.5 玩家图片保真护盾：任何主题 / 任何组件都不得对玩家上传的图片二次调色 ===== -->
