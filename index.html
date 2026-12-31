@@ -589,6 +589,7 @@ input:checked+.slider:before{transform:translateX(20px);}
 .seg{display:flex;gap:5px;background:var(--panel2);padding:4px;border-radius:12px;margin:0 0 12px;overflow-x:auto;}
 .seg button{flex:1;padding:8px 10px;border:none;background:none;color:var(--muted);border-radius:9px;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;}
 .seg button.on{background:var(--panel);color:var(--text);box-shadow:0 2px 8px rgba(0,0,0,.3);}
+.srow .seg{margin:0;flex:0 0 auto;}
 .tag{display:inline-block;font-size:10px;padding:2px 8px;border-radius:8px;background:rgba(53,208,255,.14);color:var(--cyan);margin-left:6px;vertical-align:middle;}
 .tag.gold{background:rgba(245,185,66,.16);color:var(--gold);}
 .tag.red{background:rgba(226,54,54,.16);color:var(--red);}
@@ -868,6 +869,7 @@ body.theme-light{--tm-term-bg:#0b1620;--tm-term-line:#1d3547;--tm-term-ink:#c4ef
   font-family:var(--font-body);backdrop-filter:blur(8px);}
 body.theme-light .skinbar{background:rgba(255,255,255,.72);}
 .skinbar b{color:var(--cyan);font-weight:700;}
+.skinbar:focus-visible{outline:2px solid var(--so-m-accent);outline-offset:2px}
 .skinbar .ar{color:var(--gold);font-size:9px;}
 .skin-panel{position:absolute;top:176px;left:12px;right:12px;bottom:52px;z-index:25;overflow-y:auto;
   background:var(--panel);border:1px solid var(--cyan);border-radius:16px;padding:13px;
@@ -1511,6 +1513,46 @@ body.guide-open {
   animation: biIn 0.7s ease 1.55s forwards;
 }
 
+.bi-skip-hint{margin-top:4px;font-family:var(--font-mono);font-size:9px;letter-spacing:1.2px;
+  color:var(--bi-text-dim);opacity:0;text-align:center;animation:biIn .5s ease 1.8s forwards}
+
+/* ===== v12.9 默认开屏核心：3D 丝滑莫比乌斯环（与旧方舟反应堆严格互斥） ===== */
+.boot-intro .bi-mobius-wrap{display:none;position:relative;width:100%;height:100%;align-items:center;justify-content:center}
+.boot-intro[data-boot-core="mobius"] .bi-svg,
+.boot-intro[data-boot-core="mobius"] .bi-rays{display:none}
+.boot-intro[data-boot-core="mobius"] .bi-mobius-wrap{display:flex}
+.boot-intro[data-boot-core="mobius"] .bi-aura{
+  background:radial-gradient(circle,var(--bi-accent-glow) 0%,transparent 72%);
+  background:radial-gradient(circle,color-mix(in srgb,var(--bi-gold) 20%,transparent) 0%,color-mix(in srgb,var(--bi-accent) 14%,transparent) 38%,transparent 72%);
+}
+.bi-mobius-orbit{position:absolute;border-radius:50%;border:1px solid var(--bi-line);pointer-events:none}
+.bi-mobius-orbit.o1{inset:8%;animation:biOrbit 60s linear infinite}
+.bi-mobius-orbit.o2{inset:21%;opacity:.62;animation:biOrbit 84s linear infinite reverse}
+.bi-mobius-ticks{position:absolute;inset:3%;border-radius:50%;pointer-events:none;opacity:.75;
+  background:radial-gradient(circle at 50% 0,var(--bi-accent) 0 1.4px,transparent 1.6px),
+             radial-gradient(circle at 100% 50%,var(--bi-accent) 0 1.4px,transparent 1.6px),
+             radial-gradient(circle at 50% 100%,var(--bi-accent) 0 1.4px,transparent 1.6px),
+             radial-gradient(circle at 0 50%,var(--bi-accent) 0 1.4px,transparent 1.6px);
+  animation:biOrbit 60s linear infinite}
+@keyframes biOrbit{to{transform:rotate(360deg)}}
+.boot-intro .bi-mobius-wrap::before{content:'';position:absolute;left:28%;right:28%;bottom:12%;height:12%;border-radius:50%;pointer-events:none;
+  background:radial-gradient(ellipse 44% 12% at 50% 64%,color-mix(in srgb,var(--bi-text) 14%,transparent),transparent 72%);filter:blur(12px)}
+.bi-mobius-canvas{position:relative;width:176px;height:176px;display:block;
+  filter:drop-shadow(0 0 22px color-mix(in srgb,var(--bi-accent) 22%,transparent))}
+/* 入场由渲染器统一编排：上下两道熔铸光刃在中点交汇后融为 3D 莫比乌斯环，画布本身不做淡入遮挡 */
+/* 亮色主题：隐藏高光射线、轨道减为单圈发丝线、金属体加暖棕投影压边 */
+body.theme-light .boot-intro[data-boot-core="mobius"] .bi-rays{display:none}
+body.theme-light .boot-intro[data-boot-core="mobius"] .bi-aura{
+  background:radial-gradient(circle,color-mix(in srgb,var(--bi-gold) 12%,transparent) 0%,color-mix(in srgb,var(--bi-accent) 6%,transparent) 40%,transparent 72%);
+}
+body.theme-light .boot-intro[data-boot-core="mobius"] .bi-mobius-orbit.o2{display:none}
+body.theme-light .boot-intro[data-boot-core="mobius"] .bi-mobius-ticks{opacity:.5;
+  background:radial-gradient(circle at 50% 0,var(--bi-text) 0 1.4px,transparent 1.6px),
+             radial-gradient(circle at 100% 50%,var(--bi-text) 0 1.4px,transparent 1.6px),
+             radial-gradient(circle at 50% 100%,var(--bi-text) 0 1.4px,transparent 1.6px),
+             radial-gradient(circle at 0 50%,var(--bi-text) 0 1.4px,transparent 1.6px)}
+body.theme-light .boot-intro[data-boot-core="mobius"] .bi-mobius-canvas{filter:drop-shadow(0 10px 18px color-mix(in srgb,var(--bi-text) 18%,transparent))}
+
 /* 启动完成淡出 */
 .boot-intro.out {
   animation: biOut 0.65s cubic-bezier(0.4, 0, 0.2, 1) forwards;
@@ -1526,6 +1568,8 @@ body.guide-open {
 @media (prefers-reduced-motion: reduce) {
   .bi-svg .ar-ln, .bi-svg .ar-tri, .bi-line i { animation-duration: 0.01s; }
   .bi-svg .ar-rot, .bi-rays, .bi-aura, .bi-svg .ar-wave, .bi-svg .ar-core-wrap, .bi-svg .ar-halo { animation: none; }
+  .bi-mobius-orbit, .bi-mobius-ticks, .bi-mobius-canvas { animation: none !important; transform: none !important; opacity: 1 !important; }
+  .boot-intro.out { animation-duration: .08s !important; }
 }
 .up-area:hover{border-color:var(--cyan);}
 .up-area.has{border-style:solid;border-color:var(--cyan);padding:8px;}
@@ -3837,6 +3881,11 @@ body[data-theme="swiss"] #appBody .dt-start-cta.is-ready{outline-color:#ff0000}
 #appBody .th-word-custom .th-w-apply{min-height:36px;padding:0 10px;font-size:11px}
 #appBody .th-word-echo{font-size:10px;color:var(--muted);margin-top:6px;line-height:1.5}
 body[data-theme="swiss"] #appBody .th-word-panel,body[data-theme="swiss"] #appBody .th-word-chip{border-radius:0}
+/* v12.9：流式打字输出光标（小剧场 / 约饭共用） */
+@keyframes soStreamBlink{0%,49%{opacity:1}50%,100%{opacity:0}}
+#appBody .so-stream-caret{display:inline-block;width:2px;height:1em;margin-left:2px;vertical-align:-.14em;
+  background:var(--gold);border-radius:1px;animation:soStreamBlink .85s steps(1,end) infinite}
+@media(prefers-reduced-motion:reduce){#appBody .so-stream-caret{animation:none}}
 body[data-theme="swiss"] #appBody .th-word-chip.on{border-color:#ff0000;color:#ff0000;background:color-mix(in srgb,#ff0000 10%,var(--panel))}
 body[data-theme="swiss"] #appBody .th-word-chip.on small,body[data-theme="swiss"] #appBody .th-word-panel summary .th-w-sum-b{color:#ff0000}
 /* ===== v12.0 小剧场：套用过往背景 + 站外指令一键套用 ===== */
@@ -4260,12 +4309,18 @@ body[data-theme="archive"] .arch-cap .arch-date{font-family:var(--font-ui);font-
 <div class="banner" id="banner"></div>
 <div id="onboardLayer" class="onboard-layer" style="display:none"></div>
 <div id="guideLayer" class="onboard-layer" style="display:none;z-index:950"></div>
-<div id="bootIntro" class="boot-intro" aria-label="STARK Phone · 专属设备启动中">
+<div id="bootIntro" class="boot-intro" data-boot-core="mobius" role="status" aria-label="正在启动 STARK OS">
   <div class="bi-wrap">
     <div class="bi-phone-tag">STARK PHONE // MK-SECURE</div>
     <div class="bi-stage">
       <div class="bi-aura"></div>
       <div class="bi-rays"></div>
+      <div class="bi-mobius-wrap" aria-hidden="true">
+        <div class="bi-mobius-orbit o1"></div>
+        <div class="bi-mobius-orbit o2"></div>
+        <div class="bi-mobius-ticks"></div>
+        <canvas class="bi-mobius-canvas" id="biMobius"></canvas>
+      </div>
       <svg class="bi-svg" viewBox="0 0 240 240" role="img" aria-label="方舟反应堆 · 神经耦合自检核心">
         <defs>
           <radialGradient id="arHalo" cx="50%" cy="50%" r="50%">
@@ -4345,6 +4400,7 @@ body[data-theme="archive"] .arch-cap .arch-date{font-family:var(--font-ui);font-
     <div class="bi-line"><i></i></div>
     <div class="bi-status" id="biStatus">SYNCHRONIZING · 正在建立专属硬件级神经握手…</div>
     <div class="bi-owner-callout" id="biOwnerCallout">"Here's your phone, kid. Don't break it." — T.S.</div>
+    <div class="bi-skip-hint">点击任意位置跳过 · TAP ANYWHERE TO SKIP</div>
   </div>
 </div>
 <div id="modalHost"></div>
@@ -4469,13 +4525,33 @@ async function cloudPost(pathname, body) {
   window.__SO_DISMISS_BOOT__=function(){
     if(window.__SO_BOOT_DISMISSED__)return;
     window.__SO_BOOT_DISMISSED__=true;
+    try{ StarkMobius.stop(); }catch(_){}   /* 硬兜底 / 点击跳过同样停掉莫比乌斯 rAF */
     try{
       var intro=document.getElementById('bootIntro');
       if(intro){
         if(!intro.classList.contains('out'))intro.classList.add('out');
-        setTimeout(function(){ if(intro&&intro.parentNode)intro.parentNode.removeChild(intro); },620);
+        var rd=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+        setTimeout(function(){
+          if(intro&&intro.parentNode)intro.parentNode.removeChild(intro);
+          try{ window.__SO_FOCUS_MAIN__(); }catch(_){}
+        },rd?100:620);
       }
       document.body.classList.remove('booting');
+    }catch(_){}
+  };
+  /* 开屏收尾焦点交接：仅当焦点仍在开屏/body 时交还主界面首个可见可聚焦元素 */
+  window.__SO_FOCUS_MAIN__=function(){
+    try{
+      var ae=document.activeElement,intro=document.getElementById('bootIntro');
+      if(ae&&ae!==document.body&&ae!==intro&&!(intro&&intro.contains(ae)))return;
+      var cands=document.querySelectorAll('.icon:not(.locked), #deskSkinBar, #appBody button:not([disabled])');
+      for(var i=0;i<cands.length;i++){
+        var el=cands[i],r=el.getBoundingClientRect(),cs=getComputedStyle(el);
+        if(el.disabled||cs.visibility==='hidden'||cs.display==='none'||r.width<2||r.height<2)continue;
+        el.focus({preventScroll:true});return;
+      }
+      var body=document.getElementById('appBody');
+      if(body){body.tabIndex=-1;body.focus({preventScroll:true});}
     }catch(_){}
   };
   /* 早期点击跳过：boot() 卡在鉴权/存储时 onclick 尚未绑定，这里提前挂上，
@@ -4486,6 +4562,11 @@ async function cloudPost(pathname, body) {
     intro.__earlySkip=true;
     intro.style.cursor='pointer';
     intro.addEventListener('click',function(){ window.__SO_DISMISS_BOOT__(); },true);
+    intro.addEventListener('keydown',function(e){
+      if(e.key==='Escape'||e.key==='Enter'||e.key===' '||e.key==='Spacebar'){
+        e.preventDefault();window.__SO_DISMISS_BOOT__();
+      }
+    },true);
   })();
   /* 硬兜底：无论主脚本卡在哪一步，开屏最多停留 10 秒后强制收尾 */
   setTimeout(function(){ window.__SO_DISMISS_BOOT__(); },10000);
@@ -4495,7 +4576,7 @@ async function cloudPost(pathname, body) {
     if(seen[code]&&now-seen[code]<8000)return;
     seen[code]=now;
     var boot=document.getElementById('bootErr');if(boot)boot.remove();
-    var box=document.createElement('div');box.className='so-err';box.setAttribute('role','alert');
+    var box=document.createElement('div');box.className='so-err';box.setAttribute('role',code==='E-BOOT-002'?'status':'alert');
     var c=document.createElement('span');c.className='so-err-code';c.textContent=code;
     var m=document.createElement('span');m.className='so-err-msg';m.textContent=msg||'发生未知错误，请复制错误码反馈';
     var x=document.createElement('button');x.className='so-err-x';x.type='button';x.textContent='×';x.setAttribute('aria-label','关闭');
@@ -4534,7 +4615,8 @@ async function cloudPost(pathname, body) {
     window.__SO_DISMISS_BOOT__();                 /* 先放行，成功失败都不再停留在开屏 */
     if(window.__SO_BOOTED__)return;
     if(document.getElementById('bootErr'))return; /* 无 JS 兜底条已生效，避免叠第二条 */
-    report('E-BOOT-002','启动超时 · 已放行界面，部分功能可能未就绪，建议重载并复制错误码');
+    var rd=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    setTimeout(function(){report('E-BOOT-002','启动超时 · 已放行界面，部分功能可能未就绪，建议重载并复制错误码');},rd?100:620);
   },12000);
 })();
 </script>
@@ -7007,6 +7089,45 @@ function setThWordRange(r){
   const max = Math.max(min + 100, Math.min(TH_WORD_HARD_MAX, Math.round(+r.max || min + 700)));
   store.set('th_words', { min, max, preset: r.preset || 'custom' });
 }
+/* ===== v12.9 · 小剧场 / 约饭独立「流式输出」开关 =====
+   未单独设置时跟随全局 story 通道的 stream 配置；一旦切换即按 App 独立持久化。 */
+const STREAM_OPT_STORAGE = { th: 'th_stream_on', dt: 'dt_stream_on' };
+function storyStreamOn(scope){
+  const k = STREAM_OPT_STORAGE[scope] || STREAM_OPT_STORAGE.th;
+  const v = store.get(k, null);
+  if (v === true || v === false) return v;
+  try { return store.cfg()?.story?.stream !== false; } catch (e) { return true; }
+}
+function setStoryStreamOn(scope, on){
+  const k = STREAM_OPT_STORAGE[scope] || STREAM_OPT_STORAGE.th;
+  store.set(k, !!on);
+}
+/* 统一开关行片段（小剧场 / 约饭共用同一交互语言） */
+function storyStreamSwitchHtml(scope, on, extraStyle){
+  const id = (scope === 'dt' ? 'dt' : 'th') + '_stream_cb';
+  return `<div class="dt-pref-row" style="${extraStyle || ''}">
+    <i>⌁</i><span>流式打字输出</span>
+    <small style="font-size:10px;color:var(--muted);margin-left:auto;margin-right:8px">${on ? '逐字上屏' : '整段返回'}</small>
+    <label class="switch" style="flex-shrink:0">
+      <input type="checkbox" id="${id}" ${on ? 'checked' : ''} aria-label="启用流式输出">
+      <span class="slider"></span>
+    </label>
+  </div>`;
+}
+/* 流式进度渲染器：限帧写入正文容器并带打字光标，关闭流式时不调用 */
+function storyStreamPainter(el, opt){
+  let lastAt = 0;
+  return (textSoFar) => {
+    if (!el || !el.isConnected) return;
+    const now = Date.now();
+    if (now - lastAt < 55) return;
+    lastAt = now;
+    let txt = String(textSoFar || '');
+    if (opt && typeof opt.strip === 'function') txt = opt.strip(txt);
+    const html = typeof fmtStory === 'function' ? fmtStory(txt) : esc(txt);
+    el.innerHTML = html + '<span class="so-stream-caret" aria-hidden="true"></span>';
+  };
+}
 function thWordPresetLabel(r){
   const p = TH_WORD_PRESETS.find(x => x.k === r.preset);
   return p ? p.label : '自定义';
@@ -9405,7 +9526,7 @@ function wlStyleMaxWords(){
   }catch(e){}
   return Math.max(300, Math.min(3000, n));
 }
-async function callAI(messages, system, kind, onProgress) {
+async function callAI(messages, system, kind, onProgress, streamOverride) {
   const c = apiCfg(kind || 'story');
   if (!c.apiKey) throw new Error('NO_API_KEY: 未配置 API Key，请至「设置」中检查');
 
@@ -9422,7 +9543,10 @@ async function callAI(messages, system, kind, onProgress) {
   }, timeoutMs);
 
   const fullCfg = store.cfg();
-  const isStreamEnabled = !!(fullCfg[kind || 'story']?.stream ?? (kind === 'story'));
+  /* v12.9：允许小剧场 / 约饭按次覆盖流式开关，不改动全局通道设置 */
+  const isStreamEnabled = (streamOverride === undefined || streamOverride === null)
+    ? !!(fullCfg[kind || 'story']?.stream ?? (kind === 'story'))
+    : !!streamOverride;
 
   const _wlR = wlWordRange();
 // 保守自适应：上限控制在 4096 内，兼顾长篇输出与绝大多数中转站/开源模型的 4K 硬上限
@@ -9541,7 +9665,7 @@ if ((kind || 'story') === 'story' && !isReasoningModel) {
 }
 
 // 统一封装透传 onProgress 的 ai() 函数（保留这唯一一份）
-async function ai(messages, system, fallback, kind, onProgress) {
+async function ai(messages, system, fallback, kind, onProgress, streamOverride) {
   const fb = () => typeof fallback === 'function' ? fallback() : (fallback || '');
   if (!apiCfg(kind || 'story').apiKey) {
     // 社交动态刷新由调用方给出明确失败提示，此处不再谎称「正在呈现本地预设内容」
@@ -9549,7 +9673,7 @@ async function ai(messages, system, fallback, kind, onProgress) {
     return fb();
   }
   try {
-    let r = await callAI(messages, system, kind, onProgress);
+    let r = await callAI(messages, system, kind, onProgress, streamOverride);
     /* 压缩摘要若仍被模型长度上限截断，自动续写补完（最多 2 次），
        绝不把半句摘要写进「当前生效」与历史归档。 */
     if (r && (kind || 'story') === 'summary' && lastAIFinishReason() === 'length') {
@@ -15731,9 +15855,13 @@ const UPDATE_NOTES = [
   {tag:'新增',text:'Twitter 与 Instagram 新增收藏帖：每帖可点「☆ 收藏 / ★ 已藏」加入收藏并持久化，工具栏新增「☆ 收藏 / ★ 收藏中」视图可随时查看全部收藏帖，取消收藏即时生效；过滤视图改用真实数组索引映射，点赞 / 评论 / 删除 / 生图均不错位。'},
   {tag:'新增',text:'Twitter 与 Instagram 新增「指定发帖联系人」：独立弹窗按单选 / 多选指定联系人，应用后刷新生成的新帖只由所选联系人输出（AI 生成指令 + 结果双重约束），清空即恢复不限；不筛选或改动已有动态。'},
   {tag:'新增',text:'Twitter 与 Instagram 自定义发帖改为可视化编辑器：支持正文输入、选择发帖身份（单选或多选，多选时每位各生成一条动态，默认本人）以及 @提及联系人（单选或多选），替代原生 prompt 弹窗。'},
-  {tag:'新增',text:'星球外围新增随音频实时波动的圆形波谱：通过 Web Audio 分析器实时采样播放音频频段，以镜像环形频谱柱、柔滑包络线与外圈细刻度呈现，起音迅捷、回落平缓，并随整体响度呼吸发光；未取得音频数据时自动切换为平滑待机波动，兼容全部外观预设与减少动态效果设置。'},
+  {tag:'新增',text:'星球外围新增随音频实时波动的圆形波谱：通过 Web Audio 分析器实时采样播放音频频段，以镜像环形频谱柱、柔滑包络线与外圈细刻度呈现，起音迅捷、回落平缓，并随整体响度呼吸发光；未播放时保持静止，兼容全部外观预设与减少动态效果设置。'},
   {tag:'美化',text:'导入音乐的文件选择器去卡片化：隐藏浏览器原生「选择文件 / 未选择文件」方框控件，改为与主题同源的轻量线性上传图标 + 单行说明，取消按钮卡片与描边块，悬停 / 聚焦时才呈现柔和底部与强调色；选择后就地显示文件名，保留原生文件对话框与键盘可访问性。'},
-  {tag:'优化',text:'「设置 → 系统说明与诊断」的「重新统计」按钮现在会同步重检所有写保护键并重新验证 IndexedDB 主存，使提示中的自救步骤真正生效；统一 _idbOnly 镜像判定逻辑。'}
+  {tag:'优化',text:'「设置 → 系统说明与诊断」的「重新统计」按钮现在会同步重检所有写保护键并重新验证 IndexedDB 主存，使提示中的自救步骤真正生效；统一 _idbOnly 镜像判定逻辑。'},
+  {tag:'新增',text:'2027 元旦跨年开屏弹窗「时空来信」：按玩家设备真实时间判定，2027-01-01 00:00~06:00 弹出零点推送（附「清空待办，立刻开启」按钮，真实清空待办清单），06:00~23:59 弹出新年首日优先通讯（AI 名称按玩家世界线年份自动切换星期五 / 贾维斯）；两套统一标题「时空来信」并保留各自 STARK_OS 通道标识，内置 happynewyear.mp3 新年祝福线性播放条（播放/暂停、实时进度、均衡器动效），采用鼎猎宋刻美化字体、实时 3D 丝滑莫比乌斯环流光动效与单层无嵌套卡片排版，零点与白天各独立仅弹一次（先触发零点后仍可触发白天），支持 ?ny=midnight / ?ny=day 预览。'},
+  {tag:'新增',text:'小剧场与约饭均新增独立「流式打字输出」开关：向导与推演/约会界面均可随时切换并各自持久化，未设置时跟随全局长剧情通道；开启后开场与每一幕逐字上屏并带打字光标，关闭后保持整段返回，避免中转站超时。'},
+  {tag:'新增',text:'启动开屏默认改为 3D「时空手稿」倒 8 / ∞ 莫比乌斯纸带（横向双纽线单侧闭合厚体 + 半周扭转 + 俯视桌面透视 + 羊皮纸 / 香槟金质感 + 沿带面手写公式微刻痕与双侧烫金刃线，主题同步派生明暗色板与接触投影）；两道细长锥形熔铸光刃自上下迎面相行，于中点聚能交汇后横向展开融于环体；外观 App「皮肤与桌面」新增「开屏核心视觉」可切回方舟反应堆，下次启动生效，支持减少动态效果静态首帧与点击 / Esc / Enter / Space 跳过。'},
+  {tag:'修复',text:'音乐外圈圆环播放时只由 Web Audio 真实音频频率驱动，未播放立即停 rAF 并冻结当前 72 点轮廓，不再以合成正弦波伪装待机波动或衰减呼吸；恢复播放从冻结数组平滑续接，跨域曲目无分析器时显示「HOLD · 音源频谱不可读」与「-- Hz」，不伪造频谱。'}
 ]},
 { version:'v12.4', date:'2026-12-27', items:[
   {tag:'新增',text:'典藏档案桌面新增组件板：磨砂透明个人简介卡（封面图 + 圆形头像 + 名字 / 日期 / 简介 / 所在地，可编辑）、纪念日倒数（大号天数，点按在托尼生日 / 我的生日 / 圣诞节 / 新年 / 相识纪念日间切换，可增删改日期，按游戏内日期计算）、音乐播放卡（唱片随播放旋转，可播放 / 暂停并直达音乐 App）、外观卡与图片组件卡。'},
@@ -23672,6 +23800,7 @@ const PSR_SPEC={
     if(!this._frame)this._frame=this.frame.bind(this);
     this.shell=shell;this.canvas=cv;this.scene=sc;this.ctx=cv.getContext('2d');
     this.smooth=new Float32Array(this.bars);this.target=new Float32Array(this.half);
+    this.smooth.fill(.09); /* 从未播放时呈现静态基准圆环，不使用任何待机正弦动画 */
     this.reduced=!!(window.matchMedia&&window.matchMedia('(prefers-reduced-motion: reduce)').matches);
     this.rms=0;this.domHz=0;this.domTick=0;this.last=0;this.drawLast=0;this.t0=performance.now();
     this.resize();this.active=true;
@@ -23682,7 +23811,7 @@ const PSR_SPEC={
     this.raf=0;this.active=false;
     this.shell=null;this.canvas=null;this.scene=null;this.ctx=null;
   },
-  wake(){if(this.active&&!this.raf)this.raf=requestAnimationFrame(this._frame);},
+  wake(){if(this.active&&!this.raf){this.drawLast=0;this.raf=requestAnimationFrame(this._frame);}},
   parseColor(v){
     v=String(v||'').trim();
     if(v[0]==='#'){
@@ -23746,6 +23875,8 @@ const PSR_SPEC={
     this.r0=sw/2-2;
     this.maxLen=Math.max(12,Math.min(34,Math.min(w,h)/2-6-this.r0));
     this.readPalette();
+    /* 暂停态下重设画布会清空位图，补绘一帧静态圆环 */
+    this.wake();
   },
   frame(now){
     this.raf=0;
@@ -23754,57 +23885,57 @@ const PSR_SPEC={
     // 限帧约 30fps：HUD 足够顺滑，CPU 占用减半，解决进入 App 后的卡顿
     if(now-this.drawLast<30){this.raf=requestAnimationFrame(this._frame);return;}
     const dt=Math.min(50,now-(this.last||now));this.last=now;this.drawLast=now;
-    const t=(now-this.t0)/1000;
-    const playing=!player.paused&&!!player.src;
+    const playing=!player.paused&&!player.ended&&!!player.src;
     const half=this.half,N=this.bars,tg=this.target,sm=this.smooth;
     const an=PSR_AUDIO.analyser,f=PSR_AUDIO.freq;
     const live=!!(an&&f&&playing&&PSR_AUDIO.ctx&&PSR_AUDIO.ctx.state==='running');
 
-    if(live){
-      const binHz=(PSR_AUDIO.ctx.sampleRate||44100)/an.fftSize;
-      const fMin=45,fMax=9000,ratio=Math.pow(fMax/fMin,1/half);
-      let f0=fMin;
-      for(let k=0;k<half;k++){
-        const f1=f0*ratio;
-        let b0=Math.max(1,Math.floor(f0/binHz)),b1=Math.min(f.length-1,Math.ceil(f1/binHz));
-        if(b1<b0)b1=b0;
-        let mx=0,avg=0,c=0;
-        for(let b=b0;b<=b1;b++){const v=f[b];avg+=v;if(v>mx)mx=v;c++;}
-        let val=((avg/(c||1))*.76+mx*.24)/255;
-        val=Math.max(0,(val-.06)/.94);
-        val*=0.74+0.48*(k/half);
-        tg[k]=Math.min(1,Math.pow(val,1.4));
-        f0=f1;
+    /* 播放态：圆环只由 Web Audio 真实频率数据驱动；未播放：冻结最后一帧 sm[]、停 rAF，
+       绝不使用待机正弦波伪装波动；恢复播放时从当前数组按 atk/rel 平滑续接，无跳变。 */
+    if(playing){
+      if(live){
+        const binHz=(PSR_AUDIO.ctx.sampleRate||44100)/an.fftSize;
+        const fMin=45,fMax=9000,ratio=Math.pow(fMax/fMin,1/half);
+        let f0=fMin;
+        for(let k=0;k<half;k++){
+          const f1=f0*ratio;
+          let b0=Math.max(1,Math.floor(f0/binHz)),b1=Math.min(f.length-1,Math.ceil(f1/binHz));
+          if(b1<b0)b1=b0;
+          let mx=0,avg=0,c=0;
+          for(let b=b0;b<=b1;b++){const v=f[b];avg+=v;if(v>mx)mx=v;c++;}
+          let val=((avg/(c||1))*.76+mx*.24)/255;
+          val=Math.max(0,(val-.06)/.94);
+          val*=0.74+0.48*(k/half);
+          tg[k]=Math.min(1,Math.pow(val,1.4));
+          f0=f1;
+        }
+        const bLo=Math.max(2,Math.floor(60/binHz)),bHi=Math.min(f.length,Math.floor(2400/binHz));
+        let sum=0,dv=0,dBin=bLo;
+        for(let b=bLo;b<bHi;b++){const v=f[b];sum+=v;if(v>dv){dv=v;dBin=b;}}
+        this.rms+=(sum/Math.max(1,bHi-bLo)/255-this.rms)*(1-Math.exp(-dt/110));
+        if(dv>65)this.domHz+=(dBin*binHz-this.domHz)*(1-Math.exp(-dt/180));
+      }else{
+        /* 跨域在线曲目等分析器不可用时保持基线条，不编造频率 */
+        for(let k=0;k<half;k++)tg[k]=0;
+        this.rms+=((0)-this.rms)*(1-Math.exp(-dt/160));
+        this.domHz=0;
       }
-      const bLo=Math.max(2,Math.floor(60/binHz)),bHi=Math.min(f.length,Math.floor(2400/binHz));
-      let sum=0,dv=0,dBin=bLo;
-      for(let b=bLo;b<bHi;b++){const v=f[b];sum+=v;if(v>dv){dv=v;dBin=b;}}
-      this.rms+=(sum/Math.max(1,bHi-bLo)/255-this.rms)*(1-Math.exp(-dt/110));
-      if(dv>65)this.domHz+=(dBin*binHz-this.domHz)*(1-Math.exp(-dt/180));
-    }else{
-      for(let k=0;k<half;k++){
-        tg[k]=playing
-          ? Math.min(1,.16+.14*Math.abs(Math.sin(t*2.3+k*.31))+.08*Math.abs(Math.sin(t*3.7-k*.19)))
-          : .16+.13*(.5+.5*Math.sin(t*1.1+k*.65))+.06*Math.sin(t*1.7-k*1.1);
+      // 3-tap 邻域柔化，让环带连贯不锯齿
+      const soft=new Float32Array(half);
+      for(let k=0;k<half;k++)soft[k]=(tg[Math.max(0,k-1)]+tg[k]*2+tg[Math.min(half-1,k+1)])/4;
+      const atk=1-Math.exp(-dt/42),rel=1-Math.exp(-dt/155);
+      for(let i=0;i<N;i++){
+        const k=i<half?i:N-1-i,v=soft[k];
+        sm[i]+=(v-sm[i])*(v>sm[i]?atk:rel);
       }
-      this.rms+=((playing?.26:.03)-this.rms)*(1-Math.exp(-dt/160));
-      if(!playing)this.domHz*=.9;
-    }
-    // 3-tap 邻域柔化，让环带连贯不锯齿
-    const soft=new Float32Array(half);
-    for(let k=0;k<half;k++)soft[k]=(tg[Math.max(0,k-1)]+tg[k]*2+tg[Math.min(half-1,k+1)])/4;
-    const atk=1-Math.exp(-dt/42),rel=1-Math.exp(-dt/155);
-    for(let i=0;i<N;i++){
-      const k=i<half?i:N-1-i,v=soft[k];
-      sm[i]+=(v-sm[i])*(v>sm[i]?atk:rel);
     }
 
     if(now-this.palTick>900){this.palTick=now;this.readPalette();}
     const ctx=this.ctx,rgb=this.rgb,hi=this.hi,sa=this.specA,cx=this.cx,cy=this.cy,r0=this.r0,mL=this.maxLen;
     const amp=this.reduced?.35:1;
     ctx.clearRect(0,0,this.w,this.h);
-    // 极轻的呼吸光晕，无硬边圆盘
-    const haloA=(0.035+Math.min(.1,this.rms*.24))*(playing?1:.5)*sa;
+    // 极轻的呼吸光晕，无硬边圆盘；暂停时固定为低亮度静态值
+    const haloA=(playing?(0.035+Math.min(.1,this.rms*.24)):0.035*.5)*sa;
     const hg=ctx.createRadialGradient(cx,cy,r0-16,cx,cy,r0+mL+6);
     hg.addColorStop(0,`rgba(${rgb[0]},${rgb[1]},${rgb[2]},0)`);
     hg.addColorStop(.45,`rgba(${rgb[0]},${rgb[1]},${rgb[2]},${haloA.toFixed(3)})`);
@@ -23827,8 +23958,14 @@ const PSR_SPEC={
     ctx.arc(cx,cy,baseR,0,Math.PI*2,true);
     const band=ctx.createRadialGradient(cx,cy,baseR,cx,cy,baseR+span+3);
     band.addColorStop(0,`rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(.02*sa).toFixed(3)})`);
-    band.addColorStop(1,`rgba(${wave[0]},${wave[1]},${wave[2]},${(.28*sa).toFixed(3)})`);
+    band.addColorStop(1,`rgba(${wave[0]},${wave[1]},${wave[2]},${((playing?.28:.14)*sa).toFixed(3)})`);
     ctx.fillStyle=band;ctx.fill('evenodd');
+    // 暂停态补 1px 静态基准圆：与冻结曲线共同表明「刻意保持」而非渲染故障
+    if(!playing){
+      ctx.beginPath();ctx.arc(cx,cy,baseR,0,Math.PI*2);
+      ctx.strokeStyle=`rgba(${rgb[0]},${rgb[1]},${rgb[2]},${(.28*sa).toFixed(3)})`;
+      ctx.lineWidth=1;ctx.stroke();
+    }
     // 分段着色描边：基线即带对比色调，波动越强越鲜明、加粗并发光
     ctx.save();ctx.lineCap='round';ctx.lineJoin='round';
     const baseK=.52;
@@ -23842,35 +23979,41 @@ const PSR_SPEC={
       const m1=mid(prev,p),m2=mid(p,next);
       ctx.strokeStyle=`rgba(${rr},${gg},${bb},${((.48+k*.46)*sa).toFixed(3)})`;
       ctx.lineWidth=1.35+k*1.4;
-      ctx.shadowBlur=k>.4?5:0;
+      ctx.shadowBlur=(playing&&k>.4)?5:0;
       ctx.shadowColor=`rgba(${wave[0]},${wave[1]},${wave[2]},${(.36*sa).toFixed(3)})`;
       ctx.beginPath();ctx.moveTo(m1.x,m1.y);ctx.quadraticCurveTo(p.x,p.y,m2.x,m2.y);ctx.stroke();
     }
     ctx.restore();
 
-    // 链路亮度随音频能量呼吸（节流以避免频繁样式重算）
-    if(now-this.energyTick>90){
+    // 链路亮度随音频能量呼吸（节流以避免频繁样式重算）；暂停一次性置 0.06
+    if(!playing){
+      if(this.lastEnergy!==0.06){this.lastEnergy=0.06;this.shell.style.setProperty('--psr-energy','0.06');}
+    }else if(now-this.energyTick>90){
       this.energyTick=now;
       const e=Math.round(Math.min(1,this.rms*1.5)*100)/100;
       if(e!==this.lastEnergy){this.lastEnergy=e;this.shell.style.setProperty('--psr-energy',String(e));}
     }
-    // 实时主频写入状态行
-    if(now-this.domTick>240){
+    // 实时主频与保持态写入状态行
+    if(now-this.domTick>240||!playing){
       this.domTick=now;
-      const res=this.shell.querySelector('#psr_res');
+      const res=this.shell.querySelector('#psr_res'),sig=this.shell.querySelector('#psr_sig');
+      if(sig)sig.textContent=playing?(live?'LOCKED':'HOLD · 音源频谱不可读'):'STANDBY · HOLD';
       if(res){
-        if(playing){
-          const hz=Math.round(this.domHz||(180+Math.round(this.hue/360*620)));
+        if(playing&&live){
+          const hz=Math.round(this.domHz);
           res.textContent=hz>=1000?(hz/1000).toFixed(2)+' kHz':hz+' Hz';
-        }else res.textContent='0 Hz';
+        }else res.textContent=(playing?'-- Hz':'0 Hz');
       }
     }
-    this.raf=requestAnimationFrame(this._frame);
+    // 播放才继续调度下一帧；暂停后立即停 rAF，完全静止
+    if(playing)this.raf=requestAnimationFrame(this._frame);
+    else this.raf=0;
   }
 };
 
 player.addEventListener('play',()=>{psrEnsureAudio();PSR_SPEC.wake();});
 player.addEventListener('pause',()=>{PSR_SPEC.wake();});
+player.addEventListener('ended',()=>{PSR_SPEC.wake();});
 window.addEventListener('resize',()=>{try{PSR_SPEC.resize();}catch(e){}});
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)PSR_SPEC.wake();});
 /* 若分析器在自动播放恢复时建立导致音频上下文挂起，首次交互立即恢复，确保声音与频谱同步 */
@@ -24217,7 +24360,7 @@ if(arm)arm.classList.toggle('on',playing);
     const svg=psr.querySelector('svg');
     try{if(svg){if(playing)svg.unpauseAnimations();else svg.pauseAnimations();}}catch(e){}
     const sig=q('#psr_sig'),res=q('#psr_res');
-    if(sig)sig.textContent=playing?'LOCKED':'STANDBY';
+    if(sig)sig.textContent=playing?(PSR_SPEC.active?'LOCKED':'STANDBY · HOLD'):'STANDBY · HOLD';
     if(res&&!PSR_SPEC.active)res.textContent=(playing?(180+Math.round(trackHue(curTrack||'ARC')/360*620)):0)+' Hz';
   }
   const dur=player.duration||0,cur=player.currentTime||0,fill=dur?Math.round(cur/dur*100):0;
@@ -24570,7 +24713,7 @@ renderDeck(body,v,tracks,cfg){
             </svg>
           </div>
           <canvas class="psr-spectrum" id="psr_spectrum" aria-hidden="true"></canvas>
-          <div class="psr-meta"><span>SIGNAL <b id="psr_sig">${playing?'LOCKED':'STANDBY'}</b></span><span>FREQ <b id="psr_res">${playing?(180+Math.round(trackHue(curTrack||'ARC')/360*620)):0} Hz</b></span></div>
+          <div class="psr-meta"><span>SIGNAL <b id="psr_sig">${playing?'LOCKED':'STANDBY · HOLD'}</b></span><span>FREQ <b id="psr_res">${playing?(180+Math.round(trackHue(curTrack||'ARC')/360*620)):0} Hz</b></span></div>
         </div>
       </div>
 
@@ -24690,7 +24833,7 @@ renderDeck(body,v,tracks,cfg){
     if(psr)psr.classList.toggle('playing',isP);
     if(psrShell)psrShell.classList.toggle('playing',isP);
     const sig=body.querySelector('#psr_sig'),res=body.querySelector('#psr_res');
-    if(sig)sig.textContent=isP?'LOCKED':'STANDBY';
+    if(sig)sig.textContent=isP?(PSR_SPEC.active?'LOCKED':'STANDBY · HOLD'):'STANDBY · HOLD';
     if(res&&!PSR_SPEC.active)res.textContent=(isP?(180+Math.round(trackHue(curTrack||'ARC')/360*620)):0)+' Hz';
     const pb=body.querySelector('#sp_play');
     if(pb){pb.textContent=isP?'⏸':'▶';pb.setAttribute('aria-pressed',isP?'true':'false');}
@@ -31322,6 +31465,10 @@ apps.theater = {
               <div class="eyebrow">WORDS · 每回合字数区间</div>
               ${thWordChipsHtml(thWordRange())}
             </div>
+            <div class="card" style="padding:10px 12px;margin-bottom:9px" id="ct_stream_card">
+              <div class="eyebrow">STREAM · 输出方式</div>
+              ${storyStreamSwitchHtml('th', storyStreamOn('th'), 'margin-top:4px')}
+            </div>
             <div class="card" style="padding:10px 12px;margin-bottom:9px" id="ct_wreq_card" ${apInit.writingReq || apInit.commandNote ? '' : 'hidden'}>
               <div class="eyebrow">PROMPT · 站外指令与写作要求（可修改）</div>
               <div class="hint" id="ct_wreq_meta" style="font-size:10px;margin-bottom:6px;line-height:1.5">${esc(apInit.meta || '')}</div>
@@ -31331,6 +31478,7 @@ apps.theater = {
           </div></div>
         </section>
 
+        <div id="ct_stream_preview" class="story" style="display:none;font-size:12.5px;line-height:1.85;background:var(--panel);padding:10px 12px;border-radius:10px;border:1px solid var(--line);margin-bottom:8px;max-height:260px;overflow-y:auto"></div>
         <div class="dt-start-bar" style="position:sticky;bottom:0;z-index:5;display:flex;gap:8px;padding:10px 0 2px;margin-top:4px;background:linear-gradient(180deg,transparent,var(--bg) 32%)">
           <button class="btn gold dt-start-cta ${allReady ? 'is-ready' : ''}" id="ct_start_btn" style="flex:1;font-weight:700;background:linear-gradient(135deg,#ffd9a0,#ff9e6d);color:#2b1808;border:none;box-shadow:0 8px 22px rgba(255,158,109,.35),inset 0 1px 0 rgba(255,255,255,.55);border-radius:12px">${allReady ? '▶ 立即开启新剧场' : '▶ 填写完成后开启'}</button>
         </div>
@@ -31349,6 +31497,14 @@ apps.theater = {
       if (echoEl) echoEl.innerHTML = `当前生效：每回合正文 <b>${r.min}~${r.max}</b> 字（${thWordPresetLabel(r)}）`;
       toast(`每回合字数已设为 ${r.min}~${r.max} 字`);
     });
+    const ctStreamCb = d.querySelector('#th_stream_cb');
+    if (ctStreamCb) ctStreamCb.onchange = () => {
+      setStoryStreamOn('th', ctStreamCb.checked);
+      const card = d.querySelector('#ct_stream_card');
+      const small = card && card.querySelector('.dt-pref-row small');
+      if (small) small.textContent = ctStreamCb.checked ? '逐字上屏' : '整段返回';
+      toast(ctStreamCb.checked ? '小剧场已开启流式打字输出' : '小剧场已改为整段返回');
+    };
     const ctDesc = d.querySelector('#ct_scene_desc');
     if (ctDesc) {
       thAutoGrow(ctDesc);
@@ -31461,6 +31617,15 @@ ${_wreq}` : '';
       startBtn.disabled = true;
       if (tmLockBtn) tmLockBtn.disabled = true;
       startBtn.textContent = 'J.A.R.V.I.S. 正在构思场景与对白…';
+      const thStream = storyStreamOn('th');
+      const ctPrev = d.querySelector('#ct_stream_preview');
+      let ctPainter = null;
+      if (thStream && ctPrev) {
+        ctPrev.style.display = 'block';
+        ctPrev.innerHTML = '<span class="hint">正在逐字书写开场…</span>';
+        ctPrev.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+        ctPainter = storyStreamPainter(ctPrev, { strip: t => String(t || '').split(/(?:【选项】|\[选项\]|选项[:：])/i)[0] });
+      }
 
       const questId = 'custom_quest_' + Date.now();
       const _tw = thWordRange();
@@ -31488,8 +31653,11 @@ D. [必须是玩家第一人称行动/对话]
           [{ role: 'user', content: `严格遵循【独立场景时间锚点】与玩家背景，忽略世界线当前剧情。\n请立即为【${selectedPeers.join('、')}】生成全新小剧场《${questTitle}》开场正文与A~D四个选项。` }],
           sys,
           () => `夜色深沉，冷风穿过窗沿。\n${selectedPeers[0]}靠在门边，目光落在桌面微光闪烁的仪器上。\n\n*"You shouldn't be here."*（你不该在这儿。）\n\n【选项】\nA. 坦然迎上对方的目光\nB. 倒了一杯水递过去\nC. 默不作声地继续手里的活\nD. 笑着反问一句`,
-          'story'
+          'story',
+          ctPainter,
+          thStream
         );
+        if (ctPrev) ctPrev.style.display = 'none';
 
         const cleanRes = cleanSlur(String(res || '')).trim();
         const splitRegex = /(?:【选项】|\[选项\]|选项[:：])/i;
@@ -31564,6 +31732,7 @@ D. [必须是玩家第一人称行动/对话]
         const hostBody = document.getElementById('appBody') || v;
         self.render(hostBody);
       } catch (err) {
+        if (ctPrev) ctPrev.style.display = 'none';
         toast('生成剧场失败，请检查网络或配置');
         startBtn.disabled = false;
         if (tmLockBtn) tmLockBtn.disabled = false;
@@ -31951,6 +32120,10 @@ D. [必须是玩家第一人称行动/对话]
         <summary><span class="th-w-caret">▶</span>✍️ 每回合字数区间<span class="th-w-sum-b">${thWordRange().min}~${thWordRange().max} 字</span></summary>
         <div style="padding-bottom:4px">${thWordChipsHtml(thWordRange())}</div>
       </details>
+      <!-- v12.9：流式输出开关（演出中随时切换，作用于下一幕） -->
+      <div class="th-word-panel" id="tq_stream_panel" style="padding:7px 11px">
+        ${storyStreamSwitchHtml('th', storyStreamOn('th'))}
+      </div>
       ${session.writingReq || session.commandNote ? `
       <details class="th-word-panel" id="tq_wreq_panel">
         <summary><span class="th-w-caret">▶</span>📥 站外指令 · 写作要求<span class="th-w-sum-b">${session.writingReq ? session.writingReq.length + ' 字' : '设定'}</span></summary>
@@ -31961,7 +32134,7 @@ D. [必须是玩家第一人称行动/对话]
       </details>` : ''}
 
       <!-- 剧情正文区 -->
-      <div class="story" style="font-size:13px;line-height:1.85;background:var(--panel);padding:12px;border-radius:12px;border:1px solid var(--line);margin-bottom:10px">
+      <div class="story" id="tq_story_box" style="font-size:13px;line-height:1.85;background:var(--panel);padding:12px;border-radius:12px;border:1px solid var(--line);margin-bottom:10px">
         ${fmtStory(session.story)}
       </div>
 
@@ -31986,6 +32159,13 @@ D. [必须是玩家第一人称行动/对话]
     </div>`;
 
     v.querySelector('#tq_back').onclick = () => { self.cur = null; self.render(v); };
+    const tqStreamCb = v.querySelector('#th_stream_cb');
+    if (tqStreamCb) tqStreamCb.onchange = () => {
+      setStoryStreamOn('th', tqStreamCb.checked);
+      const small = v.querySelector('#tq_stream_panel .dt-pref-row small');
+      if (small) small.textContent = tqStreamCb.checked ? '逐字上屏' : '整段返回';
+      toast(tqStreamCb.checked ? '小剧场已开启流式打字输出' : '小剧场已改为整段返回');
+    };
 
         // 选项点击：直接推进剧情（无需二次点击，带防连击锁）
     v.querySelectorAll('[data-o]').forEach(b => b.onclick = () => {
@@ -32146,14 +32326,25 @@ ${pacingInstruction}
 【对白铁律】角色的每一句出声台词严格输出为格式："English Line"（中文翻译）。旁白环境纯中文。`, { independentScene: true, sceneTime: session.sceneTime });
 
     const histBrief = session.history.slice(-3).map(h => `第${h.turn}幕抉择：「${h.choice}」`).join('\n');
+    const thStream = storyStreamOn('th');
+    const storyBox = hostBody.querySelector('#tq_story_box');
+    let tqPainter = null;
+    if (thStream && storyBox) {
+      if (resBox) resBox.innerHTML = '<div class="hint" style="font-size:10.5px;color:var(--cyan)">流式输出中…</div>';
+      storyBox.innerHTML = '<span class="hint">正在逐字书写本幕…</span>';
+      tqPainter = storyStreamPainter(storyBox, { strip: t => String(t || '').split(/(?:【选项】|\[选项\]|选项[:：])/i)[0] });
+    }
     let r = '';
     try {
       r = await ai(
         [{ role: 'user', content: `严格遵循【独立场景时间锚点】与玩家背景，忽略世界线当前剧情。\n【前情回顾】：\n${session.story.slice(-350)}\n\n【玩家本轮抉择】：${choiceText}\n\n【历史脉络】：\n${histBrief}\n\n请输出第 ${nextTurn}/${totalTarget} 幕剧情与选项。` }],
         sys,
         () => isFinalRound ? '夜色已深，喧嚣退去，所有的未尽之言最终在安静中沉淀了下来。' : '对方静静地看着你，没有再反驳。\n\n【选项】\nA. 顺着话题说下去\nB. 享受此刻的安静\nC. 递上一杯刚泡好的茶\nD. 聊聊接下来的安排',
-        'story'
+        'story',
+        tqPainter,
+        thStream
       );
+      if (resBox) resBox.innerHTML = '';
     } catch (err) {
       r = isFinalRound ? '夜色已深，本场剧场在宁静中落下帷幕。' : '灯光微微闪烁，对话在空气中泛起回音。\n\n【选项】\nA. 探讨下一步计划\nB. 保持沉默\nC. 换个轻松的话题\nD. 示意该休息了';
     } finally {
@@ -38839,6 +39030,7 @@ apps.dating = {
             <i>📸</i><span>狗仔抓拍</span>
             <b id="dt_pap_val">${store.get('dt_paparazzi_chance',30)}%</b>
           </div>
+          ${storyStreamSwitchHtml('dt', storyStreamOn('dt'))}
           <input type="range" id="dt_pap_slider" min="0" max="100" step="5" value="${store.get('dt_paparazzi_chance',30)}" style="width:100%;accent-color:var(--gold)">
         </div>
           </div>
@@ -38975,6 +39167,14 @@ apps.dating = {
       dtSetAutoMsg(e.target.checked);
       wiz.extra = true; self._dtStepMark(v, 'extra', true);
       toast(e.target.checked ? '已开启约饭后角色主动发短信' : '已关闭约饭后主动消息');
+    };
+    const dtStreamCb = v.querySelector('#dt_stream_cb');
+    if (dtStreamCb) dtStreamCb.onchange = e => {
+      setStoryStreamOn('dt', e.target.checked);
+      const small = e.target.closest('.dt-pref-row')?.querySelector('small');
+      if (small) small.textContent = e.target.checked ? '逐字上屏' : '整段返回';
+      wiz.extra = true; self._dtStepMark(v, 'extra', true);
+      toast(e.target.checked ? '约饭已开启流式打字输出' : '约饭已改为整段返回');
     };
 
 const papSlider = v.querySelector('#dt_pap_slider');
@@ -39240,6 +39440,15 @@ if (papSlider) papSlider.oninput = e => {
             </button>
           </div>
 
+          <!-- v12.9：流式输出开关（约会进行中随时切换，作用于下一幕） -->
+          <div class="dt-pref-row" style="margin-bottom:8px;padding:6px 10px;border:1px solid var(--line);border-radius:10px;background:var(--panel)">
+            <i>⌁</i><span>流式打字输出</span>
+            <small style="font-size:10px;color:var(--muted);margin-left:auto;margin-right:8px">${storyStreamOn('dt') ? '逐字上屏' : '整段返回'}</small>
+            <label class="switch" style="flex-shrink:0">
+              <input type="checkbox" id="dt_play_stream_cb" ${storyStreamOn('dt') ? 'checked' : ''} aria-label="约饭启用流式输出">
+              <span class="slider"></span>
+            </label>
+          </div>
           <!-- 剧情正文区（纯净排版） -->
           <div id="dt_story_box" class="story" style="font-size:13px;line-height:1.8;margin-bottom:12px;background:var(--panel);padding:12px;border-radius:12px;border:1px solid var(--line)">
             ${session.story ? fmtStory(session.story) : `<div class="hint" style="line-height:1.8"><div class="spin" style="display:inline-block;width:12px;height:12px;border-width:2px;vertical-align:middle;margin-right:6px"></div>${session.sceneTime && session.sceneTime.mode === 'free' ? '正在按你的设定推演（非主线锚点）…' : '正在入席布置现场，稍候片刻…'}</div>`}
@@ -39288,6 +39497,13 @@ if (papSlider) papSlider.oninput = e => {
 
       const sendBtn = v.querySelector('#dt_send');
       if (sendBtn) sendBtn.onclick = doSend;
+      const dtPlayStream = v.querySelector('#dt_play_stream_cb');
+      if (dtPlayStream) dtPlayStream.onchange = e => {
+        setStoryStreamOn('dt', e.target.checked);
+        const small = e.target.closest('.dt-pref-row')?.querySelector('small');
+        if (small) small.textContent = e.target.checked ? '逐字上屏' : '整段返回';
+        toast(e.target.checked ? '约饭已开启流式打字输出' : '约饭已改为整段返回');
+      };
       const actInp = v.querySelector('#dt_act');
       if (actInp) {
         actInp.addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); doSend(); } });
@@ -39454,10 +39670,15 @@ D. ...`, { independentScene: true, sceneTime: session.sceneTime });
             ? `${sceneGuard}【上一回合场景】：\n${(last.story || '').slice(-350)}\n【玩家上一轮行动】：${last.choice}\n请承接推进第 ${session.turn || 1} 幕。`
             : `${sceneGuard}请推进这场约会的开场第一幕。`;
 
+          const dtStream = storyStreamOn('dt');
+          const initBox = v.querySelector('#dt_story_box');
+          const initPainter = (dtStream && initBox)
+            ? storyStreamPainter(initBox, { strip: t => String(t || '').split(/(?:【选项】|\[选项\]|选项[:：])/i)[0] })
+            : null;
           let r = await ai([{ role: 'user', content: ctx }], sys, () => {
             const lead = (session.people && session.people[0]) || '托尼·斯塔克';
             return `${session.emoji || '🍷'} ${session.place} · ${session.spot}\n\n夜色正浓。门在身后悄然合上，屋里弥漫着令人放松的气息。\n\n${lead}转过身，将外套随手搭在一旁：「坐吧。这里没有记者，也没有排得密密麻麻的会议日程。」\n\n【选项】\nA. 笑着环顾四周，点评房间的陈设\nB. 顺手接过杯子，走到窗前看夜色\nC. 靠在沙发上，深吸了一口气卸下疲惫\nD. 聊起刚才在路上遇到的趣事`;
-          });
+          }, 'story', initPainter, dtStream);
 
           const parsed = self._parseStoryAndOptions(r);
           session.story = parsed.story;
@@ -39507,11 +39728,20 @@ B. ...
 C. ...
 D. ...`, { independentScene: true, sceneTime: s.sceneTime });
 
+      const dtStream = storyStreamOn('dt');
+      let dtPainter = null;
+      if (dtStream && storyBox) {
+        storyBox.innerHTML = '<span class="hint">正在逐字书写本幕…</span>';
+        dtPainter = storyStreamPainter(storyBox, { strip: t => String(t || '').split(/(?:【选项】|\[选项\]|选项[:：])/i)[0] });
+      }
       try {
         const r = await ai(
           [{ role: 'user', content: `严格遵循【独立场景时间锚点】与玩家背景，忽略世界线当前剧情。\n【前文剧情】\n${(s.story || '').slice(-400)}\n\n玩家选择：${choice}\n请承接推进下一幕。` }],
           sys,
-          () => '空气里微光流转，对方眼中带着若有所思的笑意。\n\n【选项】\nA. 继续交谈探讨\nB. 准备收束约会'
+          () => '空气里微光流转，对方眼中带着若有所思的笑意。\n\n【选项】\nA. 继续交谈探讨\nB. 准备收束约会',
+          'story',
+          dtPainter,
+          dtStream
         );
 
         const parsed = self._parseStoryAndOptions(r);
@@ -40866,6 +41096,9 @@ function applyTheme(id){
      旧皮肤无 t.ui 字段，不触碰用户已有的密度设置（行为与原来完全一致） */
   if(t.ui){x.ui={...t.ui};}
   store.set('appearance',x);applyAppearance();
+  /* 暂停态波谱 rAF 已停，切主题时补绘一帧使冻结圆环与配色同步；莫比乌斯色板同步刷新 */
+  try{ PSR_SPEC.resize(); }catch(e){}
+  try{ StarkMobius.refreshPalette(); }catch(e){}
   if($('#skinPanel').style.display!=='none')renderSkinPanel();
   if(currentApp==='appearance')safeRender('appearance', $('#appBody'));
   renderGrid();if($('#skinPanel').style.display==='none')toast('外观已切换 · '+t.label);
@@ -41120,7 +41353,7 @@ window.addEventListener('resize', () => {
 });
 window.addEventListener('orientationchange',()=>fsReconcile());
 function resetAppearance(){
-  store.set('appearance',{theme:'graphite',font:'elegant',size:14,uiScale:1,enDecor:true,css:'',ui:{cardPad:12,cardGap:9,pad:11,lineH:1.78,bubPadY:6,bubPadX:11,radius:12,bubRadius:13,preset:'standard'}});
+  store.set('appearance',{theme:'graphite',font:'elegant',size:14,uiScale:1,enDecor:true,bootCore:'mobius',css:'',ui:{cardPad:12,cardGap:9,pad:11,lineH:1.78,bubPadY:6,bubPadX:11,radius:12,bubRadius:13,preset:'standard'}});
   store.set('hiddenApps',[]);applyAppearance();renderGrid();
   if($('#skinPanel').style.display!=='none')renderSkinPanel();
   if(currentApp==='appearance')safeRender('appearance', $('#appBody'));
@@ -41276,6 +41509,13 @@ apps.appearance={title:'外观',_view:'landing',
         <span class="fs-status-t" id="fsStatusTxt">已关闭 · 手机外壳</span>
         <button type="button" class="fs-native-btn" id="fsNativeBtn">⛶ 进入原生全屏</button>
       </div></div>
+    <div class="card" data-sec="skin" id="ap_sec_boot_core"><h3>◉ 开屏核心视觉</h3>
+      <div class="srow"><div><div class="t">开屏动画核心</div><div class="d">默认莫比乌斯环；切回方舟反应堆恢复经典开屏 · 下次启动生效</div></div>
+        <div class="seg" id="ap_boot_core">
+          <button type="button" data-boot-core="mobius" aria-pressed="${(a.bootCore||'mobius')!=='reactor'}" class="${(a.bootCore||'mobius')!=='reactor'?'on':''}">莫比乌斯</button>
+          <button type="button" data-boot-core="reactor" aria-pressed="${a.bootCore==='reactor'}" class="${a.bootCore==='reactor'?'on':''}">方舟反应堆</button>
+        </div></div>
+    </div>
     <div class="card" data-sec="font" id="ap_sec_font"><h3>◉ 字体（整体美化 · 支持上传）</h3>
       <div class="hint" style="margin-bottom:9px">所有叙述、对话、报纸与英文原句都会使用所选字体；英文独立套用 <span class="en">Iowan / Palatino 优雅衬线斜体</span> 与金色微光。本机已随文件预置「鼎猎宋刻体」（宋刻气质衬线，字体文件缺失时自动回退系统衬线）。也可上传自己的字体文件，全站即时生效。</div>
       <div class="seg" style="flex-wrap:wrap"><button data-font="__default__" class="${(!a.fontSet&&a.font!=='custom')?'on':''}">主题默认</button>${Object.entries(FONT_PRESETS).map(([k,p])=>`<button data-font="${k}" class="${(a.fontSet&&a.font===k)?'on':''}">${p.label}</button>`).join('')}<button data-font="__custom__" class="${a.font==='custom'?'on':''}">⬆ 自定义</button></div>
@@ -41336,6 +41576,11 @@ apps.appearance={title:'外观',_view:'landing',
   v.querySelector('#ap_dark').onclick=()=>applyTheme('graphite');
   v.querySelector('#ap_light').onclick=()=>applyTheme('mist');
   v.querySelector('#ap_fullscreen').onchange=e=>{store.set('fullscreen',e.target.checked);fsReconcile({userGesture:e.target.checked});};
+  v.querySelectorAll('#ap_boot_core [data-boot-core]').forEach(b=>b.onclick=()=>{
+    const x=store.get('appearance',{});x.bootCore=b.dataset.bootCore;store.set('appearance',x);
+    v.querySelectorAll('#ap_boot_core [data-boot-core]').forEach(o=>{const on=o===b;o.classList.toggle('on',on);o.setAttribute('aria-pressed',String(on));});
+    toast('开屏核心已设为'+(b.dataset.bootCore==='mobius'?'莫比乌斯环':'方舟反应堆')+' · 下次启动生效');
+  });
   fsReconcile(); // 外观页重渲染后同步状态行 / 原生入口按钮
   v.querySelector('#ap_desk').onclick=()=>{goHome();setTimeout(()=>{if($('#skinPanel').style.display==='none')toggleSkinPanel();},60);};
   v.querySelectorAll('[data-apth]').forEach(el=>el.onclick=()=>applyTheme(el.dataset.apth));
@@ -47922,19 +48167,33 @@ function syncBootTheme() {
     r.style.setProperty('--bi-plate', 'rgba(16, 24, 36, 0.85)');
     r.style.setProperty('--bi-plate-border', t.v.line || '#1e2a38');
   }
+  try { StarkMobius.refreshPalette(); } catch (e) {}
+}
+
+/* v12.9：开屏核心视觉（appearance.bootCore，默认 mobius，可在外观中切回 reactor） */
+function applyBootIntroMode(){
+  const intro = $('#bootIntro');
+  if (!intro) return 'mobius';
+  const ap = store.get('appearance', {});
+  const mode = ap.bootCore === 'reactor' ? 'reactor' : 'mobius';
+  intro.setAttribute('data-boot-core', mode);
+  return mode;
 }
 
 function bootReactorIntro(done) {
   const intro = $('#bootIntro');
   if (!intro) { done(); return; }
 
-  // 1. 立即同步当前外观主题色板（未设定时默认晨雾白）
+  // 1. 立即同步当前外观主题色板与开屏核心（未设定时默认晨雾白 + 莫比乌斯环）
+  const bootCore = applyBootIntroMode();
   syncBootTheme();
+  const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
 
   let finished = false;
   const finish = () => {
     if (finished) return;
     finished = true;
+    if (bootCore === 'mobius') { try { StarkMobius.stop(); } catch (e) {} }
     window.__SO_BOOTED__ = true;     // v10.6：开屏真正收尾才置位，供 12s 看门狗判定
     window.__SO_BOOT_DISMISSED__ = true; // 锁定收尾态，避免硬兜底/看门狗重复移除动画
     try { syncClock(); } catch (e) {}
@@ -47943,12 +48202,20 @@ function bootReactorIntro(done) {
       document.body.classList.remove('booting');
       if (intro.parentNode) intro.remove();
       try { done(); } catch (e) { console.error('boot done error:', e); }
-    }, 620);
+      try { window.__SO_FOCUS_MAIN__(); } catch (e) {}
+    }, reduced ? 100 : 620);
   };
 
-  // 支持点击屏幕任何位置快捷跳过
+  // 支持点击屏幕任何位置或 Esc / Enter / Space 快捷跳过（幂等 finish）
   intro.style.cursor = 'pointer';
   intro.onclick = finish;
+  intro.tabIndex = -1;
+  try { intro.focus({ preventScroll: true }); } catch (e) {}
+  intro.onkeydown = (e) => {
+    if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar') {
+      e.preventDefault(); finish();
+    }
+  };
 
   // 2. 注入专属硬件持有人识别文案
   const p = store.profile() || {};
@@ -47964,6 +48231,12 @@ function bootReactorIntro(done) {
   const started = Date.now(), MIN_MS = 2200, MAX_MS = 3800;
   const status = $('#biStatus');
   document.body.classList.add('booting');
+
+  /* 莫比乌斯开屏：两道熔铸光刃上下迎面相行，于中点交汇后融为 176px 3D 丝滑环；减少动态效果时仅渲染静态首帧 */
+  if (bootCore === 'mobius') {
+    const cv = $('#biMobius');
+    if (cv) StarkMobius.start(cv, 176, 1, reduced, 'auto', { converge: true, meetAt: 1.02, morphDur: 0.56 });
+  }
 
   setTimeout(() => {
     try {
@@ -47985,6 +48258,655 @@ function bootReactorIntro(done) {
   };
   poll();
 }
+
+/* ===== v13.0 · 3D「时空手稿」倒 8 / ∞ 莫比乌斯环（开屏 176 / 元旦弹窗 112 共用）
+   横向 Gerono 双纽线单侧闭合厚体纸带 + 半周扭转 + 俯视桌面透视 + 羊皮纸/香槟金金属质感
+   + 沿带面排布的手写公式微刻痕 + 双侧烫金刃线；两道熔铸光刃上下迎面相行、中点交汇融于环体。 */
+const StarkMobius = (() => {
+  const S = 112, DPR = 2, U = 192, V = 14, TH = 0.95, du = Math.PI * 2 / U, EV = 0.0015, EP = 0.01;
+  const AX = 43.5, AZ = 28.5, AY = 4.2, AW = 6.6, FOCAL = 205;
+  const clamp = (v, a, b) => Math.max(a, Math.min(b, v));
+  const norm = v => { const l = Math.hypot(v[0], v[1], v[2]) || 1; return [v[0] / l, v[1] / l, v[2] / l]; };
+  const dot = (a, b) => a[0] * b[0] + a[1] * b[1] + a[2] * b[2];
+  const cross = (a, b) => [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+  const mix = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+  const rgba = (c, a) => `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${clamp(a, 0, 1).toFixed(3)})`;
+  const parseColor = (v) => {
+    v = String(v || '').trim();
+    if (v[0] === '#') {
+      const h = v.slice(1);
+      if (h.length === 3) return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16)];
+      if (h.length >= 6) return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+    }
+    const m = v.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i);
+    return m ? [+m[1], +m[2], +m[3]] : null;
+  };
+  const rgbToHsl = (rgb) => {
+    let r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0, s = 0, l = (mx + mn) / 2;
+    if (d) {
+      s = d / (1 - Math.abs(2 * l - 1));
+      if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+      h *= 60; if (h < 0) h += 360;
+    }
+    return [h, s * 100, l * 100];
+  };
+  const hslToRgb = (h, s, l) => {
+    h = ((h % 360) + 360) % 360; s = clamp(s, 0, 100) / 100; l = clamp(l, 0, 100) / 100;
+    const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+    return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+  };
+  /* 屏幕系光源：x 右、y 上、z 朝向观者 */
+  const L1 = norm([-0.38, 0.86, 0.34]), L2 = norm([0.66, 0.45, 0.60]);
+  /* 倒 8 / ∞ 中心线：世界坐标 X-Z 为水平桌面，Y 为高度（u=0 上跨、u=π 下穿） */
+  const C = (u) => {
+    const s = Math.sin(u), c = Math.cos(u);
+    return [AX * s, AY * c, AZ * s * c * (1 + 0.75 * s * s)];
+  };
+  const basis = (u) => {
+    const p = C(u), pp = C(u + EV), pm = C(u - EV);
+    const T = norm([pp[0] - pm[0], pp[1] - pm[1], pp[2] - pm[2]]);
+    const h = norm(cross([0, 1, 0], T));         // 水平面内、垂直于切线的宽向量基准
+    const b = norm(cross(T, h));                 // 与桌面法向相近的正交基准
+    /* 单侧半周扭转：θ(2π)=θ(0)，但 W 反向 —— 严格闭合的莫比乌斯带 */
+    const th = Math.PI - u / 2 - (Math.PI / 2) * Math.sin(u / 2);
+    const ct = Math.cos(th), st = Math.sin(th);
+    const W = norm([ct * h[0] + st * b[0], ct * h[1] + st * b[1], ct * h[2] + st * b[2]]);
+    return { p, T, W, S: norm(cross(T, W)), a: AW * (0.96 + 0.04 * Math.cos(2 * u)) };
+  };
+  const P = (f, v, s) => [f.p[0] + v * f.W[0] + s * (TH / 2) * f.S[0], f.p[1] + v * f.W[1] + s * (TH / 2) * f.S[1], f.p[2] + v * f.W[2] + s * (TH / 2) * f.S[2]];
+  const ringN = U * (V + 1), NV = 2 * ringN;
+  const vid = (i, j, s) => i === U ? ((1 - s) * ringN + (V - j)) : (s * ringN + i * (V + 1) + j);
+  const pos = new Float32Array(NV * 3), nrm = new Float32Array(NV * 3);
+  for (let s = 0; s < 2; s++) {
+    const sg = s ? -1 : 1;
+    for (let i = 0; i < U; i++) {
+      const u = i * du, f = basis(u), fp = basis(u + EV), fm = basis(u - EV);
+      for (let j = 0; j <= V; j++) {
+        const v = f.a * (-1 + 2 * j / V), p = P(f, v, sg), pP = P(fp, v, sg), pM = P(fm, v, sg);
+        const vp = P(f, v + EP, sg), vm = P(f, v - EP, sg);
+        const duV = [pP[0] - pM[0], pP[1] - pM[1], pP[2] - pM[2]], dvV = [vp[0] - vm[0], vp[1] - vm[1], vp[2] - vm[2]];
+        let n = norm(cross(duV, dvV));
+        if (dot(n, [sg * f.S[0], sg * f.S[1], sg * f.S[2]]) < 0) n = [-n[0], -n[1], -n[2]];
+        const k = vid(i, j, s) * 3;
+        pos[k] = p[0]; pos[k + 1] = p[1]; pos[k + 2] = p[2];
+        nrm[k] = n[0]; nrm[k + 1] = n[1]; nrm[k + 2] = n[2];
+      }
+    }
+  }
+  const F = 2 * U * V + 2 * U;
+  const fp = new Float32Array(F * 12), fn = new Float32Array(F * 3), fu = new Float32Array(F), fb = new Float32Array(F);
+  let fi = 0;
+  const pushQuad = (ids, n, u, band) => {
+    const o = fi * 12;
+    for (let q = 0; q < 4; q++) { const k = ids[q] * 3; fp[o + q * 3] = pos[k]; fp[o + q * 3 + 1] = pos[k + 1]; fp[o + q * 3 + 2] = pos[k + 2]; }
+    const no = fi * 3; fn[no] = n[0]; fn[no + 1] = n[1]; fn[no + 2] = n[2];
+    fu[fi] = u; fb[fi] = band; fi++;
+  };
+  for (let i = 0; i < U; i++) {
+    const u = (i + 0.5) * du, f = basis(u), c = f.p;
+    for (let s = 0; s < 2; s++) for (let j = 0; j < V; j++) {
+      const ids = [vid(i, j, s), vid(i + 1, j, s), vid(i + 1, j + 1, s), vid(i, j + 1, s)];
+      const cx = (pos[ids[0] * 3] + pos[ids[1] * 3] + pos[ids[2] * 3] + pos[ids[3] * 3]) / 4 - c[0];
+      const cy = (pos[ids[0] * 3 + 1] + pos[ids[1] * 3 + 1] + pos[ids[2] * 3 + 1] + pos[ids[3] * 3 + 1]) / 4 - c[1];
+      const cz = (pos[ids[0] * 3 + 2] + pos[ids[1] * 3 + 2] + pos[ids[2] * 3 + 2] + pos[ids[3] * 3 + 2]) / 4 - c[2];
+      let n = norm([
+        (nrm[ids[0] * 3] + nrm[ids[1] * 3] + nrm[ids[2] * 3] + nrm[ids[3] * 3]) / 4,
+        (nrm[ids[0] * 3 + 1] + nrm[ids[1] * 3 + 1] + nrm[ids[2] * 3 + 1] + nrm[ids[3] * 3 + 1]) / 4,
+        (nrm[ids[0] * 3 + 2] + nrm[ids[1] * 3 + 2] + nrm[ids[2] * 3 + 2] + nrm[ids[3] * 3 + 2]) / 4
+      ]);
+      if (dot(n, [cx, cy, cz]) < 0) n = [-n[0], -n[1], -n[2]];
+      pushQuad(ids, n, u, -1 + 2 * (j + 0.5) / V);
+    }
+    for (let e = 0; e < 2; e++) {
+      const side = e ? 1 : -1, ids = side > 0
+        ? [vid(i, V, 0), vid(i + 1, V, 0), vid(i + 1, V, 1), vid(i, V, 1)]
+        : [vid(i, 0, 1), vid(i + 1, 0, 1), vid(i + 1, 0, 0), vid(i, 0, 0)];
+      pushQuad(ids, side > 0 ? f.W : [-f.W[0], -f.W[1], -f.W[2]], u, side * 1.6);
+    }
+  }
+  let pal = null, raf = 0, state = null, vis = null;
+  function refreshPalette(){
+    const cs = getComputedStyle(document.documentElement);
+    const accent = parseColor(cs.getPropertyValue('--bi-accent')) || [148, 158, 170];
+    const gold = parseColor(cs.getPropertyValue('--bi-gold')) || [214, 198, 162];
+    const text = parseColor(cs.getPropertyValue('--bi-text')) || [234, 244, 255];
+    const ap = store.get('appearance', {}) || {}, tid = (THEMES && THEMES[ap.theme]) ? ap.theme : 'mist';
+    const th = (THEMES && THEMES[tid]) || THEMES.mist;
+    const panel2 = parseColor(th && th.v && th.v.panel2) || [23, 31, 42];
+    const forcedDark = state && state.surface === 'dark';
+    const isLight = !forcedDark && !!th.light;
+    const [H, S] = rgbToHsl(accent);
+    let body, shadow, rim, spec, etch;
+    if (isLight) {
+      /* 晨雾白：参考图同款温润羊皮纸 / 香槟金纸带，青蓝仅作暗面微染以呼应系统色 */
+      body = mix([240, 234, 214], gold, 0.10);
+      shadow = mix([128, 124, 106], accent, 0.14);
+      rim = mix([255, 250, 236], gold, 0.22);
+      spec = [255, 253, 245];
+      etch = mix([88, 76, 58], accent, 0.08);
+    } else {
+      /* 深色弹窗：冷调香槟钛金纸带 + 青蓝暗部，保留同一手稿气质且自带微光 */
+      body = mix(hslToRgb(H, clamp(S * 1.5, 48, 88), 54), gold, 0.36);
+      shadow = mix(hslToRgb(H + 10, clamp(S * 1.2, 40, 78), 23), [16, 26, 40], 0.42);
+      rim = mix([255, 240, 202], gold, 0.35);
+      spec = [255, 250, 235];
+      etch = mix(gold, [255, 244, 214], 0.35);
+    }
+    pal = { accent, body, shadow, rim, spec, etch, panel2, text, isLight, forcedDark, gold };
+    if (state && state.once) render(state, state.t);
+    return pal;
+  }
+  /* 上下两道「熔铸光刃」：细长锥形金属光条 + 发光刃尖 + 拖拽光尾，迎面相行至中点 */
+  function drawRods(st, t){
+    const meet = st.meetAt, mdur = st.morphDur, p = pal || refreshPalette(), h0 = S / 2;
+    const pre = clamp(t / meet, 0, 1);
+    const e = pre < 0.5 ? 4 * pre * pre * pre : 1 - Math.pow(-2 * pre + 2, 3) / 2;
+    const post = t > meet ? clamp((t - meet) / (mdur * 0.38), 0, 1) : 0;
+    const fade = t > meet ? Math.pow(1 - post, 1.6) : 1;
+    if (fade <= 0.005) return;
+    const gap = (1 - e) * 56, len = 36 + 12 * (1 - e), headW = 1.9 + 0.9 * e, tailW = 1.1;
+    const amp = p.isLight ? 0.76 : 1;
+    st.ctx.save();
+    st.ctx.globalAlpha = fade * amp;
+    for (const dir of [-1, 1]) {
+      const tipY = h0 + dir * gap, tailY = h0 + dir * (gap + len);
+      const shoulderY = tipY + dir * 4.5;
+      const trailY = h0 + dir * (gap + len + 28 * (0.35 + 0.65 * (1 - e)));
+      const gHalo = st.ctx.createLinearGradient(0, trailY, 0, tipY);
+      gHalo.addColorStop(0, rgba(p.accent, 0));
+      gHalo.addColorStop(0.55, rgba(p.accent, 0.08));
+      gHalo.addColorStop(1, rgba(p.gold, 0.26));
+      st.ctx.strokeStyle = gHalo; st.ctx.lineWidth = 8; st.ctx.lineCap = 'round';
+      st.ctx.beginPath(); st.ctx.moveTo(h0, trailY); st.ctx.lineTo(h0, tipY); st.ctx.stroke();
+      const gBlade = st.ctx.createLinearGradient(0, tailY, 0, tipY);
+      gBlade.addColorStop(0, rgba(p.accent, 0));
+      gBlade.addColorStop(0.22, rgba(p.body, 0.78));
+      gBlade.addColorStop(0.78, rgba(p.spec, 0.96));
+      gBlade.addColorStop(1, rgba(p.spec, 1));
+      st.ctx.fillStyle = gBlade;
+      st.ctx.beginPath();
+      st.ctx.moveTo(h0, tailY); st.ctx.lineTo(h0 - tailW, tailY);
+      st.ctx.lineTo(h0 - headW, shoulderY); st.ctx.lineTo(h0, tipY);
+      st.ctx.lineTo(h0 + headW, shoulderY); st.ctx.lineTo(h0 + tailW, tailY);
+      st.ctx.closePath(); st.ctx.fill();
+      st.ctx.strokeStyle = rgba(p.spec, 0.92); st.ctx.lineWidth = 0.9;
+      st.ctx.beginPath(); st.ctx.moveTo(h0, tailY + dir * 6); st.ctx.lineTo(h0, tipY); st.ctx.stroke();
+      if (e > 0.45) {
+        const fr = 1.5 + 3.5 * Math.pow((e - 0.45) / 0.55, 2);
+        const gf = st.ctx.createRadialGradient(h0, tipY, 0, h0, tipY, fr);
+        gf.addColorStop(0, rgba(p.spec, 0.85));
+        gf.addColorStop(0.4, rgba(p.gold, 0.32));
+        gf.addColorStop(1, rgba(p.accent, 0));
+        st.ctx.fillStyle = gf; st.ctx.beginPath(); st.ctx.arc(h0, tipY, fr, 0, Math.PI * 2); st.ctx.fill();
+      }
+    }
+    st.ctx.restore();
+  }
+  function drawMergeFlash(st, t){
+    const meet = st.meetAt, mdur = st.morphDur, dt = t - meet;
+    if (dt < -0.08 || dt > mdur * 0.8) return;
+    const p = pal || refreshPalette(), h0 = S / 2, amp = p.isLight ? 0.55 : 1;
+    st.ctx.save();
+    if (dt < 0) {
+      const a = (dt + 0.08) / 0.08, r = 6 + 6 * a;
+      const g = st.ctx.createRadialGradient(h0, h0, 0, h0, h0, r);
+      g.addColorStop(0, rgba(p.spec, 0.55 * a * amp));
+      g.addColorStop(1, rgba(p.accent, 0));
+      st.ctx.fillStyle = g; st.ctx.beginPath(); st.ctx.arc(h0, h0, r, 0, Math.PI * 2); st.ctx.fill();
+    } else {
+      const k = clamp(dt / (mdur * 0.8), 0, 1), a = Math.pow(1 - k, 2) * amp;
+      const r = 8 + 24 * (1 - Math.pow(1 - k, 2));
+      const g = st.ctx.createRadialGradient(h0, h0, 0, h0, h0, r);
+      g.addColorStop(0, rgba(p.spec, 0.85 * a));
+      g.addColorStop(0.25, rgba(p.gold, 0.42 * a));
+      g.addColorStop(0.65, rgba(p.accent, 0.14 * a));
+      g.addColorStop(1, rgba(p.accent, 0));
+      st.ctx.fillStyle = g; st.ctx.beginPath(); st.ctx.arc(h0, h0, r, 0, Math.PI * 2); st.ctx.fill();
+      st.ctx.strokeStyle = rgba(p.rim, 0.55 * a); st.ctx.lineWidth = 1.1;
+      st.ctx.beginPath(); st.ctx.ellipse(h0, h0, 8 + 34 * k, 5 + 16 * k, 0, 0, Math.PI * 2); st.ctx.stroke();
+    }
+    st.ctx.restore();
+  }
+  function render(st, t){
+    const ctx = st.ctx, h0 = S / 2, p = pal || refreshPalette();
+    const sc = st.once ? 1 : 0.90 + 0.10 * Math.min(1, t / 0.45);
+    const alpha = 0.90 + 0.035 * Math.sin(2 * Math.PI * t / 10); // 俯视仰角 ~51.5°
+    const beta = 0.065 * Math.sin(2 * Math.PI * t / 9);          // 轻微水平摆动
+    const ca = Math.cos(alpha), sa = Math.sin(alpha), cb = Math.cos(beta), sb = Math.sin(beta);
+    /* 世界 → 相机：先绕竖直 Y 轴微摆，再按仰角俯视，最后做柔和透视缩放 */
+    const view = (q) => {
+      const x1 = q[0] * cb + q[2] * sb, z1 = -q[0] * sb + q[2] * cb, y1 = q[1];
+      return [x1, y1 * ca + z1 * sa, -y1 * sa + z1 * ca];
+    };
+    const kf = (dep) => sc * FOCAL / (FOCAL + dep);
+    const proj = (q) => { const v = view(q), k = kf(v[2]); return [h0 + v[0] * k, h0 - v[1] * k, v[2], k]; };
+    ctx.clearRect(0, 0, S, S);
+    ctx.setTransform(DPR * (st.out / S), 0, 0, DPR * (st.out / S), 0, 0);
+    const cvg = !!st.converge, meet = st.meetAt || 1.02, mdur = st.morphDur || 0.56;
+    const kMorph = cvg ? clamp((t - meet) / mdur, 0, 1) : 1;
+    const ringAlpha = cvg ? (t < meet ? 0 : clamp(kMorph / 0.16, 0, 1)) : 1;
+    const unfolded = 1 - Math.pow(1 - kMorph, 2.4);
+    const mx = cvg ? 0.06 + 0.94 * unfolded : 1;
+    const my = cvg ? 1.06 - 0.06 * unfolded : 1;
+    const sx = (x) => h0 + (x - h0) * mx, sy = (y) => h0 + (y - h0) * my;
+    if (cvg && t < meet + mdur * 0.42) drawRods(st, t);
+    if (ringAlpha <= 0.002) { if (cvg) drawMergeFlash(st, t); return; }
+    ctx.save(); ctx.globalAlpha = ringAlpha;
+
+    /* 桌面接触投影：低角度俯视下偏下的柔和大椭圆，呼应参考图纸带投影 */
+    {
+      const sz = Math.min(1, st.out / 160), a0 = (p.isLight ? 0.17 : 0.36) * sz;
+      const ex = h0, ey = h0 + 21 * sc, rx = 44 * sc * sz * mx, ry = 9 * sc * sz;
+      const col = p.isLight ? [86, 82, 68] : [0, 0, 0];
+      ctx.save(); ctx.translate(ex, ey); ctx.scale(1, ry / rx);
+      const g = ctx.createRadialGradient(0, 0, 0, 0, 0, rx);
+      g.addColorStop(0, rgba(col, a0)); g.addColorStop(0.65, rgba(col, a0 * 0.35)); g.addColorStop(1, rgba(col, 0));
+      ctx.fillStyle = g; ctx.beginPath(); ctx.arc(0, 0, rx, 0, Math.PI * 2); ctx.fill(); ctx.restore();
+    }
+
+    const phase = 1.25 * t, faces = [];
+    for (let i = 0; i < F; i++) {
+      const o = i * 12;
+      const A = proj([fp[o], fp[o + 1], fp[o + 2]]), B = proj([fp[o + 3], fp[o + 4], fp[o + 5]]);
+      const Cq = proj([fp[o + 6], fp[o + 7], fp[o + 8]]), D = proj([fp[o + 9], fp[o + 10], fp[o + 11]]);
+      const z = (A[2] + B[2] + Cq[2] + D[2]) * 0.25;
+      const cx0 = sx((A[0] + B[0] + Cq[0] + D[0]) * 0.25), cy0 = sy((A[1] + B[1] + Cq[1] + D[1]) * 0.25);
+      /* 视空间 z 指向场景深处；转为屏幕系（z 朝向观者）后统一做剔除与光照 */
+      const no = i * 3;
+      const nv = [cb * fn[no] + sb * fn[no + 2],
+                  ca * fn[no + 1] + sa * (-sb * fn[no] + cb * fn[no + 2]),
+                  -sa * fn[no + 1] + ca * (-sb * fn[no] + cb * fn[no + 2])];
+      const n = [nv[0], nv[1], -nv[2]];
+      const Vv = norm([h0 - cx0, cy0 - h0, FOCAL + z]);
+      if (dot(n, Vv) <= 0) continue;
+      const pts = [[sx(A[0]), sy(A[1])], [sx(B[0]), sy(B[1])], [sx(Cq[0]), sy(Cq[1])], [sx(D[0]), sy(D[1])]];
+      const u = fu[i], vN = fb[i], isEdge = Math.abs(vN) > 1.2, av = clamp(Math.abs(vN), 0, 1);
+      /* 纸带柔和横向卷曲 + 倒角边缘 + 极细中缝压痕 */
+      const roll = 0.5 + 0.5 * Math.cos(vN * 2.1 - 0.4);
+      const bevel = Math.pow(av, 9), crease = Math.exp(-(vN * vN) / 0.015);
+      const H1 = norm([L1[0] + Vv[0], L1[1] + Vv[1], L1[2] + Vv[2]]);
+      const H2 = norm([L2[0] + Vv[0], L2[1] + Vv[1], L2[2] + Vv[2]]);
+      const wrap = clamp((dot(n, L1) + 0.58) / 1.58 + 0.12 * Math.max(0, dot(n, L2)), 0, 1);
+      const spec1 = Math.pow(Math.max(0, dot(n, H1)), 20) * (p.isLight ? 0.24 : 0.42);
+      const spec2 = Math.pow(Math.max(0, dot(n, H2)), 9) * 0.20;
+      const fres = Math.pow(1 - Math.max(0, dot(n, Vv)), 3);
+      /* 交叉区下穿 strands 压暗，强化上下层叠与纸带立体感 */
+      const crossAO = Math.exp(-(cx0 * cx0 / 90 + cy0 * cy0 / 90)) * (Math.cos(u) > 0.35 ? 1 : 0);
+      const ao = (0.70 + 0.30 * clamp((26 - z) / 48, 0, 1)) * (1 - 0.14 * crease) * (1 - 0.22 * crossAO);
+      const pulse = Math.exp(-Math.pow(Math.sin((u - phase) / 2), 2) * 30) * (p.isLight ? 0.045 : 0.16);
+      let base = mix(p.shadow, p.body, wrap * (0.86 + 0.14 * roll));
+      base = mix(base, p.rim, bevel * (p.isLight ? 0.50 : 0.62) + fres * 0.24);
+      if (isEdge) base = mix(base, p.rim, 0.62);
+      const col = [0, 1, 2].map(ch => clamp(
+        base[ch] * ao + p.spec[ch] * spec1 + p.gold[ch] * spec2 * 0.55
+        + (isEdge ? p.gold[ch] * 0.10 : 0) + p.spec[ch] * pulse, 0, p.isLight ? 252 : 255) | 0);
+      faces.push({ z, pts, i, col: `rgb(${col[0]},${col[1]},${col[2]})` });
+    }
+    faces.sort((a, b) => a.z - b.z);
+    ctx.lineWidth = 0.45; ctx.lineJoin = 'round';
+    for (const q of faces) {
+      ctx.fillStyle = ctx.strokeStyle = q.col;
+      ctx.beginPath(); ctx.moveTo(q.pts[0][0], q.pts[0][1]);
+      for (let m = 1; m < 4; m++) ctx.lineTo(q.pts[m][0], q.pts[m][1]);
+      ctx.closePath(); ctx.fill(); ctx.stroke();
+    }
+    /* 手写公式微刻痕：沿纸带参数面绘制细小符号笔画，透视跟随带面，深浅双主题自适应 */
+    {
+      const count = st.out >= 150 ? 22 : 13;
+      ctx.save();
+      ctx.strokeStyle = rgba(p.etch, p.isLight ? 0.44 : 0.46);
+      ctx.lineWidth = st.out >= 150 ? 0.52 : 0.42;
+      ctx.lineCap = 'round';
+      for (let k = 0; k < count; k++) {
+        const u = (k + 0.35) * Math.PI * 2 / count;
+        const f = basis(u);
+        const z = view(f.p)[2];
+        if (z > 18) continue; /* 远侧极小区域省略，避免糊成噪点 */
+        const a = clamp((24 - z) / 40, 0.25, 1) * (p.isLight ? 0.85 : 0.95);
+        ctx.globalAlpha = ringAlpha * a;
+        /* 每组 3~4 笔模拟手写积分 / 括号 / 分式 */
+        for (let g = 0; g < 3; g++) {
+          const u0 = u + (g - 1) * 0.036, ff = basis(u0);
+          const v0 = f.a * (-0.52 + ((k * 7 + g * 3) % 5) * 0.22);
+          const p0 = proj(P(ff, v0, 1)), p1 = proj(P(basis(u0 + 0.026), v0 + f.a * (g % 2 ? 0.26 : -0.24), 1));
+          ctx.beginPath(); ctx.moveTo(sx(p0[0]), sy(p0[1]));
+          ctx.lineTo(sx(p1[0]), sy(p1[1])); ctx.stroke();
+        }
+        if (k % 3 === 0) {
+          const ff = basis(u + 0.04);
+          const q0 = proj(P(ff, -f.a * 0.42, 1)), q1 = proj(P(basis(u + 0.055), f.a * 0.42, 1));
+          ctx.beginPath(); ctx.moveTo(sx(q0[0]), sy(q0[1]));
+          ctx.lineTo(sx(q1[0]), sy(q1[1])); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+    /* 双侧烫金刃线：沿纸带两条单侧边界，深度调制明暗 */
+    ctx.save();
+    if (!p.isLight) ctx.globalCompositeOperation = 'lighter';
+    ctx.lineWidth = st.out >= 150 ? 0.70 : 0.55;
+    for (const side of [-1, 1]) {
+      for (let i = 0; i < U; i++) {
+        const f0 = basis(i * du), f1 = basis((i + 1) * du);
+        const q0 = proj(P(f0, side * f0.a, 0)), q1 = proj(P(f1, side * f1.a, 0));
+        const z = (q0[2] + q1[2]) * 0.5;
+        const a = (p.isLight ? 0.34 : 0.56) * clamp((30 - z) / 44, 0.08, 1);
+        ctx.strokeStyle = rgba(p.isLight ? p.gold : p.rim, a);
+        ctx.beginPath(); ctx.moveTo(sx(q0[0]), sy(q0[1])); ctx.lineTo(sx(q1[0]), sy(q1[1])); ctx.stroke();
+      }
+    }
+    ctx.restore();
+    ctx.restore();
+    if (cvg) drawMergeFlash(st, t);
+  }
+  function frame(now){
+    raf = 0;
+    if (!state || !state.cv.isConnected || document.hidden) return;
+    if (now - state.last < 33) { raf = requestAnimationFrame(frame); return; }
+    const dt = state.last ? Math.min(0.05, (now - state.last) / 1000) : 0.016;
+    state.last = now; state.t += dt * state.sp;
+    render(state, state.t);
+    raf = requestAnimationFrame(frame);
+  }
+  function stop(){
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    if (vis) { document.removeEventListener('visibilitychange', vis); vis = null; }
+    state = null;
+  }
+  function start(cv, size, speed, once, surface, opts){
+    if (!cv) return;
+    stop();
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    const out = size || 112, sp = speed || 1;
+    const sf = surface || (cv.id === 'ny27_mobius' ? 'dark' : 'auto');
+    const o = opts || {};
+    cv.width = Math.round(out * DPR); cv.height = Math.round(out * DPR);
+    cv.style.width = out + 'px'; cv.style.height = out + 'px';
+    ctx.setTransform(DPR * (out / S), 0, 0, DPR * (out / S), 0, 0);
+    state = { cv, ctx, once: !!once, sp, out, surface: sf, t: once ? 0.9 : 0, last: 0,
+      converge: !once && o.converge !== false, meetAt: o.meetAt || 1.02, morphDur: o.morphDur || 0.56 };
+    refreshPalette();
+    vis = () => {
+      if (!document.hidden && state && !state.once && !raf && state.cv.isConnected) {
+        state.last = 0; raf = requestAnimationFrame(frame);
+      }
+    };
+    document.addEventListener('visibilitychange', vis);
+    if (once) render(state, state.t);
+    else raf = requestAnimationFrame(frame);
+  }
+  function seek(t){
+    if (!state) return;
+    state.t = t;
+    render(state, t);
+  }
+  return { start, stop, refreshPalette, seek };
+})();
+
+/* ===== v12.9 · 2027 元旦跨年开屏弹窗（现实时间判定 / 双时段文案 / 新年祝福音频） =====
+   触发条件：玩家设备真实本地时间 = 2027-01-01
+   · 00:00:00 ~ 05:59:59 → 零点推送（STARK_OS // 系统提醒）
+   · 06:00:00 ~ 23:59:59 → 优先通讯接入（AI 名称按玩家世界线年份判定）
+   两个时段各自独立记账：触发零点后仍可触发白天，但同一时段内只弹一次。
+   预览参数：?ny=midnight / ?ny=day 可强制预览任意时段；?ny=1 按真实时间强制重播（均不消耗真实次数）。
+   ============================================================================ */
+const StarkNewYear = (() => {
+  const AUDIO_URL = './happynewyear.mp3';
+  /* 零点与白天两个时段各自独立记录，互不挤占：两者均可触发，但每时段各仅弹一次 */
+  const SHOWN_PREFIX = 'ny2027_shown_';
+  const STAMP = '2027-01-01';
+  let layer = null, audioEl = null, playBtn = null, currentVariant = null, forced = false;
+  const shownKey = v => SHOWN_PREFIX + v;
+  const isShown = v => { try { return store.get(shownKey(v)) === STAMP; } catch (e) { return false; } };
+  const markShown = v => { try { store.set(shownKey(v), STAMP); } catch (e) {} };
+
+  const CSS = `
+  @keyframes ny27Rise{from{opacity:0;transform:translateY(20px) scale(.98)}to{opacity:1;transform:translateY(0) scale(1)}}
+  @keyframes ny27Sweep{0%{transform:translateX(-110%)}100%{transform:translateX(110%)}}
+  @keyframes ny27Eq{0%,100%{transform:scaleY(.28)}50%{transform:scaleY(1)}}
+  .ny27-layer{position:fixed;inset:0;z-index:100000;display:flex;align-items:center;justify-content:center;
+    padding:18px;background:radial-gradient(ellipse at 50% 22%,rgba(20,42,68,.82),rgba(4,8,14,.96) 60%,rgba(2,4,8,.99));
+    backdrop-filter:blur(16px);-webkit-backdrop-filter:blur(16px);color:#eaf4ff;
+    --ny27-font:"DingLie SongKe","STARKOS Custom","Source Han Serif SC","Noto Serif SC","Songti SC",serif;
+    font-family:var(--ny27-font);overflow-y:auto}
+  .ny27-layer::before{content:'';position:fixed;inset:0;pointer-events:none;opacity:.34;
+    background-image:radial-gradient(1px 1px at 18% 22%,#8fd4ff 50%,transparent),radial-gradient(1px 1px at 76% 14%,#f5c56a 50%,transparent),
+      radial-gradient(1px 1px at 34% 78%,#8fd4ff 50%,transparent),radial-gradient(1px 1px at 86% 72%,#f5c56a 50%,transparent),
+      radial-gradient(1px 1px at 52% 8%,#eaf4ff 50%,transparent);background-size:220px 220px}
+  .ny27-layer *{box-sizing:border-box}
+  /* 单一通透表面：无嵌套卡片、无子面板、仅用发丝线与留白分层 */
+  .ny27-card{position:relative;width:100%;max-width:400px;padding:24px 26px 22px;border-radius:18px;overflow:hidden;
+    background:linear-gradient(168deg,rgba(13,23,37,.86),rgba(6,11,19,.94) 65%,rgba(9,15,25,.92));
+    box-shadow:0 30px 90px rgba(0,0,0,.7),0 0 60px rgba(53,208,255,.09);
+    animation:ny27Rise .55s cubic-bezier(.22,1,.36,1) both}
+  .ny27-scan{position:absolute;top:0;left:24px;right:24px;height:1px;overflow:hidden;
+    background:linear-gradient(90deg,transparent,rgba(214,173,102,.22),transparent)}
+  .ny27-scan::after{content:'';position:absolute;inset:0;width:42%;
+    background:linear-gradient(90deg,transparent,rgba(245,197,106,.95),rgba(53,208,255,.7),transparent);
+    animation:ny27Sweep 3.6s linear infinite}
+  .ny27-mobius{width:112px;height:112px;margin:0 auto 6px;position:relative;display:grid;place-items:center}
+  .ny27-mobius::before{content:'';position:absolute;inset:6px;border-radius:50%;pointer-events:none;
+    background:radial-gradient(circle,color-mix(in srgb,var(--bi-gold,#f5b942) 22%,transparent),color-mix(in srgb,var(--bi-accent,#35d0ff) 10%,transparent) 48%,transparent 72%);filter:blur(8px)}
+  .ny27-mobius canvas{position:relative;width:112px;height:112px;display:block}
+  .ny27-head{text-align:center;position:relative}
+  .ny27-eyebrow{font-family:var(--ny27-font);
+    font-size:15.5px;font-weight:700;letter-spacing:.18em;color:#f5c56a;text-transform:uppercase;line-height:1.5;
+    text-shadow:0 0 18px rgba(245,197,106,.25)}
+  .ny27-layer[data-variant="day"] .ny27-eyebrow{color:#7fdcff;text-shadow:0 0 18px rgba(127,220,255,.25)}
+  .ny27-subline{margin-top:5px;font-family:var(--ny27-font);
+    font-size:9.8px;letter-spacing:.16em;color:rgba(180,205,228,.6)}
+  .ny27-div{height:1px;margin:16px 0 0;background:linear-gradient(90deg,transparent,rgba(214,173,102,.28),rgba(53,208,255,.22),transparent)}
+  .ny27-body{padding:16px 2px 2px;font-size:14px;line-height:1.98;color:#e8f1fb;
+    white-space:pre-wrap;word-break:break-word;letter-spacing:.035em;
+    text-shadow:0 1px 2px rgba(0,0,0,.45)}
+  .ny27-ai-tag{display:flex;align-items:center;gap:7px;margin:0 0 10px;
+    font-family:var(--ny27-font);font-size:10.5px;letter-spacing:.14em;color:#9de4ff}
+  .ny27-ai-tag i{width:5px;height:5px;border-radius:50%;background:#5be2ff;box-shadow:0 0 8px #5be2ff}
+  .ny27-sound{display:flex;align-items:center;gap:12px;margin-top:18px;padding-top:13px;
+    border-top:1px solid rgba(214,173,102,.18)}
+  .ny27-play{display:inline-flex;align-items:center;gap:7px;flex:0 0 auto;padding:2px 0;
+    border:none;background:none;cursor:pointer;color:#f8d79b;
+    font-family:var(--ny27-font);font-size:12.5px;font-weight:700;letter-spacing:.06em;transition:.2s}
+  .ny27-play:hover{color:#ffedc2;text-shadow:0 0 12px rgba(245,197,106,.45)}
+  .ny27-play:focus-visible{outline:1px solid #7fdcff;outline-offset:4px}
+  .ny27-play svg{width:13px;height:13px;flex:0 0 13px;fill:currentColor}
+  .ny27-play[data-playing="1"] svg{display:none}
+  .ny27-eq{display:none;align-items:flex-end;gap:2px;height:13px}
+  .ny27-play[data-playing="1"] .ny27-eq{display:flex}
+  .ny27-eq i{display:block;width:2px;height:13px;border-radius:2px;background:#f5c56a;
+    transform-origin:bottom;animation:ny27Eq .72s ease-in-out infinite}
+  .ny27-eq i:nth-child(2){animation-delay:.14s;animation-duration:.56s}
+  .ny27-eq i:nth-child(3){animation-delay:.28s;animation-duration:.82s}
+  .ny27-eq i:nth-child(4){animation-delay:.08s;animation-duration:.64s}
+  .ny27-eq i:nth-child(5){animation-delay:.36s;animation-duration:.74s}
+  .ny27-prog{display:flex;align-items:center;gap:7px;flex:1;min-width:0;
+    font-family:var(--font-mono,'SFMono-Regular',Consolas,monospace);font-size:9px;color:rgba(180,205,228,.62)}
+  .ny27-track{position:relative;flex:1;height:2px;border-radius:2px;background:rgba(255,255,255,.14);overflow:hidden}
+  .ny27-fill{position:absolute;inset:0 auto 0 0;width:0;background:linear-gradient(90deg,#f5c56a,#7fdcff);transition:width .18s linear}
+  .ny27-err{margin-top:7px;font-size:10px;color:#ff9b9b;display:none}
+  .ny27-foot{margin-top:18px}
+  .ny27-cta{width:100%;min-height:46px;border:none;border-radius:11px;cursor:pointer;
+    background:linear-gradient(135deg,#ffe0a8,#f5b942 55%,#e59b2d);color:#241604;
+    font-family:var(--ny27-font);font-size:14.5px;font-weight:700;letter-spacing:.1em;
+    text-shadow:0 1px 0 rgba(255,255,255,.35);
+    box-shadow:0 10px 26px rgba(245,185,66,.24),inset 0 1px 0 rgba(255,255,255,.6);transition:.2s}
+  .ny27-cta:hover{transform:translateY(-1px);box-shadow:0 14px 32px rgba(245,185,66,.38)}
+  .ny27-cta:active{transform:translateY(0)}
+  .ny27-cta:focus-visible{outline:2px solid #7fdcff;outline-offset:3px}
+  .ny27-sign{margin-top:13px;text-align:center;font-family:var(--font-mono,'SFMono-Regular',Consolas,monospace);
+    font-size:9px;letter-spacing:.14em;color:rgba(180,205,228,.44)}
+  @media(max-width:380px){.ny27-card{padding:20px 18px 18px}.ny27-body{font-size:12.8px}
+    .ny27-sound{gap:8px}.ny27-play{font-size:11.5px}}
+  @media(prefers-reduced-motion:reduce){.ny27-card,.ny27-scan::after,.ny27-eq i{animation:none!important}}
+  `;
+
+  function realVariant(){
+    const n = new Date();
+    if (n.getFullYear() !== 2027 || n.getMonth() + 1 !== 1 || n.getDate() !== 1) return null;
+    return n.getHours() < 6 ? 'midnight' : 'day';
+  }
+  function forceParam(){
+    try {
+      const q = new URLSearchParams(location.search).get('ny');
+      if (q === 'midnight' || q === 'day' || q === '1' || q === 'true') return q;
+    } catch (e) {}
+    return '';
+  }
+  function aiIdentity(){
+    let y = 2008;
+    try { y = Number(worldClock().y) || 2008; } catch (e) {}
+    return y >= 2015 ? { cn:'星期五', en:'F.R.I.D.A.Y.' } : { cn:'贾维斯', en:'J.A.R.V.I.S.' };
+  }
+  const fmtTime = s => {
+    s = Math.max(0, Math.floor(Number(s) || 0));
+    return String(Math.floor(s / 60)).padStart(2, '0') + ':' + String(s % 60).padStart(2, '0');
+  };
+  function markup(variant){
+    const day = variant === 'day';
+    const ai = aiIdentity();
+    const channel = day ? '[STARK_OS] 优先通讯接入' : 'STARK_OS // 系统提醒';
+    const eyebrow = '时空来信';
+    const subline = day
+      ? `${channel} · 2027.01.01 · NEW YEAR DAY`
+      : `${channel} · 2027.01.01 · 00:00 — 06:00`;
+    const body = day
+      ? `${ai.cn}提醒我，今天是新年第一天，按人类社交礼仪得说点吉利话。本来打算让公关部随便群发一张电子贺卡，但那些模板实在丑得没法看。 行吧，新年快乐。 昨晚外面的烟花吵得要命，我干脆在实验室待到天亮，顺便远程把你这台设备的后台也优化了一遍。新的一年，照顾好自己，少熬夜——这话从我嘴里说出来是有点没说服力，但你最好听进去。 去吃顿好点的早饭，账单算我名下。`
+      : '倒计时结束了。我让系统插了条开屏推送，别紧张，只是为了省掉那些无聊的群发消息。过去这一年辛苦了，今晚把烦恼和待办事项全扔进回收站吧。至于明天的麻烦？明天再说，今晚只管痛快。新年快乐。';
+    const cta = day ? '[ 知道了 ]' : '[清空待办，立刻开启]';
+    return `<div class="ny27-card" role="dialog" aria-modal="true" aria-label="${esc(eyebrow)}">
+      <div class="ny27-scan" aria-hidden="true"></div>
+      <div class="ny27-head">
+        <div class="ny27-mobius" aria-hidden="true"><canvas id="ny27_mobius" width="224" height="224"></canvas></div>
+        <div class="ny27-eyebrow">${esc(eyebrow)}</div>
+        <div class="ny27-subline">${subline}</div>
+      </div>
+      <div class="ny27-div" aria-hidden="true"></div>
+      <div class="ny27-body">${day ? `<div class="ny27-ai-tag"><i></i>${esc(ai.cn)} · ${esc(ai.en)} · 在线</div>` : ''}${esc(body)}</div>
+      <div class="ny27-sound">
+        <button type="button" class="ny27-play" id="ny27_play" data-playing="0" aria-label="点击播放新年祝福">
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5.2v13.6L19 12 8 5.2Z"/></svg>
+          <span class="ny27-eq" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i></span>
+          <span id="ny27_play_txt">点击播放新年祝福</span>
+        </button>
+        <div class="ny27-prog"><span id="ny27_cur">00:00</span><div class="ny27-track"><div class="ny27-fill" id="ny27_fill"></div></div><span id="ny27_dur">00:00</span></div>
+      </div>
+      <div class="ny27-err" id="ny27_err"></div>
+      <audio id="ny27_audio" src="${AUDIO_URL}" preload="metadata"></audio>
+      <div class="ny27-foot">
+        <button type="button" class="ny27-cta" id="ny27_cta">${esc(cta)}</button>
+        <div class="ny27-sign">STARK OS · ENCRYPTED TRANSMISSION · 2027 01 01</div>
+      </div>
+    </div>`;
+  }
+  /* 复用共享 3D 丝滑莫比乌斯渲染器（与启动开屏同源，保证视觉一致）：两道熔铸光刃交汇融环 */
+  function startMobius(cv){
+    const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
+    StarkMobius.start(cv, 112, 1, reduced, 'dark', { converge: true, meetAt: 0.62, morphDur: 0.48 });
+  }
+  function dismiss(){
+    StarkMobius.stop();
+    try { if (audioEl) { audioEl.pause(); } } catch (e) {}
+    if (layer && layer.parentNode) layer.remove();
+    layer = null; audioEl = null; playBtn = null; currentVariant = null; forced = false;
+  }
+  function show(variant, force){
+    if (layer) dismiss();
+    if (variant !== 'midnight' && variant !== 'day') return false;
+    currentVariant = variant; forced = !!force;
+    if (!document.getElementById('ny27Style')) {
+      const st = document.createElement('style'); st.id = 'ny27Style'; st.textContent = CSS;
+      document.head.appendChild(st);
+    }
+    layer = document.createElement('div');
+    layer.className = 'ny27-layer';
+    layer.dataset.variant = variant;
+    layer.innerHTML = markup(variant);
+    (document.body || document.documentElement).appendChild(layer);
+    startMobius(layer.querySelector('#ny27_mobius'));
+    audioEl = layer.querySelector('#ny27_audio');
+    playBtn = layer.querySelector('#ny27_play');
+    const txt = layer.querySelector('#ny27_play_txt');
+    const cur = layer.querySelector('#ny27_cur');
+    const dur = layer.querySelector('#ny27_dur');
+    const fill = layer.querySelector('#ny27_fill');
+    const err = layer.querySelector('#ny27_err');
+
+    playBtn.onclick = async () => {
+      if (!audioEl) return;
+      err.style.display = 'none';
+      if (!audioEl.paused) { audioEl.pause(); return; }
+      try {
+        await audioEl.play();
+      } catch (e) {
+        err.textContent = '音频未能播放，请确认 happynewyear.mp3 与 index.html 位于同一目录。';
+        err.style.display = 'block';
+      }
+    };
+    audioEl.addEventListener('play', () => { playBtn.dataset.playing = '1'; txt.textContent = '新年祝福播放中 · 点击暂停'; });
+    audioEl.addEventListener('pause', () => { playBtn.dataset.playing = '0'; txt.textContent = '点击播放新年祝福'; });
+    audioEl.addEventListener('ended', () => { playBtn.dataset.playing = '0'; txt.textContent = '点击重播新年祝福'; });
+    audioEl.addEventListener('timeupdate', () => {
+      const d = audioEl.duration || 0;
+      if (cur) cur.textContent = fmtTime(audioEl.currentTime);
+      if (dur && isFinite(d)) dur.textContent = fmtTime(d);
+      if (fill && d) fill.style.width = Math.min(100, audioEl.currentTime / d * 100).toFixed(2) + '%';
+    });
+    audioEl.addEventListener('loadedmetadata', () => { if (dur && isFinite(audioEl.duration)) dur.textContent = fmtTime(audioEl.duration); });
+    audioEl.addEventListener('error', () => {
+      err.textContent = '未找到 happynewyear.mp3，请将音频与 index.html 放在同一目录。';
+      err.style.display = 'block';
+    });
+
+    layer.querySelector('#ny27_cta').onclick = () => {
+      if (variant === 'midnight') {
+        try {
+          const n = Array.isArray(store.get('ntTodo', [])) ? store.get('ntTodo', []) : [];
+          store.set('ntTodo', []);
+          toast('待办已清空 · 新年快乐，2027');
+        } catch (e) {}
+      } else {
+        toast('收到，新年快乐 · 2027');
+      }
+      if (!forced && currentVariant) markShown(currentVariant);
+      dismiss();
+    };
+    return true;
+  }
+  function check(){
+    if (layer) return true; /* 幂等：boot 回调与独立看门狗只弹一次，避免重建闪烁 */
+    const q = forceParam();
+    if (q === 'midnight' || q === 'day') return show(q, true); /* 预览不消耗真实触发次数 */
+    const v = realVariant();
+    if (!v) return false;
+    const replay = (q === '1' || q === 'true'); /* ?ny=1 强制重播，同样不改写持久化记录 */
+    if (!replay && isShown(v)) return false;
+    if (!replay) markShown(v);
+    return show(v, replay);
+  }
+  return { check, show, dismiss, realVariant, aiIdentity };
+})();
+/* 独立开屏看门狗：不依赖 bootReactorIntro(done) 是否执行（弱网鉴权卡住时
+   10s 硬兜底只移除开机舱、不会运行 done），开机舱消失后自动触发跨年弹窗。 */
+(function ny27BootWatch(){
+  const t0 = Date.now();
+  const tick = () => {
+    if (document.querySelector('.ny27-layer')) return;
+    const booting = document.body.classList.contains('booting') || !!document.getElementById('bootIntro');
+    const elapsed = Date.now() - t0;
+    if ((!booting || elapsed > 11000) && elapsed > 800) {
+      try { StarkNewYear.check(); } catch (e) {}
+      return;
+    }
+    setTimeout(tick, 180);
+  };
+  setTimeout(tick, 800);
+})();
 
 /* ============================================================
    启动
@@ -48210,6 +49132,7 @@ setTimeout(() => {
 
     SFX.on = store.get('sfxOn', true);
     applyAppearance();
+    try { applyBootIntroMode(); } catch (e) {}
     applyWlStoryFs();   /* v12.1 世界线剧情字号：恢复上次选择 / 默认跟随全局 */
     /* v12.0 桌面版本徽标：与 APP_VERSION 常量保持同步 */
     try{const _vc=document.getElementById('deskVerChip');if(_vc)_vc.textContent='STARK OS · '+APP_VERSION.current;}catch(e){}
@@ -48238,6 +49161,8 @@ setTimeout(() => {
 
     bootReactorIntro(() => {
    applyCustomWallpaper();
+   /* v12.9：2027 元旦跨年开屏（按真实时间判定，优先级高于日常简报横幅） */
+   setTimeout(() => { try { StarkNewYear.check(); } catch (e) {} }, 760);
    try{ checkAppVersionUpdate(); }catch(e){}   // 版本自检：发现新版弹窗确认，支持热更新
 try{ setupAutoUpdateDaemon(); }catch(e){}   // ✅ 启动自动免刷新 OTA 探活守护
       if(((store.state()||{}).affinity||0) >= 151 && !store.get('bootFxSeen',[]).includes('t5')){
