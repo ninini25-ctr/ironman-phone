@@ -1516,42 +1516,24 @@ body.guide-open {
 .bi-skip-hint{margin-top:4px;font-family:var(--font-mono);font-size:9px;letter-spacing:1.2px;
   color:var(--bi-text-dim);opacity:0;text-align:center;animation:biIn .5s ease 1.8s forwards}
 
-/* ===== v12.9 默认开屏核心：3D 丝滑莫比乌斯环（与旧方舟反应堆严格互斥） ===== */
-.boot-intro .bi-mobius-wrap{display:none;position:relative;width:100%;height:100%;align-items:center;justify-content:center}
-.boot-intro[data-boot-core="mobius"] .bi-svg,
-.boot-intro[data-boot-core="mobius"] .bi-rays{display:none}
-.boot-intro[data-boot-core="mobius"] .bi-mobius-wrap{display:flex}
-.boot-intro[data-boot-core="mobius"] .bi-aura{
+/* ===== v13.0 默认开屏核心：霍华德·斯塔克「1974 博览会模型」（与旧方舟反应堆严格互斥）
+   三幕编排：手绘晶体元素先逐笔勾出并流光奔涌 → 渐变擦除 → 1974 博览会微缩模型在后升起点亮转台 ===== */
+.boot-intro .bi-expo-wrap{display:none;position:relative;width:100%;height:100%;align-items:center;justify-content:center}
+.boot-intro[data-boot-core="expo"] .bi-svg,
+.boot-intro[data-boot-core="expo"] .bi-rays{display:none}
+.boot-intro[data-boot-core="expo"] .bi-expo-wrap{display:flex}
+.boot-intro[data-boot-core="expo"] .bi-aura{
   background:radial-gradient(circle,var(--bi-accent-glow) 0%,transparent 72%);
-  background:radial-gradient(circle,color-mix(in srgb,var(--bi-gold) 20%,transparent) 0%,color-mix(in srgb,var(--bi-accent) 14%,transparent) 38%,transparent 72%);
+  background:radial-gradient(circle,color-mix(in srgb,var(--bi-gold) 18%,transparent) 0%,color-mix(in srgb,var(--bi-accent) 12%,transparent) 40%,transparent 72%);
 }
-.bi-mobius-orbit{position:absolute;border-radius:50%;border:1px solid var(--bi-line);pointer-events:none}
-.bi-mobius-orbit.o1{inset:8%;animation:biOrbit 60s linear infinite}
-.bi-mobius-orbit.o2{inset:21%;opacity:.62;animation:biOrbit 84s linear infinite reverse}
-.bi-mobius-ticks{position:absolute;inset:3%;border-radius:50%;pointer-events:none;opacity:.75;
-  background:radial-gradient(circle at 50% 0,var(--bi-accent) 0 1.4px,transparent 1.6px),
-             radial-gradient(circle at 100% 50%,var(--bi-accent) 0 1.4px,transparent 1.6px),
-             radial-gradient(circle at 50% 100%,var(--bi-accent) 0 1.4px,transparent 1.6px),
-             radial-gradient(circle at 0 50%,var(--bi-accent) 0 1.4px,transparent 1.6px);
-  animation:biOrbit 60s linear infinite}
-@keyframes biOrbit{to{transform:rotate(360deg)}}
-.boot-intro .bi-mobius-wrap::before{content:'';position:absolute;left:28%;right:28%;bottom:12%;height:12%;border-radius:50%;pointer-events:none;
-  background:radial-gradient(ellipse 44% 12% at 50% 64%,color-mix(in srgb,var(--bi-text) 14%,transparent),transparent 72%);filter:blur(12px)}
-.bi-mobius-canvas{position:relative;width:176px;height:176px;display:block;
-  filter:drop-shadow(0 0 22px color-mix(in srgb,var(--bi-accent) 22%,transparent))}
-/* 入场由渲染器统一编排：上下两道熔铸光刃在中点交汇后融为 3D 莫比乌斯环，画布本身不做淡入遮挡 */
-/* 亮色主题：隐藏高光射线、轨道减为单圈发丝线、金属体加暖棕投影压边 */
-body.theme-light .boot-intro[data-boot-core="mobius"] .bi-rays{display:none}
-body.theme-light .boot-intro[data-boot-core="mobius"] .bi-aura{
-  background:radial-gradient(circle,color-mix(in srgb,var(--bi-gold) 12%,transparent) 0%,color-mix(in srgb,var(--bi-accent) 6%,transparent) 40%,transparent 72%);
+.bi-expo-canvas{position:relative;width:268px;height:268px;display:block}
+/* 博览会模型专属放大舞台（仅 expo 核心生效，不影响方舟反应堆尺寸） */
+.boot-intro[data-boot-core="expo"] .bi-stage{width:min(80vw,300px);height:min(80vw,300px)}
+/* 亮色主题：光晕更收敛，取预设主色相 + 少量金色，避免纸面泛白突兀 */
+body.theme-light .boot-intro[data-boot-core="expo"] .bi-rays{display:none}
+body.theme-light .boot-intro[data-boot-core="expo"] .bi-aura{
+  background:radial-gradient(circle,color-mix(in srgb,var(--bi-accent) 10%,transparent) 0%,color-mix(in srgb,var(--bi-gold) 6%,transparent) 40%,transparent 72%);
 }
-body.theme-light .boot-intro[data-boot-core="mobius"] .bi-mobius-orbit.o2{display:none}
-body.theme-light .boot-intro[data-boot-core="mobius"] .bi-mobius-ticks{opacity:.5;
-  background:radial-gradient(circle at 50% 0,var(--bi-text) 0 1.4px,transparent 1.6px),
-             radial-gradient(circle at 100% 50%,var(--bi-text) 0 1.4px,transparent 1.6px),
-             radial-gradient(circle at 50% 100%,var(--bi-text) 0 1.4px,transparent 1.6px),
-             radial-gradient(circle at 0 50%,var(--bi-text) 0 1.4px,transparent 1.6px)}
-body.theme-light .boot-intro[data-boot-core="mobius"] .bi-mobius-canvas{filter:drop-shadow(0 10px 18px color-mix(in srgb,var(--bi-text) 18%,transparent))}
 
 /* 启动完成淡出 */
 .boot-intro.out {
@@ -1568,7 +1550,7 @@ body.theme-light .boot-intro[data-boot-core="mobius"] .bi-mobius-canvas{filter:d
 @media (prefers-reduced-motion: reduce) {
   .bi-svg .ar-ln, .bi-svg .ar-tri, .bi-line i { animation-duration: 0.01s; }
   .bi-svg .ar-rot, .bi-rays, .bi-aura, .bi-svg .ar-wave, .bi-svg .ar-core-wrap, .bi-svg .ar-halo { animation: none; }
-  .bi-mobius-orbit, .bi-mobius-ticks, .bi-mobius-canvas { animation: none !important; transform: none !important; opacity: 1 !important; }
+  .bi-expo-canvas { animation: none !important; transform: none !important; opacity: 1 !important; }
   .boot-intro.out { animation-duration: .08s !important; }
 }
 .up-area:hover{border-color:var(--cyan);}
@@ -4294,7 +4276,7 @@ body[data-theme="archive"] .arch-cap .arch-date{font-family:var(--font-ui);font-
     <div class="grid-dots" id="gridDots"></div>
     <div class="gd-swipe" id="gridSwipe">← 左右滑动切换分屏 →</div>
     <div class="wm">@ nini</div>
-    <div class="ver-chip" id="deskVerChip">STARK OS · v12.9</div>
+    <div class="ver-chip" id="deskVerChip">STARK OS · v13.0</div>
   </div>
 
   <!-- App 视图 -->
@@ -4309,17 +4291,14 @@ body[data-theme="archive"] .arch-cap .arch-date{font-family:var(--font-ui);font-
 <div class="banner" id="banner"></div>
 <div id="onboardLayer" class="onboard-layer" style="display:none"></div>
 <div id="guideLayer" class="onboard-layer" style="display:none;z-index:950"></div>
-<div id="bootIntro" class="boot-intro" data-boot-core="mobius" role="status" aria-label="正在启动 STARK OS">
+<div id="bootIntro" class="boot-intro" data-boot-core="expo" role="status" aria-label="正在启动 STARK OS">
   <div class="bi-wrap">
     <div class="bi-phone-tag">STARK PHONE // MK-SECURE</div>
     <div class="bi-stage">
       <div class="bi-aura"></div>
       <div class="bi-rays"></div>
-      <div class="bi-mobius-wrap" aria-hidden="true">
-        <div class="bi-mobius-orbit o1"></div>
-        <div class="bi-mobius-orbit o2"></div>
-        <div class="bi-mobius-ticks"></div>
-        <canvas class="bi-mobius-canvas" id="biMobius"></canvas>
+      <div class="bi-expo-wrap" aria-hidden="true">
+        <canvas class="bi-expo-canvas" id="biExpo"></canvas>
       </div>
       <svg class="bi-svg" viewBox="0 0 240 240" role="img" aria-label="方舟反应堆 · 神经耦合自检核心">
         <defs>
@@ -4525,7 +4504,8 @@ async function cloudPost(pathname, body) {
   window.__SO_DISMISS_BOOT__=function(){
     if(window.__SO_BOOT_DISMISSED__)return;
     window.__SO_BOOT_DISMISSED__=true;
-    try{ StarkMobius.stop(); }catch(_){}   /* 硬兜底 / 点击跳过同样停掉莫比乌斯 rAF */
+    try{ StarkExpo.stop(); }catch(_){}    /* 硬兜底 / 点击跳过同样停掉手稿 rAF */
+    try{ StarkMobius.stop(); }catch(_){}  /* 元旦弹窗共用渲染器兜底 */
     try{
       var intro=document.getElementById('bootIntro');
       if(intro){
@@ -4550,7 +4530,7 @@ async function cloudPost(pathname, body) {
     try{
       var ae=document.activeElement,intro=document.getElementById('bootIntro');
       if(ae&&ae!==document.body&&ae!==intro&&!(intro&&intro.contains(ae)))return;
-      var cands=document.querySelectorAll('.icon:not(.locked), #deskSkinBar, #appBody button:not([disabled])');
+      var cands=document.querySelectorAll('.icon:not(.locked):not(.qb-w):not(.qb-add), #deskSkinBar, #appBody button:not([disabled])');
       for(var i=0;i<cands.length;i++){
         var el=cands[i],r=el.getBoundingClientRect(),cs=getComputedStyle(el);
         if(el.disabled||cs.visibility==='hidden'||cs.display==='none'||r.width<2||r.height<2)continue;
@@ -7118,19 +7098,30 @@ function storyStreamSwitchHtml(scope, on, extraStyle){
     </label>
   </div>`;
 }
-/* 流式进度渲染器：限帧写入正文容器并带打字光标，关闭流式时不调用 */
+/* 流式进度渲染器：限帧写入正文容器并带打字光标，关闭流式时不调用。
+   v13.0：限帧会丢掉最后一帧（尤其末尾的正文/选项一口气到达时），
+   故暴露 flush(finalText) / finish(finalText) 供调用方在请求结束或断线时补画终帧并收起光标。 */
 function storyStreamPainter(el, opt){
-  let lastAt = 0;
-  return (textSoFar) => {
+  let lastAt = 0, lastTxt = '';
+  const draw = (textSoFar, withCaret) => {
     if (!el || !el.isConnected) return;
+    let txt = String(textSoFar || '');
+    if (opt && typeof opt.strip === 'function') txt = opt.strip(txt);
+    lastTxt = txt;
+    const html = typeof fmtStory === 'function' ? fmtStory(txt) : esc(txt);
+    el.innerHTML = html + (withCaret ? '<span class="so-stream-caret" aria-hidden="true"></span>' : '');
+  };
+  const paint = (textSoFar) => {
     const now = Date.now();
     if (now - lastAt < 55) return;
     lastAt = now;
-    let txt = String(textSoFar || '');
-    if (opt && typeof opt.strip === 'function') txt = opt.strip(txt);
-    const html = typeof fmtStory === 'function' ? fmtStory(txt) : esc(txt);
-    el.innerHTML = html + '<span class="so-stream-caret" aria-hidden="true"></span>';
+    draw(textSoFar, true);
   };
+  /* 终帧补画：刷新节流时间戳，保证最终文本 100% 与存档一致 */
+  paint.flush = (textSoFar) => { lastAt = 0; draw(textSoFar === undefined ? lastTxt : textSoFar, true); };
+  /* 收尾：补画终帧并移除打字光标 */
+  paint.finish = (textSoFar) => { lastAt = 0; draw(textSoFar === undefined ? lastTxt : textSoFar, false); };
+  return paint;
 }
 function thWordPresetLabel(r){
   const p = TH_WORD_PRESETS.find(x => x.k === r.preset);
@@ -9420,8 +9411,8 @@ function classifyAPIError(err, c) {
 
   if (/TIMEOUT-CLIENT/i.test(msg)) {
     code = 'E-TIMEOUT-CLIENT';
-    title = '客户端请求超时（已超 180 秒）';
-    fix = '模型推理耗时极长。建议：① 在设置中开启「流式传输」；② 将单回合字数区间适当下调；③ 切换高响应速率的模型（如 flash/mini 系列）。';
+    title = '生成中断或请求超时';
+    fix = '深度思考模型推理耗时较长。建议：① 保持「流式打字输出」开启；② 适当下调单回合字数区间；③ 若已生成部分正文，系统会自动保留不覆盖，可重试补完。';
   } else if (/TIMEOUT-RENDER/i.test(msg)) {
     code = 'E-TIMEOUT-RENDER';
     title = '页面渲染看门狗超时';
@@ -9530,142 +9521,303 @@ function wlStyleMaxWords(){
   }catch(e){}
   return Math.max(300, Math.min(3000, n));
 }
-async function callAI(messages, system, kind, onProgress, streamOverride) {
+/* ===== v13.0 · 深度思考模型 / 流式输出根治层 =====
+   旧版四个致命缺陷（小剧场 / 约饭 / 世界线共用 callAI，三处同时中招）：
+   ① 固定 180 秒硬超时：思考型模型（o1/o3/R1/Qwen3/Claude thinking 等）推理 + 长文生成
+      很容易超过 180 秒，流式读一半被 abort，ai() 随即吞掉已输出的正文替换为本地固定兜底
+      → 玩家看到「剧情内容不固定、突然消失并报错」；
+   ② max_tokens 未计入思维链 token，且 o 系列需 max_completion_tokens，导致正文还没写完
+      就 finish_reason=length，而 ai() 只对 summary 做续写，长篇剧情一律半句入库；
+   ③ 中转站常把 <think>…</think> 或 reasoning_content 混进 delta.content，流式直接把思维链
+      当正文上屏，甚至思维链耗尽预算后正文为空；
+   ④ 流式节流丢最后一帧、失败时清空已上屏正文。
+   下方统一从调用层根治，三个场景无需各自打补丁。 */
+function aiIsLongRequest(system, kind){
+  return (kind || 'story') === 'summary'
+    || /世界线深度文学模式|对白语言铁律|字左右|独立小剧场|全新独立小剧场|企业加密与私人邮件模式|邮件服务器中继|批量邮件生成/.test(String(system || ''));
+}
+/* 精确识别推理 / 深度思考模型，避免 /o1|o3/ 子串误伤普通模型名 */
+function aiIsReasoningModel(model){
+  const m = String(model || '').toLowerCase();
+  return /(?:^|[-_/])(?:o[134]|gpt-5)(?:[-_.]|$)/.test(m)
+    || /reasoner|reasoning|thinking|deepseek-r1|qwen3|kimi-k2|gemini-2\.5/.test(m);
+}
+/* 仅 OpenAI 官方 o 系列 / gpt-5 强制要求 max_completion_tokens；
+   其余中转站与开源模型继续用 max_tokens，避免 400 不支持参数。 */
+function aiNeedsCompletionTokenKey(model){
+  return /^(?:o[134]|gpt-5)(?:[-_.]|$)/i.test(String(model || ''));
+}
+/* 静态清理 <think>...</think> 与未闭合思维链（供非流式与兜底复用） */
+function aiStripThink(text){
+  let s = String(text == null ? '' : text);
+  s = s.replace(/<think(?:ing)?>[\s\S]*?<\/think(?:ing)?>/gi, '');
+  s = s.replace(/<think(?:ing)?>[\s\S]*$/gi, '');
+  return s.trim();
+}
+/* 流式增量思维链过滤器：跨 chunk 维护 <think> 开闭状态，
+   并把尾部的半截开/闭标签暂存到下一帧，杜绝标签被 SSE 分片切开后漏滤正文。 */
+function aiMakeThinkFilter(){
+  const OPEN_TAGS = ['<think>', '<thinking>'];
+  const CLOSE_TAGS = ['</think>', '</thinking>'];
+  let inThink = false, pending = '';
+  const holdPartial = (s, tags) => {
+    for (const tag of tags) {
+      for (let i = tag.length - 1; i >= 1; i--) {
+        const pre = tag.slice(0, i);
+        if (s.endsWith(pre)) return { s: s.slice(0, -i), hold: pre };
+      }
+    }
+    return { s, hold: '' };
+  };
+  return (raw) => {
+    let s = pending + String(raw == null ? '' : raw);
+    pending = '';
+    if (inThink) {
+      const end = s.search(/<\/think(?:ing)?>/i);
+      if (end < 0) {
+        const h = holdPartial(s, CLOSE_TAGS); // 思维链未结束：暂存半截闭合标签
+        s = h.s; pending = h.hold;
+        return '';
+      }
+      inThink = false;
+      s = s.slice(end).replace(/^<\/think(?:ing)?>/i, '');
+    }
+    let guard = 0;
+    while (guard++ < 40) {
+      const st = s.search(/<think(?:ing)?>/i);
+      if (st < 0) break;
+      const rest = s.slice(st);
+      const en = rest.search(/<\/think(?:ing)?>/i);
+      if (en < 0) {
+        const h = holdPartial(rest.replace(/^<think(?:ing)?>/i, ''), CLOSE_TAGS);
+        pending = h.hold;
+        inThink = true;
+        s = s.slice(0, st); // 思维链正文整体丢弃，仅保留开标签之前的可见正文
+        break;
+      }
+      s = s.slice(0, st) + rest.slice(en).replace(/^<\/think(?:ing)?>/i, '');
+    }
+    if (!inThink) {
+      const h = holdPartial(s, OPEN_TAGS); // 非思维链：暂存半截开标签
+      s = h.s; pending = h.hold;
+    }
+    return s;
+  };
+}
+/* 按调用现场的真实篇幅要求 + 是否推理模型计算输出预算：
+   中文按 1.5~2.2 token/字计，额外预留思维链与【选项】A~D 的 token。 */
+function aiOutputBudget(system, kind, isLong, reasoning){
+  if (kind === 'summary') {
+    return Math.min(16384, Math.max(3200, Math.round(wlStyleMaxWords() * 2.2) + 1400));
+  }
+  if (kind === 'social') return 4096;
+  if (!isLong) return 1200;
+  const m = String(system || '').match(/(\d{2,5})\s*[~～\-—]\s*(\d{2,5})\s*字/);
+  const target = m ? Math.max(parseInt(m[1], 10) || 0, parseInt(m[2], 10) || 0) : wlWordRange().max;
+  const chars = Math.max(2500, Math.min(8000, target || 3500));
+  const need = Math.round(chars * (reasoning ? 2.6 : 2.0)) + (reasoning ? 4500 : 1600);
+  return Math.max(4096, Math.min(reasoning ? 24576 : 16384, need));
+}
+/* finish_reason 缺失时的轻量截断判定：正文未收尾且缺少选项行 */
+function aiLooksUnfinished(text){
+  const s = String(text || '').trim();
+  if (!s) return false;
+  const optAt = s.search(/(?:【选项】|\[选项\]|选项[:：])/i);
+  if (optAt >= 0 && /[A-DＡ-Ｄ]\s*[\.、]/.test(s.slice(optAt))) return false;
+  return !/[。！？!?…”"」）)]\s*$/.test(s);
+}
+
+async function callAI(messages, system, kind, onProgress, streamOverride, meta) {
   const c = apiCfg(kind || 'story');
   if (!c.apiKey) throw new Error('NO_API_KEY: 未配置 API Key，请至「设置」中检查');
 
   const url = (c.baseUrl || '').replace(/\/+$/, '') + '/chat/completions';
   const isSummary = (kind || 'story') === 'summary';
-  _lastAIFinishReason = '';
-  if(isSummary) _lastAISummaryFinish = '';
-  const isLong = isSummary || /世界线深度文学模式|对白语言铁律|字左右|独立小剧场|全新独立小剧场|企业加密与私人邮件模式|邮件服务器中继|批量邮件生成/.test(system || '');
-
-  const timeoutMs = isLong ? 180000 : 60000;
-  const ctrl = new AbortController();
-  const to = setTimeout(() => {
-    ctrl.abort(new Error(`TIMEOUT-CLIENT: 请求在 ${Math.round(timeoutMs / 1000)} 秒后超时未完成`));
-  }, timeoutMs);
-
+  const isLong = aiIsLongRequest(system, kind);
+  const reasoning = aiIsReasoningModel(c.model);
   const fullCfg = store.cfg();
   /* v12.9：允许小剧场 / 约饭按次覆盖流式开关，不改动全局通道设置 */
   const isStreamEnabled = (streamOverride === undefined || streamOverride === null)
     ? !!(fullCfg[kind || 'story']?.stream ?? (kind === 'story'))
     : !!streamOverride;
 
-  const _wlR = wlWordRange();
-// 保守自适应：上限控制在 4096 内，兼顾长篇输出与绝大多数中转站/开源模型的 4K 硬上限
-  // 留出充足的缓冲 Token，确保长文正文与最后的 4 个选项全部完整输出，绝不截断
-    const calculatedTokens = Math.min(8192, Math.max(2800, Math.round(_wlR.max * 1.8) + 1200));
-  /* 压缩摘要专用预算：按玩家所选压缩文风的目标字数换算（中文约 1.5~2 token/字），
-     再留足余量。旧版所有非长文请求一律 1200 token，700~1000 字摘要必然在半句被截断。 */
-  const summaryTokens = Math.min(8192, Math.max(3200, Math.round(wlStyleMaxWords() * 2.2) + 1400));
-  /* 社交动态一次要生成 n 条帖 + 每帖多条评论，旧版 1200 token 常在半句处被腰斩；
-     单独给 social 一个充足且有界的输出预算（不超过常见 4K 硬上限）。 */
-  const socialTokens = 4096;
-  const safeTokens = isSummary ? summaryTokens
-    : ((kind || 'story') === 'social' ? socialTokens : (isLong ? calculatedTokens : 1200));
-
-    const safeMessages = messages
+  const safeMessages = messages
     .filter(m => m.content && String(m.content).trim())
     .slice(-14); // 放宽至 14 条，使上下文完整传递给模型
 
   // ===== 世界书自定义规则条目注入引擎（按位置 / 深度 / 范围 / 优先级严格编译） =====
   const _wbCtx = wbExtractContext(system);
   const _wbCompiled = wbCompilePayload(_wbCtx.system, safeMessages, _wbCtx);
-  const body = {
-    model: c.model,
-    messages: [{ role: 'system', content: _wbCompiled.systemText }, ..._wbCompiled.messages],
-    max_tokens: safeTokens,
-    stream: isStreamEnabled
+
+  const idleMs = isLong ? (reasoning ? 300000 : 120000) : 60000;
+  const hardMs = isLong ? 900000 : 180000;
+  let budget = aiOutputBudget(system, kind, isLong, reasoning);
+  let tokenKey = aiNeedsCompletionTokenKey(c.model) ? 'max_completion_tokens' : 'max_tokens';
+  const resultMeta = meta || {};
+
+  const setFinish = (fr) => {
+    if (!fr) return;
+    const val = String(fr);
+    _lastAIFinishReason = val;
+    if (isSummary) _lastAISummaryFinish = val;
+    resultMeta.finishReason = val;
   };
 
-  // 如果是 o1/o3/reasoner 推理模型，禁止注入 temperature
-const isReasoningModel = /o1|o3|reasoner/i.test(c.model || '');
-if ((kind || 'story') === 'story' && !isReasoningModel) {
-  const t = parseFloat(c.temperature);
-  if (!isNaN(t)) body.temperature = t;
-}
+  // 预算 / 参数名自适应重试：中转站 4K/8K 上限或 o 系列参数差异不再直接报错
+  for (let attempt = 0; attempt < 4; attempt++) {
+    const ctrl = new AbortController();
+    let idleTimer = null, hardTimer = null;
+    let abortedReason = '';
+    /* 空闲超时：只要还在持续吐 token（含深度思考）就不断重置，
+       避免深度推理在未出首字时被 180 秒固定超时腰斩。 */
+    const armIdle = () => {
+      clearTimeout(idleTimer);
+      idleTimer = setTimeout(() => {
+        abortedReason = 'IDLE';
+        ctrl.abort(new Error('TIMEOUT-CLIENT: 生成停顿超时，连接已中断'));
+      }, idleMs);
+    };
+    hardTimer = setTimeout(() => {
+      abortedReason = 'HARD';
+      ctrl.abort(new Error('TIMEOUT-CLIENT: 生成总耗时超过安全上限，连接已中断'));
+    }, hardMs);
+    armIdle();
+    const cleanup = () => { clearTimeout(idleTimer); clearTimeout(hardTimer); };
 
-  try {
-    const r = await fetch(url, {
-      method: 'POST',
-      headers: {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + c.apiKey
-      },
-      body: JSON.stringify(body),
-      signal: ctrl.signal
-    });
-
-    if (!r.ok) {
-      clearTimeout(to);
-      const tx = await r.text().catch(() => '');
-      throw new Error(`API 报错 ${r.status}: ${tx.slice(0, 240)}`);
+    const body = {
+      model: c.model,
+      messages: [{ role: 'system', content: _wbCompiled.systemText }, ..._wbCompiled.messages],
+      [tokenKey]: budget,
+      stream: isStreamEnabled
+    };
+    /* 推理模型统一禁止注入 temperature / top_p（o1/o3/R1/Qwen3 等均会 400 或扰乱思考） */
+    if ((kind || 'story') === 'story' && !reasoning) {
+      const t = parseFloat(c.temperature);
+      if (!isNaN(t)) body.temperature = t;
     }
 
-    if (isStreamEnabled && r.body && typeof r.body.getReader === 'function') {
-      const reader = r.body.getReader();
-      const decoder = new TextDecoder('utf-8');
-      let fullText = '';
-      let buffer = '';
+    let fullText = '';
+    let interrupted = null;
+    try {
+      const r = await fetch(url, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'Authorization': 'Bearer ' + c.apiKey
+        },
+        body: JSON.stringify(body),
+        signal: ctrl.signal
+      });
 
-      while (true) {
-        const { done, value } = await reader.read();
-        if (done) break;
-
-        buffer += decoder.decode(value, { stream: true });
-        const lines = buffer.split('\n');
-        buffer = lines.pop() || '';
-
-        for (const line of lines) {
-          const trimmed = line.trim();
-          if (!trimmed || trimmed.startsWith(':')) continue;
-          if (trimmed === 'data: [DONE]') continue;
-
-          if (trimmed.startsWith('data:')) {
-            const jsonStr = trimmed.slice(5).trim();
-            try {
-              const parsed = JSON.parse(jsonStr);
-              const ch0 = parsed.choices?.[0];
-              if (ch0 && ch0.finish_reason){
-                _lastAIFinishReason = String(ch0.finish_reason);
-                if(isSummary) _lastAISummaryFinish = _lastAIFinishReason;
-              }
-              const deltaContent = ch0?.delta?.content || '';
-              if (deltaContent) {
-                fullText += deltaContent;
-                if (typeof onProgress === 'function') {
-                  onProgress(fullText, deltaContent);
-                }
-              }
-            } catch (jsonErr) {}
-          }
+      if (!r.ok) {
+        const tx = await r.text().catch(() => '');
+        const isParamErr = r.status === 400 && /max_(?:completion_)?tokens|unsupported parameter|too large|exceed/i.test(tx);
+        if (isParamErr && attempt < 3) {
+          cleanup();
+          const capM = tx.match(/max(?:imum)?\s*(?:is|of|allowed[^0-9]{0,24})?\s*(\d{3,6})/i);
+          const complained = /max_completion_tokens/i.test(tx) ? 'max_completion_tokens'
+            : (/max_tokens/i.test(tx) ? 'max_tokens' : null);
+          /* 中转站不支持当前参数名 → 换成另一个；否则按服务商回报的上限降预算 */
+          const unsupported = /unsupported|unknown|not supported|未支持/i.test(tx);
+          const swapKey = (unsupported && complained === tokenKey)
+            ? (tokenKey === 'max_completion_tokens' ? 'max_tokens' : 'max_completion_tokens') : null;
+          if (swapKey) tokenKey = swapKey;
+          else budget = capM ? Math.max(2048, parseInt(capM[1], 10) - 256) : Math.max(2048, Math.round(budget * 0.68));
+          continue;
         }
+        throw new Error(`API 报错 ${r.status}: ${tx.slice(0, 240)}`);
       }
 
-      clearTimeout(to);
-      if (!fullText.trim()) throw new Error('EMPTY_RETURN: 流式读取完毕但无有效内容返回');
-      return fullText.trim();
-    }
+      if (isStreamEnabled && r.body && typeof r.body.getReader === 'function') {
+        const reader = r.body.getReader();
+        const decoder = new TextDecoder('utf-8');
+        const thinkFilter = aiMakeThinkFilter();
+        let buffer = '';
 
-    clearTimeout(to);
-    const d = await r.json();
-    const ch0 = d.choices?.[0];
-    if (ch0 && ch0.finish_reason){
-      _lastAIFinishReason = String(ch0.finish_reason);
-      if(isSummary) _lastAISummaryFinish = _lastAIFinishReason;
-    }
-    const content = ch0?.message?.content;
-    if (!content || !content.trim()) throw new Error('EMPTY_RETURN: 接口成功返回但未输出有效文字');
-    return content.trim();
+        try {
+          while (true) {
+            const { done, value } = await reader.read();
+            if (done) break;
+            armIdle(); // 收到任意字节即续命，深度思考阶段也受保护
 
-  } catch (e) {
-    clearTimeout(to);
-    if (e.name === 'AbortError' || /TIMEOUT-CLIENT/i.test(e.message)) {
-      throw new Error(`TIMEOUT-CLIENT: 等待模型生成完整文本超时（超过 ${Math.round(timeoutMs / 1000)} 秒）`);
+            buffer += decoder.decode(value, { stream: true });
+            const lines = buffer.split(/\r?\n/);
+            buffer = lines.pop() || '';
+
+            for (const line of lines) {
+              const trimmed = line.trim();
+              if (!trimmed || trimmed.startsWith(':')) continue;
+              if (trimmed === 'data: [DONE]') continue;
+
+              if (trimmed.startsWith('data:')) {
+                const jsonStr = trimmed.slice(5).trim();
+                try {
+                  const parsed = JSON.parse(jsonStr);
+                  const ch0 = parsed.choices?.[0];
+                  if (ch0 && ch0.finish_reason) setFinish(ch0.finish_reason);
+                  // reasoning_content 是模型思维链，绝不作为正文上屏或存档
+                  const deltaContent = ch0?.delta?.content || '';
+                  if (deltaContent) {
+                    const visible = thinkFilter(deltaContent);
+                    if (visible) {
+                      fullText += visible;
+                      if (typeof onProgress === 'function') onProgress(fullText, visible);
+                    }
+                  }
+                } catch (jsonErr) {}
+              }
+            }
+          }
+          // 冲刷解码器尾字节与 SSE 末行
+          buffer += decoder.decode();
+          if (buffer.trim().startsWith('data:')) {
+            const jsonStr = buffer.trim().slice(5).trim();
+            if (jsonStr !== '[DONE]') {
+              try {
+                const parsed = JSON.parse(jsonStr);
+                const ch0 = parsed.choices?.[0];
+                if (ch0 && ch0.finish_reason) setFinish(ch0.finish_reason);
+                const visible = thinkFilter(ch0?.delta?.content || '');
+                if (visible) { fullText += visible; if (typeof onProgress === 'function') onProgress(fullText, visible); }
+              } catch (jsonErr) {}
+            }
+          }
+        } catch (readErr) {
+          interrupted = readErr;
+          try { reader.cancel().catch(() => {}); } catch (_) {}
+        }
+
+        cleanup();
+        fullText = aiStripThink(fullText);
+        if (interrupted) {
+          if (fullText.trim().length >= 20) resultMeta.partialText = fullText.trim();
+          if (interrupted.name === 'AbortError' || /TIMEOUT-CLIENT/i.test(String(interrupted.message))) {
+            throw new Error(`TIMEOUT-CLIENT: 等待模型生成完整文本中断（${abortedReason === 'IDLE' ? '停顿' : '总时长'}超时）`);
+          }
+          throw interrupted;
+        }
+        if (!fullText.trim()) throw new Error('EMPTY_RETURN: 流式读取完毕但无有效正文（可能仅输出了思维链）');
+        return fullText.trim();
+      }
+
+      const d = await r.json();
+      cleanup();
+      const ch0 = d.choices?.[0];
+      if (ch0 && ch0.finish_reason) setFinish(ch0.finish_reason);
+      const content = aiStripThink(ch0?.message?.content || '');
+      if (!content) throw new Error('EMPTY_RETURN: 接口成功返回但未输出有效文字');
+      return content;
+
+    } catch (e) {
+      cleanup();
+      if (e.name === 'AbortError' || /TIMEOUT-CLIENT/i.test(String(e.message))) {
+        if (!resultMeta.partialText && fullText.trim().length >= 20) resultMeta.partialText = fullText.trim();
+        throw new Error(`TIMEOUT-CLIENT: 等待模型生成完整文本超时（${Math.round(hardMs / 1000)} 秒安全上限 / ${Math.round(idleMs / 1000)} 秒无响应）`);
+      }
+      throw e;
     }
-    throw e;
   }
+  throw new Error('API 报错 400: 输出预算与参数协商失败，请检查模型最大输出长度设置');
 }
 
 // 统一封装透传 onProgress 的 ai() 函数（保留这唯一一份）
@@ -9676,23 +9828,41 @@ async function ai(messages, system, fallback, kind, onProgress, streamOverride) 
     if ((kind || 'story') !== 'social') toast('未检测到 API Key，正在呈现本地预设内容');
     return fb();
   }
+  const meta = { finishReason: '', partialText: '' };
   try {
-    let r = await callAI(messages, system, kind, onProgress, streamOverride);
-    /* 压缩摘要若仍被模型长度上限截断，自动续写补完（最多 2 次），
-       绝不把半句摘要写进「当前生效」与历史归档。 */
-    if (r && (kind || 'story') === 'summary' && lastAIFinishReason() === 'length') {
-      for (let i = 0; i < 2 && lastAIFinishReason() === 'length'; i++) {
-        let more = '';
-        try {
-          more = await callAI([
-            ...messages,
-            { role:'assistant', content:r },
-            { role:'user', content:'上文因输出长度上限被截断，请直接从断点处继续补完剩余内容；不要重复已写过的部分，不要重新开头，不要加说明。' }
-          ], system, kind, null);
-        } catch(e) { break; }
+    let r = await callAI(messages, system, kind, onProgress, streamOverride, meta);
+    /* v13.0：长篇剧情 / 压缩摘要一旦被 max_tokens 截断（或中转站漏报 finish_reason 但正文
+       明显未收尾），自动从断点续写补完（剧情最多 3 轮、摘要最多 2 轮），
+       续写期间 onProgress 收到的是「已写全文 + 新增片段」，打字光标连续不回退。 */
+    const isSum = (kind || 'story') === 'summary';
+    const allowContinue = isSum || aiIsLongRequest(system, kind);
+    const maxCont = isSum ? 2 : 3;
+    for (let i = 0; i < maxCont && r && allowContinue; i++) {
+      const truncated = meta.finishReason === 'length'
+        || (!meta.finishReason && !isSum && aiLooksUnfinished(r));
+      if (!truncated) break;
+      const contPrompt = isSum
+        ? '上文因输出长度上限被截断，请直接从断点处继续补完剩余内容；不要重复已写过的部分，不要重新开头，不要加说明。'
+        : '上一段剧情因输出长度上限在半句处被截断。请直接从断点无缝续写，补完本幕正文与末尾【选项】A/B/C/D（四个选项必须全部写完）；严禁重复已写内容、严禁重新开头、严禁输出任何解释或说明。';
+      const contOnProgress = typeof onProgress === 'function'
+        ? (t) => onProgress(r + String(t || ''))
+        : null;
+      const contMeta = { finishReason: '', partialText: '' };
+      let more = '';
+      try {
+        more = await callAI([
+          ...messages,
+          { role: 'assistant', content: r },
+          { role: 'user', content: contPrompt }
+        ], system, kind, contOnProgress, streamOverride, contMeta);
+      } catch (e) {
+        more = contMeta.partialText || '';
         if (!more) break;
-        r += more;
       }
+      if (!more) break;
+      r += more;
+      meta.finishReason = contMeta.finishReason;
+      if (contMeta.finishReason && contMeta.finishReason !== 'length') break;
     }
     return r || fb();
  } catch (e) {
@@ -9701,6 +9871,17 @@ async function ai(messages, system, fallback, kind, onProgress, streamOverride) 
   // 直接把服务器返回的具体 HTTP 状态或原因写在 toast 里
   const detail = (e.message || '').replace(/^API 报错\s*/, '').slice(0, 45);
   toast(`⚠️ [${_h.code}] ${_h.title}${detail ? ': ' + detail : ''}`);
+    /* v13.0：流式已上屏的正文绝不因中途断线/超时被本地兜底覆盖消失；
+       截到最近完整句后原样交还调用方存档，玩家可点重试继续。 */
+    const partial = aiStripThink(meta.partialText || '');
+    if (partial.length >= 20 && (typeof onProgress === 'function' || aiIsLongRequest(system, kind))) {
+      const cut = partial.replace(/[^\n。！？…”"」）)]*$/, '').trim();
+      const kept = cut.length >= 15 ? cut : partial;
+      // 与正文容器同步为最终入库文本，杜绝「屏幕上看到的」与「存档的」不一致
+      if (typeof onProgress === 'function') onProgress(kept);
+      toast('已保留断线前生成的剧情正文，可点重试继续补完', 'err');
+      return kept;
+    }
     // 如果存在兜底内容，则优雅回退，避免未捕获异常使整个应用界面卡死
     if (fallback) return fb();
     throw e;
@@ -10849,8 +11030,9 @@ async function safeRender(id, body) {
   const seq = ++__renderSeq, app = apps[id];
   if (!app || typeof app.render !== 'function') return renderFail('E-RENDER-004', body, id);
 
-  // 世界线长文本渲染给予 190 秒安全宽限，传统非流式大段生成绝对不被提前中断
-  const renderTimeoutLimit = (id === 'worldline') ? 190000 : 35000;
+  // v13.0：世界线长文本渲染与 callAI 的 900 秒安全上限对齐（另留 60 秒收尾宽限），
+  // 深度思考模型长推理不再被 190 秒渲染看门狗提前判死；其他 App 仍保持 35 秒
+  const renderTimeoutLimit = (id === 'worldline') ? 960000 : 35000;
 
   const timer = setTimeout(() => {
     if (seq !== __renderSeq) return;
@@ -15842,8 +16024,15 @@ host.querySelector('#s_file_inp').onchange = (e) => {
 /* ============================================================
    版本检测与更新说明（纯本地常量；可配置远端端点）
    ============================================================ */
-const APP_VERSION = { current:'v12.9', released:'2026-12-30' };
+const APP_VERSION = { current:'v13.0', released:'2027-01-01' };
 const UPDATE_NOTES = [
+{ version:'v13.0', date:'2027-01-01', items:[
+  {tag:'修复',text:'根治「小剧场开启流式输出后剧情内容不固定、写着写着消失报错」：深度思考模型（o 系列 / DeepSeek-R1 / Qwen3 / Claude thinking 等）的思维链不再混入正文或耗尽正文预算；输出预算按当前场景真实字数区间 + 思维链余量动态计算，并在中转站 4K/8K 上限或 o 系列参数差异下自动降级重试；固定 180 秒硬超时改为「有 token 持续流入即续命」的空闲 + 安全总时长双保险。'},
+  {tag:'修复',text:'长篇剧情截断自动补完：小剧场 / 约饭 / 世界线共用调用层现在识别 finish_reason=length（含中转站漏报时的未收尾判定），从断点无缝续写最多 3 轮直至正文与【选项】A~D 完整；流式期间已上屏正文在断线 / 超时后原样保留并截到完整句，不再被本地固定兜底文案瞬间覆盖。'},
+  {tag:'修复',text:'流式打字终帧不再丢失：小剧场开场 / 每一幕、约饭开场 / 推进、世界线推演均补齐终帧 flush 与收起光标，杜绝限帧节流漏画最后一段正文；世界线渲染看门狗与长生成安全上限对齐，深度思考长推理不再被 190 秒提前判死。'},
+  {tag:'美化',text:'开屏动画焕新：莫比乌斯环升级为霍华德·斯塔克的 1974 博览会微缩模型——圆形展台（含同心环道与放射干道、10px 衬线铭牌体的 STARK EXPO · 1974 题字）、联合体金属地球（经纬球笼 + 顶针）、Trylon 式针塔与环廊穹顶展馆自台面依次升起并缓缓转台，塔尖灯光逐一点亮；三幕顺序改为「晶体在前 → 渐变 → 模型在后」：先由晶胚破壳弹出并解开旋转、手绘笔触逐笔勾出三层嵌套的蛛网晶体（外框深墨主骨架、内层细棱、蛛网细线与向外拉远的悬丝，节点为小墨结与顶底十字芒），流光只沿外框主骨架川流不息；随后自晶体中心向外渐变擦去，前缘荡开一圈亮环；最后由博览会模型在后方自台面升起、塔尖逐一点亮并缓缓转台常驻至收尾；开屏舞台与画布放大至 268px 保持锐利；配色全部由当前外观预设派生（模型金属体取预设主色相，灯光与晶体取预设金色），切换任意主题整体协调不突兀；渲染保持色阶查表 + 逐帧零分配 + 流光分桶批量描边，开屏时序 3.6 秒让三幕完整播完，低端机走精简细节动画、减动效降为静态成稿，外观设置中的开关同步更名为「博览会模型」，旧存档选择自动迁移。'},
+  {tag:'修复',text:'个人简介卡外圈不再出现半黑粗描边：开机焦点交接不再落到桌面组件卡，组件卡与添加卡聚焦时也彻底去掉外轮廓与墨色内描边，只保留卡片自身的细边与柔光。'}
+]},
 { version:'v12.9', date:'2026-12-30', items:[
   {tag:'修复',text:'根治部分玩家刷新后弹出「存档『calFired』读取未确认，已阻止保存」红框：IDB 中已无该键主存记录、localStorage 却残留 _idbOnly 空壳元信息镜像时，冷启动不再把孤儿镜像误判为「主存读取未确认」并永久写保护，而是自动清理孤儿镜像并恢复写入；日历去重与事件冷却表（calFired / eventCooldown）即使遇到 IDB 偶发读失败也不再阻断日历触发，并优先与本地真实镜像合并，避免丢失历史日期标记。'},
   {tag:'修复',text:'玩家上传的图片不再被二次调色：移除典藏档案主题与桌面组件板对 img 的灰度 / 对比度 / 饱和度滤镜，个人简介头像与封面、图片组件卡、方卡 / 长方卡、编辑预览、联系人头像及所有图片容器均按原图色彩显示；新增全局图片保真护盾，禁止任何主题或组件通过滤镜、混合模式或父级容器灰度改变玩家图片色彩。'},
@@ -22417,13 +22606,22 @@ ${userDirectRule}
           const sys = buildSystem('worldline', userDirectRule ? `\n${userDirectRule}\n` : '');
 
           let lastRenderTime = 0;
+          const paintStream = (textSoFar) => {
+            const tempStory = String(textSoFar || '').split(/(?:【选项】|\[选项\]|选项[:：]|【锚点完成)/)[0];
+            st0.innerHTML = fmtStory(tempStory) + '<span class="spin" style="display:inline-block;width:10px;height:10px;border-width:1.5px;margin-left:4px;vertical-align:middle"></span>';
+          };
           const onStreamProgress = (textSoFar) => {
             const now = Date.now();
             if (now - lastRenderTime > 60 && st0) {
               lastRenderTime = now;
-              const tempStory = textSoFar.split(/(?:【选项】|\[选项\]|选项[:：]|【锚点完成)/)[0];
-              st0.innerHTML = fmtStory(tempStory) + '<span class="spin" style="display:inline-block;width:10px;height:10px;border-width:1.5px;margin-left:4px;vertical-align:middle"></span>';
+              paintStream(textSoFar);
             }
+          };
+          /* v13.0：补画终帧，避免限帧漏掉末尾正文；断线时 ai() 会交还已生成文本而非本地兜底 */
+          onStreamProgress.finish = (finalText) => {
+            if (!st0 || !finalText) return;
+            lastRenderTime = 0;
+            paintStream(finalText);
           };
 
           let res = await ai(
@@ -22433,6 +22631,7 @@ ${userDirectRule}
             'story',
             onStreamProgress
           );
+          if (onStreamProgress.finish) onStreamProgress.finish(res);
 
           AIGuard.unlock(wlKey);
 
@@ -31680,6 +31879,7 @@ D. [必须是玩家第一人称行动/对话]
           ctPainter,
           thStream
         );
+        if (ctPainter) ctPainter.finish(res); // 补画终帧，避免限帧漏掉最后一段正文
         if (ctPrev) ctPrev.style.display = 'none';
 
         const cleanRes = cleanSlur(String(res || '')).trim();
@@ -32371,6 +32571,7 @@ ${pacingInstruction}
     } catch (err) {
       r = isFinalRound ? '夜色已深，本场剧场在宁静中落下帷幕。' : '灯光微微闪烁，对话在空气中泛起回音。\n\n【选项】\nA. 探讨下一步计划\nB. 保持沉默\nC. 换个轻松的话题\nD. 示意该休息了';
     } finally {
+      if (tqPainter) tqPainter.finish(r); // 补画终帧并收起打字光标
       self._busy = false;
     }
 
@@ -39702,6 +39903,7 @@ D. ...`, { independentScene: true, sceneTime: session.sceneTime });
             const lead = (session.people && session.people[0]) || '托尼·斯塔克';
             return `${session.emoji || '🍷'} ${session.place} · ${session.spot}\n\n夜色正浓。门在身后悄然合上，屋里弥漫着令人放松的气息。\n\n${lead}转过身，将外套随手搭在一旁：「坐吧。这里没有记者，也没有排得密密麻麻的会议日程。」\n\n【选项】\nA. 笑着环顾四周，点评房间的陈设\nB. 顺手接过杯子，走到窗前看夜色\nC. 靠在沙发上，深吸了一口气卸下疲惫\nD. 聊起刚才在路上遇到的趣事`;
           }, 'story', initPainter, dtStream);
+          if (initPainter) initPainter.finish(r); // 补画终帧
 
           const parsed = self._parseStoryAndOptions(r);
           session.story = parsed.story;
@@ -39714,6 +39916,7 @@ D. ...`, { independentScene: true, sceneTime: session.sceneTime });
           renderDomShell();
         } catch (err) {
           console.error('[renderDate initial load error]', err);
+          if (initPainter) initPainter.finish();
           session.story = '现场布置妥当，空气里弥漫着安静的气息。';
           session.options = 'A. 坐下聊聊\nB. 享受安静';
           store.set('dateSession', session);
@@ -39766,6 +39969,7 @@ D. ...`, { independentScene: true, sceneTime: s.sceneTime });
           dtPainter,
           dtStream
         );
+        if (dtPainter) dtPainter.finish(r); // 补画终帧
 
         const parsed = self._parseStoryAndOptions(r);
         s.story = parsed.story;
@@ -39776,6 +39980,7 @@ D. ...`, { independentScene: true, sceneTime: s.sceneTime });
         store.set('dateSession', s);
         self.renderDate(v, s);
       } catch (e) {
+        if (dtPainter) dtPainter.finish();
         s.story = '对方微微一笑，轻轻放下了手中的杯子。';
         s.options = 'A. 准备结束这场约会\nB. 再坐一会儿';
         store.set('dateSession', s);
@@ -41376,7 +41581,7 @@ window.addEventListener('resize', () => {
 });
 window.addEventListener('orientationchange',()=>fsReconcile());
 function resetAppearance(){
-  store.set('appearance',{theme:'graphite',font:'elegant',size:14,uiScale:1,enDecor:true,bootCore:'mobius',css:'',ui:{cardPad:12,cardGap:9,pad:11,lineH:1.78,bubPadY:6,bubPadX:11,radius:12,bubRadius:13,preset:'standard'}});
+  store.set('appearance',{theme:'graphite',font:'elegant',size:14,uiScale:1,enDecor:true,bootCore:'expo',css:'',ui:{cardPad:12,cardGap:9,pad:11,lineH:1.78,bubPadY:6,bubPadX:11,radius:12,bubRadius:13,preset:'standard'}});
   store.set('hiddenApps',[]);applyAppearance();renderGrid();
   if($('#skinPanel').style.display!=='none')renderSkinPanel();
   if(currentApp==='appearance')safeRender('appearance', $('#appBody'));
@@ -41533,9 +41738,9 @@ apps.appearance={title:'外观',_view:'landing',
         <button type="button" class="fs-native-btn" id="fsNativeBtn">⛶ 进入原生全屏</button>
       </div></div>
     <div class="card" data-sec="skin" id="ap_sec_boot_core"><h3>◉ 开屏核心视觉</h3>
-      <div class="srow"><div><div class="t">开屏动画核心</div><div class="d">默认莫比乌斯环；切回方舟反应堆恢复经典开屏 · 下次启动生效</div></div>
+      <div class="srow"><div><div class="t">开屏动画核心</div><div class="d">默认博览会模型（手绘蛛网晶体先行点亮流光，渐变化去后 1974 博览会微缩模型升起点亮转台）；切回方舟反应堆恢复经典开屏 · 下次启动生效</div></div>
         <div class="seg" id="ap_boot_core">
-          <button type="button" data-boot-core="mobius" aria-pressed="${(a.bootCore||'mobius')!=='reactor'}" class="${(a.bootCore||'mobius')!=='reactor'?'on':''}">莫比乌斯</button>
+          <button type="button" data-boot-core="expo" aria-pressed="${(a.bootCore||'expo')!=='reactor'}" class="${(a.bootCore||'expo')!=='reactor'?'on':''}">博览会模型</button>
           <button type="button" data-boot-core="reactor" aria-pressed="${a.bootCore==='reactor'}" class="${a.bootCore==='reactor'?'on':''}">方舟反应堆</button>
         </div></div>
     </div>
@@ -41602,7 +41807,7 @@ apps.appearance={title:'外观',_view:'landing',
   v.querySelectorAll('#ap_boot_core [data-boot-core]').forEach(b=>b.onclick=()=>{
     const x=store.get('appearance',{});x.bootCore=b.dataset.bootCore;store.set('appearance',x);
     v.querySelectorAll('#ap_boot_core [data-boot-core]').forEach(o=>{const on=o===b;o.classList.toggle('on',on);o.setAttribute('aria-pressed',String(on));});
-    toast('开屏核心已设为'+(b.dataset.bootCore==='mobius'?'莫比乌斯环':'方舟反应堆')+' · 下次启动生效');
+    toast('开屏核心已设为'+(b.dataset.bootCore==='expo'?'博览会模型':'方舟反应堆')+' · 下次启动生效');
   });
   fsReconcile(); // 外观页重渲染后同步状态行 / 原生入口按钮
   v.querySelector('#ap_desk').onclick=()=>{goHome();setTimeout(()=>{if($('#skinPanel').style.display==='none')toggleSkinPanel();},60);};
@@ -48193,12 +48398,13 @@ function syncBootTheme() {
   try { StarkMobius.refreshPalette(); } catch (e) {}
 }
 
-/* v12.9：开屏核心视觉（appearance.bootCore，默认 mobius，可在外观中切回 reactor） */
+/* v13.0：开屏核心视觉（appearance.bootCore，默认 expo，可在外观中切回 reactor；
+   旧存档值 'mobius' 自动迁移为 expo —— 一切非 reactor 值均按博览会模型渲染） */
 function applyBootIntroMode(){
   const intro = $('#bootIntro');
-  if (!intro) return 'mobius';
+  if (!intro) return 'expo';
   const ap = store.get('appearance', {});
-  const mode = ap.bootCore === 'reactor' ? 'reactor' : 'mobius';
+  const mode = ap.bootCore === 'reactor' ? 'reactor' : 'expo';
   intro.setAttribute('data-boot-core', mode);
   return mode;
 }
@@ -48207,7 +48413,7 @@ function bootReactorIntro(done) {
   const intro = $('#bootIntro');
   if (!intro) { done(); return; }
 
-  // 1. 立即同步当前外观主题色板与开屏核心（未设定时默认晨雾白 + 莫比乌斯环）
+  // 1. 立即同步当前外观主题色板与开屏核心（未设定时默认晨雾白 + 博览会模型）
   const bootCore = applyBootIntroMode();
   syncBootTheme();
   const reduced = !!(window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches);
@@ -48216,7 +48422,7 @@ function bootReactorIntro(done) {
   const finish = () => {
     if (finished) return;
     finished = true;
-    if (bootCore === 'mobius') { try { StarkMobius.stop(); } catch (e) {} }
+    if (bootCore === 'expo') { try { StarkExpo.stop(); } catch (e) {} }
     window.__SO_BOOTED__ = true;     // v10.6：开屏真正收尾才置位，供 12s 看门狗判定
     window.__SO_BOOT_DISMISSED__ = true; // 锁定收尾态，避免硬兜底/看门狗重复移除动画
     try { syncClock(); } catch (e) {}
@@ -48251,17 +48457,17 @@ function bootReactorIntro(done) {
     }
   }
 
-  const started = Date.now(), MIN_MS = 2200, MAX_MS = 3800;
+  const started = Date.now(), MIN_MS = 3600, MAX_MS = 4600;
   const status = $('#biStatus');
   document.body.classList.add('booting');
 
-  /* v13.1：低端机（≤4 核 / ≤3GB 内存）开屏只渲染静态成环首帧，把 CPU 留给启动链；
-     中高端机保留完整光刃融合动画，渲染器自带逐帧耗时自适应降帧。 */
+  /* v13.0：减动效直接渲染静态成稿；低端机（≤4 核 / ≤3GB）保留完整三幕动画但走 lite 细节（少经线 / 少复笔），
+     渲染器另带逐帧耗时自适应降级，只降细节不降帧。 */
   const lowPower = (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)
     || (navigator.deviceMemory && navigator.deviceMemory <= 3);
-  if (bootCore === 'mobius') {
-    const cv = $('#biMobius');
-    if (cv) StarkMobius.start(cv, 176, 1, reduced || lowPower, 'auto', { converge: !(reduced || lowPower), meetAt: 1.02, morphDur: 0.56 });
+  if (bootCore === 'expo') {
+    const cv = $('#biExpo');
+    if (cv) StarkExpo.start(cv, 268, 1, reduced, 'auto', { lite: lowPower && !reduced });
   }
 
   setTimeout(() => {
@@ -48272,11 +48478,12 @@ function bootReactorIntro(done) {
     } catch (e) {}
   }, 950);
 
+  const MIN_SHOW = reduced ? 1300 : MIN_MS;   // 减动效只展示静态成稿，不必等完整三幕播完
   const poll = () => {
     if (finished) return;
     const elapsed = Date.now() - started;
     const synced = clockMatchesReality() && intro.classList.contains('synced');
-    if ((synced && elapsed >= MIN_MS) || elapsed >= MAX_MS) {
+    if ((synced && elapsed >= MIN_SHOW) || elapsed >= MAX_MS) {
       finish();
       return;
     }
@@ -48742,6 +48949,765 @@ const StarkMobius = (() => {
     else raf = requestAnimationFrame(frame);
   }
   function seek(t){
+    if (!state) return;
+    state.t = t;
+    render(state, t);
+  }
+  return { start, stop, refreshPalette, seek };
+})();
+
+/* ===== v13.0 · 开屏「斯塔克博览会模型」渲染器（biExpo 专用；元旦弹窗仍用 StarkMobius）
+   复刻 Iron Man 2 彩蛋：托尼在父亲霍华德留下的 1974 博览会微缩模型前，看灯光亮起、看穿表象得到「新元素」。
+   三幕编排（与开屏 3.6s 收尾对齐）：
+   ① 0~1.45s 晶体先演（在前）：晶胚自中心破壳弹出并解开旋转，手绘笔触逐笔勾出三层嵌套的蛛网晶体，随后流光沿外框主骨架奔涌；
+   ② 1.45~2.01s 渐变擦除：自晶体中心向外圆形化去，前缘荡开一圈亮环，前层化尽；
+   ③ 1.85s 之后 博览会模型在后升起并常驻：圆形展台、联合体金属地球、Trylon 针塔与环廊展馆自台面依次升起，塔尖灯光点亮并缓慢转台。
+   配色：全部由当前外观预设（THEMES[theme].v.cyan / gold / text）派生 —— 模型金属体取预设主色相，
+         塔尖灯光与晶体线条取预设金色，切换任何外观预设整体换色系，深浅主题分别配平，不突兀。
+   性能：几何 / 投影 / 排序全部预计算；逐帧零分配（颜色走预建色阶查表，不拼字符串）；流光按透明度分桶批量描边；
+         自适应细节降级（不降帧）；低端机走 lite 细节。 */
+const StarkExpo = (() => {
+  const S = 184, DPR = 2, FOCAL = 330, TAU = Math.PI * 2;
+  const clamp = (v, a, b) => v < a ? a : (v > b ? b : v);
+  const easeOut = p => 1 - (1 - p) * (1 - p) * (1 - p);
+  const easeOutBack = p => { const c1 = 1.30, c3 = c1 + 1; return 1 + c3 * Math.pow(p - 1, 3) + c1 * Math.pow(p - 1, 2); };
+  const parseColor = (v) => {
+    v = String(v || '').trim();
+    if (v[0] === '#') {
+      const h = v.slice(1);
+      if (h.length === 3) return [parseInt(h[0] + h[0], 16), parseInt(h[1] + h[1], 16), parseInt(h[2] + h[2], 16)];
+      if (h.length >= 6) return [parseInt(h.slice(0, 2), 16), parseInt(h.slice(2, 4), 16), parseInt(h.slice(4, 6), 16)];
+    }
+    const m = v.match(/rgba?\(\s*([\d.]+)[,\s]+([\d.]+)[,\s]+([\d.]+)/i);
+    return m ? [+m[1], +m[2], +m[3]] : null;
+  };
+  const rgb2hsl = (rgb) => {
+    const r = rgb[0] / 255, g = rgb[1] / 255, b = rgb[2] / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn;
+    let h = 0, s = 0, l = (mx + mn) / 2;
+    if (d > 1e-6) {
+      s = d / (1 - Math.abs(2 * l - 1));
+      if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+      h *= 60; if (h < 0) h += 360;
+    }
+    return [h, s * 100, l * 100];
+  };
+  const hsl2rgb = (h, s, l) => {
+    h = ((h % 360) + 360) % 360; s = clamp(s, 0, 100) / 100; l = clamp(l, 0, 100) / 100;
+    const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+    let r = 0, g = 0, b = 0;
+    if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; }
+    else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+    return [(r + m) * 255, (g + m) * 255, (b + m) * 255];
+  };
+
+  /* ---- 色阶查表：每种颜色预生成 0..64 透明度字符串 + 8 级分桶字符串，逐帧只做查表 ---- */
+  const solid = (c) => `rgb(${c[0] | 0},${c[1] | 0},${c[2] | 0})`;
+  const mkTbl = (c) => {
+    const arr = new Array(65);
+    for (let i = 0; i <= 64; i++) arr[i] = `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${(i / 64).toFixed(3)})`;
+    return arr;
+  };
+  const mkBuck = (c, scale) => {
+    const arr = new Array(8);
+    for (let i = 0; i < 8; i++) arr[i] = `rgba(${c[0] | 0},${c[1] | 0},${c[2] | 0},${((i + 0.5) / 8 * scale).toFixed(3)})`;
+    return arr;
+  };
+  const A = (tbl, a) => tbl[a <= 0 ? 0 : (a >= 1 ? 64 : (a * 64 + 0.5) | 0)];
+
+  /* ---- 模块状态 ---- */
+  let pal = null, grads = null, raf = 0, state = null, vis = null;
+  let YC = 1, YS = 0, YAW = 0;
+
+  /* ---- 色板：跟随外观预设（v.cyan 主色相 / v.gold 灯光与晶体 / v.text 文字） ---- */
+  function refreshPalette(){
+    const ap = (typeof store !== 'undefined' && store.get('appearance', {})) || {};
+    const hasTH = (typeof THEMES !== 'undefined' && THEMES);
+    const tid = (hasTH && THEMES[ap.theme]) ? ap.theme : 'mist';
+    const th = (hasTH && THEMES[tid]) || { light: true, v: {} };
+    const v = th.v || {};
+    const isLight = !!th.light && !(state && state.surface === 'dark');
+    const accent = parseColor(v.cyan) || [14, 127, 184];
+    const gold = parseColor(v.gold) || [169, 119, 21];
+    const text = parseColor(v.text) || (isLight ? [23, 32, 44] : [234, 244, 255]);
+    const ahsl = rgb2hsl(accent), ghsl = rgb2hsl(gold);
+    const ah = ahsl[0], as = clamp(ahsl[1], 14, 96);
+    const gh = ghsl[0], gs = clamp(ghsl[1], 22, 92);
+    let top, lit, mid, shade, deep, rim, gnd, spec, bulb, glowC, haloC, inkSk, inkSk2, pulse;
+    if (isLight) {
+      top   = hsl2rgb(ah, as * 0.18, 94);   // 台面 / 屋顶受光
+      lit   = hsl2rgb(ah, as * 0.36, 84);   // 朝光立面
+      mid   = hsl2rgb(ah, as * 0.54, 66);   // 正面
+      shade = hsl2rgb(ah, as * 0.52, 42);   // 背光立面
+      deep  = hsl2rgb(ah, as * 0.46, 29);   // 台座侧面 / 投影
+      rim   = hsl2rgb(ah, as * 0.48, 34);   // 勾边细线
+      gnd   = hsl2rgb(ah, as * 0.44, 48);   // 台面环道
+      spec  = hsl2rgb(ah, as * 0.20, 99);   // 高光
+      bulb  = hsl2rgb(gh, gs * 0.86, 46);   // 塔尖灯芯
+      glowC = hsl2rgb(gh, gs * 0.90, 56);   // 柔光
+      haloC = hsl2rgb(ah, as * 0.78, 60);   // 球体氛围光：取预设主色相
+      inkSk = hsl2rgb(gh, gs * 0.90, 34);   // 手绘主线
+      inkSk2 = hsl2rgb(gh, gs * 0.84, 44);  // 复笔细线
+      pulse = hsl2rgb(gh, gs * 0.82, 58);   // 流光
+    } else {
+      top   = hsl2rgb(ah, as * 0.30, 76);
+      lit   = hsl2rgb(ah, as * 0.42, 64);
+      mid   = hsl2rgb(ah, as * 0.52, 50);
+      shade = hsl2rgb(ah, as * 0.48, 26);
+      deep  = hsl2rgb(ah, as * 0.44, 14);
+      rim   = hsl2rgb(ah, as * 0.40, 78);
+      gnd   = hsl2rgb(ah, as * 0.38, 58);
+      spec  = hsl2rgb(ah, as * 0.20, 98);
+      bulb  = hsl2rgb(gh, gs * 0.90, 64);
+      glowC = hsl2rgb(gh, gs * 0.95, 62);
+      haloC = hsl2rgb(ah, as * 0.75, 56);   // 球体氛围光：取预设主色相
+      inkSk = hsl2rgb(gh, gs * 0.84, 70);
+      inkSk2 = hsl2rgb(gh, gs * 0.84, 56);
+      pulse = hsl2rgb(gh, gs * 0.55, 88);
+    }
+    /* 文字色仅作兜底对比参考，确保手绘线在极端预设下仍能看清 */
+    const inkL = rgb2hsl(inkSk)[2];
+    if (isLight && inkL > 62) inkSk = hsl2rgb(gh, gs * 0.85, 40);
+    if (!isLight && rgb2hsl(inkSk)[2] < 46) inkSk = hsl2rgb(gh, gs * 0.8, 66);
+
+    pal = {
+      isLight,
+      topS: solid(top), litS: solid(lit), midS: solid(mid), shadeS: solid(shade), deepS: solid(deep),
+      top: mkTbl(top), lit: mkTbl(lit), mid: mkTbl(mid), shade: mkTbl(shade), deep: mkTbl(deep),
+      rim: mkTbl(rim), gnd: mkTbl(gnd), spec: mkTbl(spec), bulb: mkTbl(bulb), glow: mkTbl(glowC), halo: mkTbl(haloC),
+      ink: mkTbl(inkSk), ink2: mkTbl(inkSk2), pulse: mkTbl(pulse),
+      pb: mkBuck(pulse, 1), gb: mkBuck(pulse, 0.24),
+      raw: { top, lit, mid, shade, deep, rim, gnd, spec, bulb, glowC, haloC, inkSk, inkSk2, pulse, text }
+    };
+    grads = null;
+    if (state && state.once) render(state, state.t);
+    return pal;
+  }
+
+  /* ---- 相机与投影：固定俯角 + 绕 Y 轴缓慢转台 ---- */
+  const CX = S / 2, CY0 = 113, PITCH = 0.42, CT = Math.cos(PITCH), ST = Math.sin(PITCH);
+  const _o = new Float32Array(3);
+  function proj(x, y, z, out) {
+    const x1 = x * YC + z * YS, z1 = -x * YS + z * YC;
+    const k = FOCAL / (FOCAL - (z1 * CT + y * ST));
+    out[0] = CX + x1 * k;
+    out[1] = CY0 - (y * CT - z1 * ST) * k;
+    out[2] = z1;
+  }
+
+  /* ---- 展台（旋转对称，屏幕坐标一次预计算） ---- */
+  const RB = 60, BH = 5.0, RN = 44;
+  const topX = new Float32Array(RN), topY = new Float32Array(RN), botX = new Float32Array(RN), botY = new Float32Array(RN);
+  (function () {
+    const o = _o;
+    for (let i = 0; i < RN; i++) {
+      const a = i / RN * TAU, x = Math.cos(a) * RB, z = Math.sin(a) * RB;
+      proj(x, 0, z, o); topX[i] = o[0]; topY[i] = o[1];
+      proj(x, -BH, z, o); botX[i] = o[0]; botY[i] = o[1];
+    }
+  })();
+
+  /* ---- 联合体地球（Unisphere）屏幕常量 ---- */
+  const GR = 20, GY = 28;
+  const _gc = [0, 0, 0]; proj(0, GY, 0, _gc);
+  const GSCX = _gc[0], GSCY = _gc[1], GSR = GR * FOCAL / (FOCAL - GY * ST);
+  const PED_TOP = GY - GR + 3;
+  const _pt = [0, 0, 0]; proj(0, PED_TOP, 0, _pt);
+  const PED_TY = _pt[1], PEDW = 6.2 * FOCAL / (FOCAL - PED_TOP * ST);
+
+  /* ---- 展馆 / 尖塔：角度 · 半径 · 半宽 · 半深 · 高度 · 类型（0 展馆 / 1 高塔 / 2 针塔） ---- */
+  const BLD = [];
+  (function () {
+    const add = (ang, r, wr, wt, h, type) => BLD.push({ ang, r, wr, wt, h, type, fx: 0, fz: 0, ca: 1, sa: 0 });
+    // Trylon 式标志针塔 + 三座环廊高塔
+    add(0.55, 34, 4.4, 4.4, 56, 2);
+    add(2.15, 37, 3.0, 3.0, 30, 1);
+    add(3.85, 37, 3.0, 3.0, 24, 1);
+    add(5.31, 37, 3.0, 3.0, 34, 1);
+    // 八座环廊展馆（三座穹顶馆 + 五座方馆）
+    for (let k = 0; k < 8; k++) add(k * Math.PI / 4 + 0.12, 51, 6.6, 4.8, 6.2 + (k % 3) * 1.9, k % 3 === 0 ? 3 : 0);
+  })();
+  const BN = BLD.length, BORD = new Int16Array(BN);
+  const CBX = new Float32Array(4), CBY = new Float32Array(4), CTX = new Float32Array(4), CTY = new Float32Array(4);
+  const toneKey = (nx) => nx < -0.22 ? 0 : (nx > 0.32 ? 2 : 1);
+
+  /* ---- 晶体元素网架：三层嵌套六棱双锥（外层骨架 + 中层 + 内层，层间错位旋转，拉出纵深透视）
+     + 两枚伴生小晶体；边分级：1 = 外框主骨架｜0 = 内外层棱 / 伴生小晶体｜2 = 蛛网细线（层间辐条与星线） ---- */
+  const CRY_Y = 90, CFOC = 115, CSCALE = 1.92;
+  const CV = [], VK = [], VST = [], CE = [];        // VK：顶点重要度｜VST：顶点星芒标记
+  (function buildCrystal() {
+    const pushV = (x, y, z, k, star) => (CV.push([x, y, z]), VK.push(k), VST.push(star ? 1 : 0), CV.length - 1);
+    // 单层六棱双锥：20 顶点顺序 [顶, 底, up环×6, dn环×6, eq环×6]，层内自带 yaw 错位
+    const layer = (sc, yaw, vk) => {
+      const cy = Math.cos(yaw), sy = Math.sin(yaw);
+      const add = (x, y, z, star) => pushV((x * cy + z * sy) * sc, y * sc, (-x * sy + z * cy) * sc, vk, star);
+      const ids = [add(0, 16.5, 0, 1), add(0, -16.5, 0, 1)];
+      const ring = (r, y) => {
+        for (let i = 0; i < 6; i++) { const a = Math.PI * i / 3 + Math.PI / 6; ids.push(add(Math.cos(a) * r, y, Math.sin(a) * r, 0)); }
+      };
+      ring(6.8, 7.0); ring(6.8, -7.0); ring(11.2, 0);
+      return ids;
+    };
+    const wire = (ids, lvMain, lvSub) => {
+      const top = ids[0], bot = ids[1];
+      for (let i = 0; i < 6; i++) {
+        const j = (i + 1) % 6;
+        const upi = ids[2 + i], upj = ids[2 + j], dni = ids[8 + i], dnj = ids[8 + j], eqi = ids[14 + i], eqj = ids[14 + j];
+        CE.push([upi, upj, lvMain], [dni, dnj, lvMain], [eqi, eqj, lvMain],
+          [upi, top, lvMain], [dni, bot, lvMain], [eqi, upi, lvSub], [eqi, dni, lvSub]);
+      }
+    };
+    // 外 / 中 / 内三层：尺寸递减、绕 Y 逐层错位旋转 → 投影后层叠出隧道透视
+    const L1 = layer(1.0, 0, 1), L2 = layer(0.60, 0.50, 0.62), L3 = layer(0.32, 1.02, 0.40);
+    wire(L1, 1, 0); wire(L2, 0, 0); wire(L3, 2, 2);
+    // 层间辐条（对应顶点径向相连）
+    for (let i = 0; i < 20; i++) CE.push([L1[i], L2[i], 2], [L2[i], L3[i], 2]);
+    // 外层蛛网星线
+    for (let i = 0; i < 6; i++) {
+      const j = (i + 1) % 6;
+      CE.push([L1[2 + i], L1[8 + j], 2], [L1[8 + i], L1[2 + j], 2],
+        [L1[0], L1[14 + i], 2], [L1[1], L1[14 + i], 2]);
+    }
+    CE.push([L1[0], L1[1], 2]);
+    // 外层悬丝：从骨架节点沿径向向外拉出细丝（透视下指向远处，像张拉蛛网）
+    const silk = (id, k) => {
+      const q = CV[id];
+      CE.push([id, pushV(q[0] * k, q[1] * k, q[2] * k, 0.02, 0), 3]);
+    };
+    silk(L1[0], 2.2); silk(L1[1], 2.2);
+    for (let i = 0; i < 6; i++) { silk(L1[2 + i], 2.05); silk(L1[8 + i], 2.05); silk(L1[14 + i], 2.4); }
+    // 伴生小晶体：绕 Y 轴公转（带 Z 偏移保证半径），细线体
+    for (const s of [[-33.0, -5.5, 12.4, 0.46], [31.0, -7.5, -15.0, 0.42]]) {
+      const sc = s[3], zoff = s[2];
+      const a2 = (x, y, z, star) => pushV(s[0] + x * sc, s[1] + y * sc, z * sc + zoff, 0.4, star);
+      const t2 = a2(0, 15, 0, 1), b2 = a2(0, -15, 0, 1), r2 = [];
+      for (let i = 0; i < 6; i++) { const ang = Math.PI * i / 3 + 0.2; r2.push(a2(Math.cos(ang) * 8.2, 0, Math.sin(ang) * 8.2, 0)); }
+      for (let i = 0; i < 6; i++) { const j = (i + 1) % 6; CE.push([r2[i], r2[j], 0], [r2[i], t2, 0], [r2[i], b2, 0]); }
+      CE.push([t2, b2, 2]);
+    }
+  })();
+  const EN = CE.length;
+  const E_DL = new Float32Array(EN), E_WA = new Float32Array(EN), E_WB = new Float32Array(EN), E_PH = new Float32Array(EN), E_MAIN = new Uint8Array(EN);
+  const SKP = new Float32Array(CV.length * 3);        // 逐帧顶点投影缓存 sx, sy, dep
+  const SK0 = 1.78;                                  // 手绘落笔起点（与模型消隐交叠）
+  (function initEdges() {
+    const ord = new Int16Array(EN), ys = new Float32Array(EN);
+    for (let i = 0; i < EN; i++) { ys[i] = (CV[CE[i][0]][1] + CV[CE[i][1]][1]) * 0.5; ord[i] = i; }
+    for (let i = 1; i < EN; i++) {
+      const v = ord[i], yv = ys[v]; let j = i - 1;
+      while (j >= 0 && ys[ord[j]] > yv) { ord[j + 1] = ord[j]; j--; }
+      ord[j + 1] = v;
+    }
+    const rnd = (x) => { const s = Math.sin(x * 12.9898 + 4.1414) * 43758.5453; return (s - Math.floor(s)) * 2 - 1; };
+    for (let k = 0; k < EN; k++) {
+      const i = ord[k];
+      E_DL[i] = (k / EN) * 0.50;                   // 逐笔延迟：自下而上落笔
+      E_WA[i] = rnd(i + 1);                        // 主笔弧线弯度
+      E_WB[i] = rnd(i + 57);                       // 复笔弯度
+      E_PH[i] = (rnd(i + 113) + 1) * 0.5;          // 流光相位
+      E_MAIN[i] = CE[i][2];
+    }
+  })();
+
+  /* ---- 流光批处理缓冲（按透明度 8 桶 × 线宽 3 档），全程零分配 ---- */
+  const NB = 8, NW = 3;
+  const gBuf = new Float32Array(NB * EN * 4), gCnt = new Int16Array(NB);
+  const cBuf = new Float32Array(NB * NW * EN * 4), cCnt = new Int16Array(NB * NW);
+  const dBuf = new Float32Array(NB * EN * 3), dCnt = new Int16Array(NB);
+  const G1 = new Float32Array(2);
+
+  /* ---- 渲染渐变缓存（随色板刷新重建） ---- */
+  function buildGrads(ctx) {
+    const p = pal || refreshPalette(), r = p.raw;
+    const g = ctx.createRadialGradient(GSCX - GSR * 0.38, GSCY - GSR * 0.44, GSR * 0.06, GSCX + GSR * 0.08, GSCY + GSR * 0.12, GSR * 1.12);
+    g.addColorStop(0, solid(r.spec));
+    g.addColorStop(0.28, solid(r.lit));
+    g.addColorStop(0.68, solid(r.mid));
+    g.addColorStop(1, solid(r.shade));
+    const h = ctx.createRadialGradient(GSCX, GSCY, GSR * 0.3, GSCX, GSCY, GSR * 2.5);
+    h.addColorStop(0, A(p.halo, p.isLight ? 0.20 : 0.26));
+    h.addColorStop(0.55, A(p.halo, p.isLight ? 0.07 : 0.10));
+    h.addColorStop(1, A(p.halo, 0));
+    const s = ctx.createRadialGradient(CX, CRY_Y, 4, CX, CRY_Y, 70);
+    s.addColorStop(0, A(p.halo, p.isLight ? 0.10 : 0.16));
+    s.addColorStop(0.55, A(p.halo, 0.05));
+    s.addColorStop(1, A(p.halo, 0));
+    grads = { globe: g, halo: h, skHalo: s };
+  }
+
+  /* ---- 联合体地球：金属球 + 经纬球笼 + 顶针 + 基座 ---- */
+  function gpt(wx, wy, wz, sc, gy, out) {
+    const x1 = wx * YC + wz * YS, z1 = -wx * YS + wz * YC;
+    const k = FOCAL / (FOCAL - (z1 * CT + wy * ST));
+    out[0] = GSCX + (CX + x1 * k - GSCX) * sc;
+    out[1] = gy + (CY0 - (wy * CT - z1 * ST) * k - GSCY) * sc;
+  }
+  function drawGlobe(ctx, p, t, gg, lite, baseA) {
+    const gy = GSCY + (1 - gg) * 15;
+    const sc = 0.72 + 0.28 * gg, gr = GSR * sc;
+    ctx.globalAlpha = baseA * clamp(gg * 1.5, 0, 1);
+    // 球体柔光
+    ctx.fillStyle = grads.halo;
+    ctx.beginPath(); ctx.arc(GSCX, gy, gr * 2.3, 0, TAU); ctx.fill();
+    // 基座：投影底盘 + 柱身 + 柱顶
+    ctx.fillStyle = A(p.deep, 0.16);
+    ctx.beginPath(); ctx.ellipse(GSCX, CY0 + 3, PEDW * 2.1, PEDW * 2.1 * ST, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = A(p.shade, 0.88);
+    ctx.beginPath(); ctx.ellipse(GSCX, CY0 + 1, PEDW * 1.25, PEDW * 1.25 * ST + 0.8, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = A(p.mid, 0.98);
+    ctx.beginPath();
+    ctx.moveTo(CX - PEDW, CY0); ctx.lineTo(CX - PEDW * 0.78, PED_TY);
+    ctx.lineTo(CX + PEDW * 0.78, PED_TY); ctx.lineTo(CX + PEDW, CY0); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = A(p.lit, 0.98);
+    ctx.beginPath(); ctx.ellipse(CX, PED_TY, PEDW * 0.78, PEDW * 0.78 * ST, 0, 0, TAU); ctx.fill();
+    // 金属球
+    ctx.beginPath(); ctx.arc(GSCX, gy, gr, 0, TAU);
+    ctx.fillStyle = grads.globe; ctx.fill();
+    // 经纬球笼（均在球面上，无需 clip）
+    if (gg > 0.4) {
+      const ca = clamp((gg - 0.4) / 0.5, 0, 1);
+      ctx.strokeStyle = A(p.deep, 0.46 * ca);
+      ctx.lineWidth = 0.62;
+      for (let li = 0; li < 3; li++) {
+        const dy = li === 2 ? 11.5 : (li === 0 ? -11.5 : 0);
+        const rr = Math.sqrt(Math.max(1, GR * GR - dy * dy)), yy = GY + dy;
+        ctx.beginPath();
+        for (let i = 0; i <= 24; i++) {
+          const a = i / 24 * TAU;
+          gpt(Math.cos(a) * rr, yy, Math.sin(a) * rr, sc, gy, G1);
+          i ? ctx.lineTo(G1[0], G1[1]) : ctx.moveTo(G1[0], G1[1]);
+        }
+        ctx.stroke();
+      }
+      const NM = lite ? 2 : 4;
+      for (let m = 0; m < NM; m++) {
+        const phi = m * Math.PI / NM + YAW * 0.9, cph = Math.cos(phi), sph = Math.sin(phi);
+        ctx.beginPath();
+        for (let i = 0; i <= 26; i++) {
+          const th = i / 26 * TAU, cr = Math.cos(th) * GR;
+          gpt(cph * cr, GY + Math.sin(th) * GR, sph * cr, sc, gy, G1);
+          i ? ctx.lineTo(G1[0], G1[1]) : ctx.moveTo(G1[0], G1[1]);
+        }
+        ctx.stroke();
+      }
+    }
+    // 球体轮廓 + 高光
+    ctx.strokeStyle = A(p.rim, 0.68);
+    ctx.lineWidth = 0.9;
+    ctx.beginPath(); ctx.arc(GSCX, gy, gr - 0.35, 0, TAU); ctx.stroke();
+    ctx.fillStyle = A(p.spec, 0.52);
+    ctx.beginPath(); ctx.ellipse(GSCX - gr * 0.36, gy - gr * 0.4, gr * 0.27, gr * 0.17, -0.5, 0, TAU); ctx.fill();
+    // 顶针（Unisphere 标志性尖顶）
+    const yTip = GY + GR + 11;
+    gpt(0, yTip, 0, sc, gy, G1);
+    ctx.strokeStyle = A(p.rim, 0.85);
+    ctx.lineWidth = 1.1;
+    ctx.beginPath(); ctx.moveTo(GSCX, gy - gr + 0.4); ctx.lineTo(G1[0], G1[1]); ctx.stroke();
+    const bpop = clamp((t - 0.86) / 0.32, 0, 1);
+    if (bpop > 0) {
+      const fl = bpop * (0.7 + 0.3 * Math.sin(t * 3.4 + 1.1));
+      ctx.fillStyle = A(p.glow, 0.26 * fl);
+      ctx.beginPath(); ctx.arc(G1[0], G1[1], 3.6, 0, TAU); ctx.fill();
+      ctx.fillStyle = A(p.bulb, 0.96 * fl);
+      ctx.beginPath(); ctx.arc(G1[0], G1[1], 1.45, 0, TAU); ctx.fill();
+    }
+    ctx.globalAlpha = baseA;
+  }
+
+  /* ---- 第一幕：微缩博览会模型 ---- */
+  function drawModel(st, t, ctx) {
+    const p = pal || refreshPalette(), lite = st.lite;
+    YAW = 0.62 + t * 0.5; YC = Math.cos(YAW); YS = Math.sin(YAW);
+    const baseA = clamp(t / 0.24, 0, 1);
+    ctx.globalAlpha = baseA;
+
+    /* 台下柔影（双层） */
+    ctx.fillStyle = A(p.deep, 0.10);
+    ctx.beginPath(); ctx.ellipse(CX, CY0 + 34, 72, 20, 0, 0, TAU); ctx.fill();
+    ctx.fillStyle = A(p.deep, 0.07);
+    ctx.beginPath(); ctx.ellipse(CX, CY0 + 39, 80, 24, 0, 0, TAU); ctx.fill();
+
+    /* 展台侧面 + 台面 */
+    ctx.beginPath();
+    ctx.moveTo(botX[0], botY[0]);
+    for (let i = 1; i < RN; i++) ctx.lineTo(botX[i], botY[i]);
+    ctx.closePath(); ctx.fillStyle = A(p.deep, 0.96); ctx.fill();
+    ctx.beginPath();
+    ctx.moveTo(topX[0], topY[0]);
+    for (let i = 1; i < RN; i++) ctx.lineTo(topX[i], topY[i]);
+    ctx.closePath(); ctx.fillStyle = p.topS; ctx.fill();
+    ctx.strokeStyle = A(p.rim, 0.72); ctx.lineWidth = 1; ctx.stroke();
+
+    /* 台面纹路：同心环 + 放射干道（博览会平面图） */
+    ctx.strokeStyle = A(p.gnd, 0.46); ctx.lineWidth = 0.7;
+    for (let r = 0; r < 3; r++) {
+      const R = r === 0 ? 22 : (r === 1 ? 38 : 53), N = 28;
+      ctx.beginPath();
+      for (let i = 0; i <= N; i++) {
+        const a = i / N * TAU, x = Math.cos(a) * R, z = Math.sin(a) * R;
+        const x1 = x * YC + z * YS, z1 = -x * YS + z * YC, k = FOCAL / (FOCAL - z1 * CT);
+        const sx = CX + x1 * k, sy = CY0 + z1 * ST * k;
+        i ? ctx.lineTo(sx, sy) : ctx.moveTo(sx, sy);
+      }
+      ctx.stroke();
+    }
+    for (let s = 0; s < 12; s++) {
+      const a = s * Math.PI / 6, c0 = Math.cos(a), s0 = Math.sin(a);
+      let x = c0 * 13, z = s0 * 13;
+      let x1 = x * YC + z * YS, z1 = -x * YS + z * YC, k = FOCAL / (FOCAL - z1 * CT);
+      const ax = CX + x1 * k, ay = CY0 + z1 * ST * k;
+      x = c0 * 57; z = s0 * 57;
+      x1 = x * YC + z * YS; z1 = -x * YS + z * YC; k = FOCAL / (FOCAL - z1 * CT);
+      ctx.beginPath(); ctx.moveTo(ax, ay); ctx.lineTo(CX + x1 * k, CY0 + z1 * ST * k); ctx.stroke();
+    }
+
+    /* 展馆 / 尖塔：按深度由远及近绘制（原地插入排序，零分配） */
+    for (let i = 0; i < BN; i++) {
+      const b = BLD[i], a = b.ang + YAW;
+      b.fx = Math.cos(a) * b.r; b.fz = Math.sin(a) * b.r;
+      b.ca = Math.cos(a); b.sa = Math.sin(a); BORD[i] = i;
+    }
+    for (let i = 1; i < BN; i++) {
+      const v = BORD[i], zv = BLD[v].fz; let j = i - 1;
+      while (j >= 0 && BLD[BORD[j]].fz > zv) { BORD[j + 1] = BORD[j]; j--; }
+      BORD[j + 1] = v;
+    }
+    const gg = easeOut(clamp((t - 0.10) / 0.5, 0, 1));
+    let globeDrawn = false;
+    const tones = [p.litS, p.midS, p.shadeS];
+    for (let ii = 0; ii < BN; ii++) {
+      const bi = BORD[ii], b = BLD[bi];
+      if (!globeDrawn && b.fz >= 0) { drawGlobe(ctx, p, t, gg, lite, baseA); globeDrawn = true; }
+      const grow = easeOut(clamp((t - 0.08 - bi * 0.026) / 0.42, 0, 1));
+      if (grow <= 0.002) continue;
+      const h = b.h * grow, fx = b.fx, fz = b.fz, ca = b.ca, sa = b.sa;
+      // 针塔向上收分
+      const tp = b.type === 2 ? 0.18 : 1;
+      const wrT = b.wr * tp, wtT = b.wt * tp;
+      for (let ci = 0; ci < 4; ci++) {
+        const sr = (ci & 1) ? 1 : -1, stt = (ci & 2) ? 1 : -1;
+        let wx = fx + ca * b.wr * sr - sa * b.wt * stt;
+        let wz = fz + sa * b.wr * sr + ca * b.wt * stt;
+        let x1 = wx * YC + wz * YS, z1 = -wx * YS + wz * YC;
+        let k = FOCAL / (FOCAL - z1 * CT);
+        CBX[ci] = CX + x1 * k; CBY[ci] = CY0 + z1 * ST * k;
+        wx = fx + ca * wrT * sr - sa * wtT * stt;
+        wz = fz + sa * wrT * sr + ca * wtT * stt;
+        x1 = wx * YC + wz * YS; z1 = -wx * YS + wz * YC;
+        k = FOCAL / (FOCAL - (z1 * CT + h * ST));
+        CTX[ci] = CX + x1 * k; CTY[ci] = CY0 - (h * CT - z1 * ST) * k;
+      }
+      // 朝相机的两个立面
+      const sr = sa > 0 ? 1 : -1, fi = sr > 0 ? 1 : 0, fj = sr > 0 ? 3 : 2;
+      ctx.beginPath();
+      ctx.moveTo(CBX[fi], CBY[fi]); ctx.lineTo(CBX[fj], CBY[fj]); ctx.lineTo(CTX[fj], CTY[fj]); ctx.lineTo(CTX[fi], CTY[fi]); ctx.closePath();
+      ctx.fillStyle = tones[toneKey(ca * sr)]; ctx.fill();
+      const stt = ca > 0 ? 1 : -1, gi = stt > 0 ? 2 : 0, gj = stt > 0 ? 3 : 1;
+      ctx.beginPath();
+      ctx.moveTo(CBX[gi], CBY[gi]); ctx.lineTo(CBX[gj], CBY[gj]); ctx.lineTo(CTX[gj], CTY[gj]); ctx.lineTo(CTX[gi], CTY[gi]); ctx.closePath();
+      ctx.fillStyle = tones[toneKey(-sa * stt)]; ctx.fill();
+      // 屋顶
+      ctx.beginPath();
+      ctx.moveTo(CTX[0], CTY[0]); ctx.lineTo(CTX[1], CTY[1]); ctx.lineTo(CTX[3], CTY[3]); ctx.lineTo(CTX[2], CTY[2]); ctx.closePath();
+      ctx.fillStyle = p.topS; ctx.fill();
+      ctx.strokeStyle = A(p.rim, 0.42); ctx.lineWidth = 0.5; ctx.stroke();
+      // 穹顶展馆：半椭圆穹面
+      if (b.type === 3) {
+        const mx = (CTX[0] + CTX[1] + CTX[2] + CTX[3]) * 0.25, my = (CTY[0] + CTY[1] + CTY[2] + CTY[3]) * 0.25;
+        const drx = (Math.abs(CTX[1] - CTX[0]) + Math.abs(CTX[2] - CTX[3])) * 0.25 + 0.6;
+        ctx.fillStyle = p.litS;
+        ctx.beginPath(); ctx.ellipse(mx, my, drx, drx * 0.82, 0, Math.PI, TAU); ctx.closePath(); ctx.fill();
+        ctx.strokeStyle = A(p.rim, 0.55); ctx.lineWidth = 0.55;
+        ctx.beginPath(); ctx.ellipse(mx, my, drx, drx * 0.82, 0, Math.PI, TAU); ctx.stroke();
+        ctx.fillStyle = A(p.spec, 0.45);
+        ctx.beginPath(); ctx.ellipse(mx - drx * 0.34, my - drx * 0.42, drx * 0.24, drx * 0.16, -0.5, 0, TAU); ctx.fill();
+      }
+      // 塔尖：天线 / 灯芯
+      if (b.type === 1 || b.type === 2) {
+        proj(fx, h, fz, _o);
+        const tipX = _o[0], tipY = _o[1];
+        const nh = b.type === 1 ? 3.8 : 0.8;
+        proj(fx, h + nh, fz, _o);
+        ctx.strokeStyle = A(p.rim, 0.78); ctx.lineWidth = 0.9;
+        ctx.beginPath(); ctx.moveTo(tipX, tipY); ctx.lineTo(_o[0], _o[1]); ctx.stroke();
+        const pop = clamp((t - 0.72 - bi * 0.035) / 0.3, 0, 1);
+        if (pop > 0) {
+          const fl = pop * (0.7 + 0.3 * Math.sin(t * 3.4 + bi * 1.7));
+          ctx.fillStyle = A(p.glow, 0.24 * fl);
+          ctx.beginPath(); ctx.arc(_o[0], _o[1], 3.2, 0, TAU); ctx.fill();
+          ctx.fillStyle = A(p.bulb, 0.96 * fl);
+          ctx.beginPath(); ctx.arc(_o[0], _o[1], 1.3, 0, TAU); ctx.fill();
+        }
+      }
+    }
+    if (!globeDrawn) drawGlobe(ctx, p, t, gg, lite, baseA);
+
+    /* 展台题字：STARK EXPO · 1974 */
+    const lab = clamp((t - 0.32) / 0.36, 0, 1);
+    if (lab > 0) {
+      ctx.font = '600 10px "Palatino Linotype", Palatino, Georgia, "Songti SC", "Times New Roman", serif';
+      ctx.textAlign = 'center'; ctx.textBaseline = 'middle';
+      ctx.fillStyle = A(p.ink, 0.82 * lab);
+      const hasLS = 'letterSpacing' in ctx, oldLS = hasLS ? ctx.letterSpacing : '';
+      if (hasLS) ctx.letterSpacing = '2.2px';   // 10px 衬线铭牌体 + 字距，宽度与原等宽相近
+      ctx.fillText('STARK EXPO · 1974', CX, 168);
+      if (hasLS) ctx.letterSpacing = oldLS || '0px';
+    }
+    ctx.globalAlpha = 1;
+  }
+
+  /* ---- 第二 / 三幕：蛛网晶体（三层嵌套双锥透视网架 + 外粗内细悬丝 + 顶点墨结）与沿主骨架的流光 ---- */
+  const SA = new Float32Array(2), SB = new Float32Array(2);
+  function drawSketch(st, t, ctx) {
+    const p = pal || refreshPalette(), lite = st.lite;
+    /* 破壳而出：晶胚从球心（GSCY）弹出并带过冲，同时由旋转中解开朝向 */
+    const emP = clamp((t - SK0) / 0.62, 0, 1);
+    const em = 0.12 + 0.88 * easeOutBack(emP);
+    const spin = 0.34 + t * 0.5 + (1 - emP) * (1 - emP) * 1.9;
+    const cs = Math.cos(spin), sn = Math.sin(spin);
+    const tilt = 0.42 + 0.05 * Math.sin(t * 0.8), ct = Math.cos(tilt), sm = Math.sin(tilt);
+    const breath = 0.5 + 0.5 * Math.sin(t * 1.4);
+    const pulseG = clamp((t - (SK0 + 0.66)) / 0.5, 0, 1);
+    const ccY = GSCY + (CRY_Y - GSCY) * em;             // 晶体当前中心（从球心长出，最终回到 CRY_Y）
+    ctx.fillStyle = grads.skHalo;
+    ctx.beginPath(); ctx.arc(CX, ccY, 40 + 30 * em, 0, TAU); ctx.fill();
+    gCnt.fill(0); cCnt.fill(0); dCnt.fill(0);
+    ctx.lineCap = 'round';
+    ctx.lineJoin = 'round';
+    const inkA = (0.70 + 0.16 * breath);
+
+    /* 顶点投影一次缓存（棱端点与节点共用）；以球心为原点随 em 缩放 → 从球里剥出来的观感 */
+    for (let v = 0, vn = CV.length; v < vn; v++) {
+      const q = CV[v], x = q[0], y = q[1], z = q[2];
+      const x1 = x * cs + z * sn, z1 = -x * sn + z * cs;
+      const k = CFOC / (CFOC - (z1 * ct + y * sm)) * CSCALE;
+      const o = v * 3;
+      SKP[o] = CX + x1 * k * em;
+      SKP[o + 1] = GSCY + (CRY_Y - (y * ct - z1 * sm) * k - GSCY) * em;
+      SKP[o + 2] = clamp((z1 + 24) / 48, 0, 1);       // 0 后 1 前
+    }
+
+    for (let i = 0; i < EN; i++) {
+      const e = CE[i], lv = E_MAIN[i];
+      const ia = e[0] * 3, ib = e[1] * 3;
+      const ax = SKP[ia], ay = SKP[ia + 1], bx = SKP[ib], by = SKP[ib + 1];
+
+      const ep = easeOut(clamp((t - SK0 - E_DL[i]) / 0.22, 0, 1));
+      if (ep <= 0) continue;
+      const dx = bx - ax, dy = by - ay;
+      const len = Math.sqrt(dx * dx + dy * dy) || 0.01;
+      const nx = -dy / len, ny = dx / len;
+      const mx = (ax + bx) * 0.5, my = (ay + by) * 0.5;
+      const wob = E_WA[i] * len * (lv === 3 ? 0.028 : (lv === 2 ? 0.05 : 0.085));
+      const ccx = mx + nx * wob, ccy = my + ny * wob;
+      const dep = (SKP[ia + 2] + SKP[ib + 2]) * 0.5;   // 0 后 1 前
+      const sh = 0.42 + 0.58 * dep;
+      // 主笔：de Casteljau 截取落笔段
+      const e1 = 1 - ep;
+      const qx = ax + (ccx - ax) * ep, qy = ay + (ccy - ay) * ep;
+      const px = e1 * e1 * ax + 2 * e1 * ep * ccx + ep * ep * bx;
+      const py = e1 * e1 * ay + 2 * e1 * ep * ccy + ep * ep * by;
+      if (lv === 1) {
+        /* 外框主骨架：清晰深墨、不粗笨，逐笔粗细微差 */
+        ctx.lineWidth = (1.22 + 0.62 * dep) * (0.88 + 0.24 * (E_WA[i] + 1) * 0.5);
+        ctx.strokeStyle = A(p.ink, inkA * (0.80 + 0.20 * dep));
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(qx, qy, px, py); ctx.stroke();
+      } else if (lv === 0) {
+        /* 内外层棱 / 伴生小晶体：细一档、淡一档 */
+        ctx.lineWidth = 0.74 + 0.30 * dep;
+        ctx.strokeStyle = A(p.ink2, 0.48 * sh);
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(qx, qy, px, py); ctx.stroke();
+      } else if (lv === 2) {
+        /* 蛛网细线：最细最淡，像悬丝 */
+        ctx.lineWidth = 0.42 + 0.16 * dep;
+        ctx.strokeStyle = A(p.ink2, 0.22 * sh);
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(qx, qy, px, py); ctx.stroke();
+      } else {
+        /* 悬丝：极细极淡地向外拉远，给透视一个消失方向 */
+        ctx.lineWidth = 0.32 + 0.12 * dep;
+        ctx.strokeStyle = A(p.ink2, 0.16 * sh);
+        ctx.beginPath(); ctx.moveTo(ax, ay); ctx.quadraticCurveTo(qx, qy, px, py); ctx.stroke();
+      }
+      // 流光：只沿外框主骨架奔涌（内层与蛛网细线保持安静），缓冲分桶待批量描边
+      if (lv === 1 && ep >= 1 && pulseG > 0) {
+        const u = (t * 0.38 + E_PH[i]) % 1;
+        const u2 = u + 0.24 > 1 ? 1 : u + 0.24;
+        const v1 = 1 - u, v2 = 1 - u2;
+        const sx0 = v1 * v1 * ax + 2 * v1 * u * ccx + u * u * bx;
+        const sy0 = v1 * v1 * ay + 2 * v1 * u * ccy + u * u * by;
+        const ex0 = v2 * v2 * ax + 2 * v2 * u2 * ccx + u2 * u2 * bx;
+        const ey0 = v2 * v2 * ay + 2 * v2 * u2 * ccy + u2 * u2 * by;
+        const pa = pulseG * sh * (0.55 + 0.30 * Math.sin(t * 2.8 + i * 1.31));
+        if (pa > 0.04) {
+          const b = pa >= 1 ? 7 : (pa * 8) | 0;
+          // 光晕底
+          let n = gCnt[b]++; let o = (b * EN + n) * 4;
+          gBuf[o] = sx0; gBuf[o + 1] = sy0; gBuf[o + 2] = ex0; gBuf[o + 3] = ey0;
+          // 亮芯（按深度 3 档线宽）
+          const wc = dep < 0.34 ? 0 : (dep < 0.68 ? 1 : 2);
+          const ci = b * NW + wc; n = cCnt[ci]++; o = (ci * EN + n) * 4;
+          cBuf[o] = sx0; cBuf[o + 1] = sy0; cBuf[o + 2] = ex0; cBuf[o + 3] = ey0;
+          // 头部亮点
+          if (u2 < 1) {
+            const di = b * EN + dCnt[b]++; o = di * 3;
+            dBuf[o] = ex0; dBuf[o + 1] = ey0; dBuf[o + 2] = 1.15 + 0.40 * dep;
+          }
+        }
+      }
+    }
+
+    /* 批量描边：光晕 → 亮芯 → 头部亮点（随主骨架走，宽度与细线体系匹配） */
+    if (pulseG > 0) {
+      for (let b = 0; b < NB; b++) {
+        const n = gCnt[b]; if (!n) continue;
+        ctx.strokeStyle = p.gb[b];
+        ctx.lineWidth = 2.9;
+        ctx.beginPath();
+        const base = b * EN * 4;
+        for (let q = 0; q < n; q++) { const o = base + q * 4; ctx.moveTo(gBuf[o], gBuf[o + 1]); ctx.lineTo(gBuf[o + 2], gBuf[o + 3]); }
+        ctx.stroke();
+      }
+      for (let ci = 0; ci < NB * NW; ci++) {
+        const n = cCnt[ci]; if (!n) continue;
+        const b = (ci / NW) | 0, wc = ci % NW;
+        ctx.strokeStyle = p.pb[b];
+        ctx.lineWidth = 1.20 + wc * 0.38;
+        ctx.beginPath();
+        const base = ci * EN * 4;
+        for (let q = 0; q < n; q++) { const o = base + q * 4; ctx.moveTo(cBuf[o], cBuf[o + 1]); ctx.lineTo(cBuf[o + 2], cBuf[o + 3]); }
+        ctx.stroke();
+      }
+      for (let b = 0; b < NB; b++) {
+        const n = dCnt[b]; if (!n) continue;
+        ctx.fillStyle = p.pb[b];
+        ctx.beginPath();
+        const base = b * EN * 3;
+        for (let q = 0; q < n; q++) {
+          const o = base + q * 3, rr2 = dBuf[o + 2];
+          ctx.moveTo(dBuf[o] + rr2, dBuf[o + 1]);
+          ctx.arc(dBuf[o], dBuf[o + 1], rr2, 0, TAU);
+        }
+        ctx.fill();
+      }
+    }
+
+    /* 节点：小墨结（前大后小）+ 顶底细短十字芒（像悬丝张拉的钉点）；随落笔进度自下而上亮起 */
+    const nodeA = (0.46 + 0.16 * breath);
+    for (let v = 0, vn = CV.length; v < vn; v++) {
+      const o = v * 3, sx = SKP[o], sy = SKP[o + 1], dep = SKP[o + 2], vk = VK[v];
+      const nyN = clamp((CRY_Y - sy) / 44 * 0.5 + 0.5, 0, 1);
+      const ng = easeOut(clamp((t - SK0 - 0.24 - 0.30 * nyN) / 0.28, 0, 1));
+      if (ng <= 0) continue;
+      const sc = vk >= 1 ? 1 : (vk >= 0.6 ? 0.8 : 0.58);
+      ctx.fillStyle = A(p.ink, nodeA * ng * (0.45 + 0.50 * dep) * (vk >= 0.6 ? 1 : 0.72));
+      ctx.beginPath(); ctx.arc(sx, sy, (0.55 + 0.42 * dep) * sc, 0, TAU); ctx.fill();
+      if (VST[v]) {
+        const arm = (2.1 + 0.9 * dep) * sc, aa = ng * (0.34 + 0.26 * dep);
+        ctx.strokeStyle = A(p.ink, aa);
+        ctx.lineWidth = 0.72;
+        ctx.beginPath();
+        ctx.moveTo(sx - arm, sy); ctx.lineTo(sx + arm, sy);
+        ctx.moveTo(sx, sy - arm); ctx.lineTo(sx, sy + arm);
+        ctx.stroke();
+      }
+    }
+
+    /* 核心微光：晶体中心随呼吸明灭的一点能量核 */
+    if (pulseG > 0) {
+      const core = pulseG * (0.55 + 0.35 * Math.sin(t * 2.2));
+      ctx.fillStyle = A(p.glow, 0.10 * core);
+      ctx.beginPath(); ctx.arc(CX, ccY, 7 + 2.2 * core, 0, TAU); ctx.fill();
+      ctx.fillStyle = A(p.pulse, 0.46 * core);
+      ctx.beginPath(); ctx.arc(CX, ccY, 1.25, 0, TAU); ctx.fill();
+    }
+  }
+
+  /* ---- 总编排：① 前方晶体先演 → ② 渐变擦去 → ③ 博览会模型在后升起点亮 ---- */
+  const ER0 = 1.45, ERD = 0.56;                  // 渐变擦除：起点 / 时长
+  const MD0 = 1.85, MDSP = 1.25;                 // 模型：起点 / 内部时间倍率（其后常驻至收尾）
+  function render(st, t) {
+    const ctx = st.ctx;
+    if (!pal) refreshPalette();
+    ctx.clearRect(0, 0, S, S);
+    ctx.globalAlpha = 1;
+    ctx.globalCompositeOperation = 'source-over';
+    if (!grads) buildGrads(ctx);
+    const eraseP = clamp((t - ER0) / ERD, 0, 1);
+    /* ① 晶体在前：自中心破壳弹出、逐笔勾出手绘网架，流光沿主骨架奔涌 */
+    if (eraseP < 1) {
+      drawSketch(st, SK0 + t, ctx);
+      if (eraseP > 0) {
+        // ② 渐变：自晶体中心向外扩张的圆形擦除（前层化去，后层随后浮出）
+        ctx.globalCompositeOperation = 'destination-out';
+        const R = eraseP * eraseP * (S * 1.04);
+        const band = 30;
+        const g = ctx.createRadialGradient(CX, CRY_Y, Math.max(0, R - band), CX, CRY_Y, R + band);
+        g.addColorStop(0, 'rgba(0,0,0,1)');
+        g.addColorStop(0.62, 'rgba(0,0,0,0.85)');
+        g.addColorStop(1, 'rgba(0,0,0,0)');
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = g;
+        ctx.fillRect(0, 0, S, S);
+        ctx.globalCompositeOperation = 'source-over';
+      }
+    }
+    /* ③ 模型在后：自台面升起、塔尖逐一点亮、缓缓转台并常驻收尾 */
+    if (t > MD0) {
+      ctx.lineCap = 'butt'; ctx.lineJoin = 'miter';
+      drawModel(st, (t - MD0) * MDSP, ctx);
+    }
+    /* 渐变前缘：一圈亮环随擦除边缘向外荡开 */
+    if (eraseP > 0 && eraseP < 1 && pal) {
+      const eo = easeOut(eraseP), rr = 14 + eo * 96, aa = 1 - eraseP;
+      ctx.lineWidth = 0.8 + 2.4 * aa;
+      ctx.strokeStyle = A(pal.pulse, 0.55 * aa * aa);
+      ctx.beginPath(); ctx.arc(CX, CRY_Y, rr, 0, TAU); ctx.stroke();
+      ctx.lineWidth = 0.7;
+      ctx.strokeStyle = A(pal.ink, 0.32 * aa);
+      ctx.beginPath(); ctx.arc(CX, CRY_Y, rr * 0.72, 0, TAU); ctx.stroke();
+    }
+  }
+  function frame(now) {
+    raf = 0;
+    if (!state || !state.cv.isConnected || document.hidden) return;
+    if (!state.last) state.last = now;
+    const dt = Math.min(0.05, (now - state.last) / 1000);
+    state.last = now;
+    state.t += dt * state.sp;
+    const t0 = performance.now();
+    render(state, state.t);
+    // 自适应细节降级（只降绘制密度，不降帧率）
+    state.cost = state.cost * 0.9 + (performance.now() - t0) * 0.1;
+    if (!state.lite && state.cost > 11) state.lite = true;
+    raf = requestAnimationFrame(frame);
+  }
+  function stop() {
+    if (raf) { cancelAnimationFrame(raf); raf = 0; }
+    if (vis) { document.removeEventListener('visibilitychange', vis); vis = null; }
+    state = null;
+  }
+  function start(cv, size, speed, once, surface, opts) {
+    if (!cv) return;
+    stop();
+    const ctx = cv.getContext('2d');
+    if (!ctx) return;
+    const out = size || 184, sp = speed || 1;
+    cv.width = Math.round(out * DPR); cv.height = Math.round(out * DPR);
+    cv.style.width = out + 'px'; cv.style.height = out + 'px';
+    ctx.setTransform(DPR * (out / S), 0, 0, DPR * (out / S), 0, 0);
+    state = { cv, ctx, once: !!once, sp, out, surface: surface || 'auto', t: once ? 3.25 : 0, last: 0, cost: 0,
+      lite: !!(opts && opts.lite) };
+    refreshPalette();
+    vis = () => {
+      if (!document.hidden && state && !state.once && !raf && state.cv.isConnected) {
+        state.last = 0; raf = requestAnimationFrame(frame);
+      }
+    };
+    document.addEventListener('visibilitychange', vis);
+    if (once) render(state, state.t);
+    else raf = requestAnimationFrame(frame);
+  }
+  function seek(t) {
     if (!state) return;
     state.t = t;
     render(state, t);
@@ -52038,15 +53004,17 @@ body[data-theme="swiss"] #home .grid-dots{--qb-ink-deep:#000}
 @media(max-width:400px){
   #home .grid-page{gap:clamp(10px,calc(var(--qb-row,76px)*0.18),14px) 6px!important;padding:0 12px 46px!important}
 }
-/* ===== v13.1 修复①：桌面组件卡被焦点粗轮廓包裹 =====
-   全局 .icon:focus-visible 的 2px 外轮廓 + 2px 偏移在移动端点按 / 开机焦点交接后
-   会变成一圈明显的粗线，与组件卡自身 1px 细边叠加。这里仅取消桌面组件的外描边，
-   改用卡片内侧 1px 柔和细线保留键盘可访问性。 */
+/* ===== v13.1 修复①：桌面组件卡不再被任何焦点描边包裹 =====
+   v13.1 曾把焦点轮廓改成卡片内侧 1px 墨色描边，但开机焦点交接 / 点按后个人简介卡外圈
+   仍会浮出一圈半黑粗线；现彻底去除：开机焦点交接跳过桌面组件卡，组件卡与添加卡聚焦时
+   也取消外轮廓与墨色内描边，只保留卡片自身 1px 细边与柔光。 */
 #home .grid-page .icon:focus,
-#home .grid-page .icon:focus-visible{outline:none!important;-webkit-tap-highlight-color:transparent}
+#home .grid-page .icon:focus-visible,
+#home .grid-page .icon.qb-w:focus,
 #home .grid-page .icon.qb-w:focus-visible,
+#home .grid-page .icon.qb-add:focus,
 #home .grid-page .icon.qb-add:focus-visible{
-  box-shadow:inset 0 0 0 1px var(--qb-ink-deep,var(--arch-ink-deep))!important;
+  outline:none!important;-webkit-tap-highlight-color:transparent;
 }
 /* ===== v13.1 修复②：自定义壁纸明暗自适应，杜绝「黄金时代」下图标不可见 =====
    暗色主题 + 玩家浅色壁纸时裸图标仍用浅奶油色，导致图标融进背景；由 JS 读取壁纸
