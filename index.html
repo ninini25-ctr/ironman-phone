@@ -4269,10 +4269,15 @@ body[data-theme="archive"] .arch-cap .arch-date{font-family:var(--font-ui);font-
     <div class="wall"></div>
     <div class="hud-sub" id="deskClockDate" aria-label="游戏内日期">----.--.--</div>
     <div id="envTicker"><span class="ti" id="envTickerTxt">J.A.R.V.I.S. · 系统自检完成</span></div>
-    <button class="skinbar" id="deskSkinBar">🎨 外观 · <b id="skinCurName">石墨夜</b> <span class="ar">▾</span></button>
-    <button id="deskEdit" title="编辑桌面">✎</button>
     <div class="skin-panel" id="skinPanel" style="display:none"></div>
     <div class="grid" id="grid"></div>
+    <!-- 底部常用 App 栏（iOS 风 Dock）：透明 / 液态玻璃 随界面材质切换 -->
+    <nav class="desk-dock" id="deskDock" aria-label="常用 App">
+      <button type="button" class="dk-app" data-app="theater" aria-label="小剧场" title="小剧场"><svg viewBox="0 0 24 24"><path d="M4 7h16v3a2 2 0 0 0 0 4v3H4v-3a2 2 0 0 0 0-4V7Z"/><path d="M12 7v10" stroke-dasharray="2 2"/></svg></button>
+      <button type="button" class="dk-app" data-app="worldline" aria-label="世界线" title="世界线"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c3 3 3 15 0 18M12 3c-3 3-3 15 0 18"/></svg></button>
+      <button type="button" class="dk-app" data-app="messages" aria-label="信息" title="信息"><svg viewBox="0 0 24 24"><path d="M4 5h16a1 1 0 0 1 1 1v10a1 1 0 0 1-1 1H9l-5 3V6a1 1 0 0 1 1-1Z"/><path d="M8 10h8M8 13h5"/></svg></button>
+      <button type="button" class="dk-app" data-app="dating" aria-label="约饭" title="约饭"><svg viewBox="0 0 24 24"><path d="M3 11h18a9 9 0 0 1-18 0Z"/><path d="M8 7c0-1 1-1.5 1-2.5M12 7c0-1 1-1.5 1-2.5M16 7c0-1 1-1.5 1-2.5"/></svg></button>
+    </nav>
     <div class="grid-dots" id="gridDots"></div>
     <div class="gd-swipe" id="gridSwipe">← 左右滑动切换分屏 →</div>
     <div class="wm">@ nini</div>
@@ -10929,9 +10934,7 @@ function renderGrid(){
   const pageW=()=>grid.clientWidth||1;
   const paintDots=()=>{
     if(!dots)return;
-    dots.querySelectorAll('i[data-p]').forEach(el=>el.classList.toggle('on',+el.dataset.p===gridPage));
-    const a=dots.querySelector('[data-nav="-1"]'),b=dots.querySelector('[data-nav="1"]');
-    if(a)a.disabled=gridPage<=0;if(b)b.disabled=gridPage>=pages.length-1;
+    dots.querySelectorAll('.gd-dot[data-p]').forEach(el=>el.classList.toggle('on',+el.dataset.p===gridPage));
   };
   const go=p=>{
     gridPage=Math.max(0,Math.min(pages.length-1,p));
@@ -10940,14 +10943,10 @@ function renderGrid(){
     paintDots();
   };
   if(dots){
-    const nav=(d,dis)=>`<button class="gd-nav" data-nav="${d}" ${dis?'disabled':''} aria-label="${d<0?'上一屏':'下一屏'}">${d<0?'‹':'›'}</button>`;
-    dots.innerHTML=nav(-1,gridPage<=0)+
-      pages.map((_,i)=>`<i data-p="${i}" class="${i===gridPage?'on':''}" title="第 ${i+1} 屏"></i>`).join('')+
-      nav(1,gridPage>=pages.length-1);
+    /* v13.0：底部切屏改为圆点指示器（当前屏大圆点 + 光晕，其余小圆点，点按直达该屏） */
+    dots.innerHTML=pages.map((_,i)=>`<button type="button" class="gd-dot${i===gridPage?' on':''}" data-p="${i}" aria-label="第 ${i+1} 屏" title="第 ${i+1} 屏"></button>`).join('');
     dots.onclick=e=>{
-      const d=e.target.closest('[data-nav]');
-      if(d){go(gridPage+Number(d.dataset.nav));return;}
-      const p=e.target.closest('i[data-p]');if(p)go(+p.dataset.p);
+      const p=e.target.closest('.gd-dot[data-p]');if(p)go(+p.dataset.p);
     };
   }
   const sw=$('#gridSwipe');if(sw)sw.style.display=pages.length>1?'':'none';
@@ -11224,8 +11223,9 @@ function goHome() {
 }
 $('#backBtn').onclick=()=>{if(currentApp&&apps[currentApp]&&apps[currentApp].onBack&&apps[currentApp].onBack())return;goHome();};
 $('#grid').addEventListener('click',e=>{const g=$('#grid');if(g&&g._suppressClick)return;const b=e.target.closest('.icon');if(b)openApp(b.dataset.app);});
-$('#deskEdit').title='更改 App 排布';
-$('#deskEdit').onclick=()=>openIconArrangeModal();
+/* v13.0 · 底部常用 App 栏（Dock）：点按即开对应 App */
+(function(){const dk=$('#deskDock');if(dk)dk.addEventListener('click',e=>{const b=e.target.closest('.dk-app');if(b&&b.dataset.app)openApp(b.dataset.app);});})();
+const __deskEditEl=$('#deskEdit');if(__deskEditEl){__deskEditEl.title='更改 App 排布';__deskEditEl.onclick=()=>openIconArrangeModal();}   /* v13.0：桌面右上角编辑按钮已移除，保留兜底 */
 
 /* ============================================================
    更改 App 排布：自定义桌面图标顺序 / 显隐 / 分屏位置
@@ -16031,7 +16031,13 @@ const UPDATE_NOTES = [
   {tag:'修复',text:'长篇剧情截断自动补完：小剧场 / 约饭 / 世界线共用调用层现在识别 finish_reason=length（含中转站漏报时的未收尾判定），从断点无缝续写最多 3 轮直至正文与【选项】A~D 完整；流式期间已上屏正文在断线 / 超时后原样保留并截到完整句，不再被本地固定兜底文案瞬间覆盖。'},
   {tag:'修复',text:'流式打字终帧不再丢失：小剧场开场 / 每一幕、约饭开场 / 推进、世界线推演均补齐终帧 flush 与收起光标，杜绝限帧节流漏画最后一段正文；世界线渲染看门狗与长生成安全上限对齐，深度思考长推理不再被 190 秒提前判死。'},
   {tag:'美化',text:'开屏动画焕新：莫比乌斯环升级为霍华德·斯塔克的 1974 博览会微缩模型——圆形展台（含同心环道与放射干道、10px 衬线铭牌体的 STARK EXPO · 1974 题字）、联合体金属地球（经纬球笼 + 顶针）、Trylon 式针塔与环廊穹顶展馆自台面依次升起并缓缓转台，塔尖灯光逐一点亮；三幕顺序改为「晶体在前 → 渐变 → 模型在后」：先由晶胚破壳弹出并解开旋转、手绘笔触逐笔勾出三层嵌套的蛛网晶体（外框深墨主骨架、内层细棱、蛛网细线与向外拉远的悬丝，节点为小墨结与顶底十字芒），流光只沿外框主骨架川流不息；随后自晶体中心向外渐变擦去，前缘荡开一圈亮环；最后由博览会模型在后方自台面升起、塔尖逐一点亮并缓缓转台常驻至收尾；开屏舞台与画布放大至 268px 保持锐利；配色全部由当前外观预设派生（模型金属体取预设主色相，灯光与晶体取预设金色），切换任意主题整体协调不突兀；渲染保持色阶查表 + 逐帧零分配 + 流光分桶批量描边，开屏时序 3.6 秒让三幕完整播完，低端机走精简细节动画、减动效降为静态成稿，外观设置中的开关同步更名为「博览会模型」，旧存档选择自动迁移。'},
-  {tag:'修复',text:'个人简介卡外圈不再出现半黑粗描边：开机焦点交接不再落到桌面组件卡，组件卡与添加卡聚焦时也彻底去掉外轮廓与墨色内描边，只保留卡片自身的细边与柔光。'}
+  {tag:'修复',text:'个人简介卡外圈不再出现半黑粗描边：开机焦点交接不再落到桌面组件卡，组件卡与添加卡聚焦时也彻底去掉外轮廓与墨色内描边，只保留卡片自身的细边与柔光。'},
+  {tag:'新增',text:'界面材质新增「液态玻璃」：在 外观 App › 界面材质 里可在「透明」（原版清透样式）与「液态玻璃」之间即时切换（默认透明，逐项持久化）。液态玻璃采用真实折射而非磨砂模糊——因 Chromium 会忽略 backdrop-filter 引用的 SVG 滤镜，改为给每块玻璃注入「背景副本层」并与壁纸/页面背景像素级对齐后，由圆角矩形 SDF 位移图（Snell 近似，SVG feDisplacementMap）做像素位移：中心轻微放大、边缘沿法线向外取景放大，壁纸纹理与网格线在玻璃内真实弯折放大且清晰不模糊；不加奶白雾层、无外阴影，只保留局部镜面高光、细亮边与极淡的边缘明暗，不泛白；覆盖桌面组件卡（个人简介 / 纪念日倒数 / 音乐 / 图片等，30/36px 大圆角）、底部常用 App 栏（玻璃胶囊托底 + 每枚图标独立折射方片）与全部对话气泡（22px 大圆角），深浅主题自动配平。'},
+  {tag:'新增',text:'桌面新增底部常用 App 栏（iOS 风 Dock）：固定「小剧场 / 世界线 / 信息 / 约饭」四个常用入口，点按直达对应 App；「透明」材质下为裸图标，「液态玻璃」下为玻璃胶囊托底 + 每枚图标独立玻璃方片。'},
+  {tag:'调整',text:'删除桌面顶部的「🎨 外观」切换胶囊控件与右上角 ✎ 编辑图标（外观设置仍可在 外观 App 中进入）；底部切屏由左右箭头 + 长条改为圆点指示器：当前屏为大圆点带光晕、其余为小圆点，点按圆点直达对应分屏；修复切换「典藏档案」外观后自定义桌面壁纸被主题壁纸覆盖的问题，所有外观预设下玩家自定义壁纸均持续生效，并自动识别壁纸明暗适配图标对比色。'},
+  {tag:'修复',text:'液态玻璃兼容性与白边修复：① 组件卡内部封面区 / 方卡 / 长方卡 / 图片占位 / 纸色蒙版在玻璃材质下同步透明，整张组件卡统一为整块玻璃，不再出现「一半玻璃、一半原色」；② 玻璃背景副本改为每次刷新以宿主当前位置重新对齐，横滑翻到第三、四屏、页面滚动、字体回流后不再失准，第三、四屏组件与首屏一样呈现完整玻璃态；③ 去掉玻璃副层的常驻不透明底色，源头纹理按壁纸原样透出，个人简介等组件边缘不再露出奶白 / 纸色竖边。'},
+  {tag:'新增',text:'桌面音乐组件实时播放信息：播放时卡片即时显示当前曲目「歌名 · 歌手」，并按 LRC 时间轴逐句推进当前歌词与下一句；暂停时保留曲目并提示点按继续，未播放保持静态引导；文字原位更新，不重建桌面与玻璃层。'},
+  {tag:'优化',text:'液态玻璃切屏与滚动流畅度：折射位移图只与玻璃尺寸 / 圆角相关、不再随宿主视口位置变化，切换分屏不再重建位移图与玻璃层；桌面组件的壁纸副本改由 CSS 滚动驱动动画（scroll-timeline）逐帧跟随横滑，切屏全程 JS 零计算、零样式写入，不再出现壁纸副本滞后后「突然跳正」的闪烁（不支持滚动时间线的浏览器自动退回 JS 对齐）；底部圆点指示器改为恒定尺寸 + 缩放切换选中态，切屏时 Dock 不再上下跳动。'}
 ]},
 { version:'v12.9', date:'2026-12-30', items:[
   {tag:'修复',text:'根治部分玩家刷新后弹出「存档『calFired』读取未确认，已阻止保存」红框：IDB 中已无该键主存记录、localStorage 却残留 _idbOnly 空壳元信息镜像时，冷启动不再把孤儿镜像误判为「主存读取未确认」并永久写保护，而是自动清理孤儿镜像并恢复写入；日历去重与事件冷却表（calFired / eventCooldown）即使遇到 IDB 偶发读失败也不再阻断日历触发，并优先与本地真实镜像合并，避免丢失历史日期标记。'},
@@ -24497,6 +24503,26 @@ function activeLrcIndex(lines,t){
     if(lines[mid].t<=t+0.12){ans=mid;lo=mid+1;}else hi=mid-1;}
   return ans;
 }
+/* ===== v13.0 · 桌面音乐组件实时快照：歌名 / 歌手 / 当前歌词 + 下一句 =====
+   读取播放器与 LRC 时间轴的当前状态；桌面组件与歌词同步器共用，不改变播放逻辑。 */
+let curTrackArtist='';
+function musicNowPlaying(){
+  const out={has:false,playing:false,title:'尚未播放',artist:'打开音乐 App 选择曲目',l1:'',l2:''};
+  try{
+    if(typeof player==='undefined'||!player||!player.src)return out;
+    out.has=true;out.playing=!player.paused;
+    let title=curTrack||'未装载曲目',artist=curTrackArtist||'';
+    if(artist&&title.length>artist.length+3&&title.slice(-(artist.length+3))===' · '+artist)title=title.slice(0,-(artist.length+3));
+    if(!artist&&title.indexOf(' · ')>0){const p=title.split(' · ');title=p[0];artist=p.slice(1).join(' · ');}
+    if(!artist&&title.indexOf(' - ')>0){const p=title.split(' - ');title=p[0];artist=p.slice(1).join(' - ');}
+    out.title=title;out.artist=artist||'未知歌手';
+    if(curLrcLines&&curLrcLines.length&&curLrcKey===(curTrackId||curTrack)){
+      const t=player.currentTime||0,i=activeLrcIndex(curLrcLines,t);
+      if(i>=0){out.l1=curLrcLines[i].txt;out.l2=(i+1<curLrcLines.length)?curLrcLines[i+1].txt:'';}
+    }
+  }catch(e){}
+  return out;
+}
 function buildLyricList(box){
   const full=box&&box.querySelector('#sp_lyric_full');if(!full)return;
   full.innerHTML=curLrcLines.map((l,i)=>'<div class="sp-lyric-row" data-li="'+i+'">'+esc(l.txt)+'</div>').join('');
@@ -24772,7 +24798,7 @@ apps.music={title:'音乐',tab:'deck',
       if(pre){
         if(pre.url){player.src=pre.url;this._objUrl=null;}
         else{this._objUrl=URL.createObjectURL(new Blob([pre.data],{type:pre.type||'audio/mpeg'}));player.src=this._objUrl;}
-        curTrack=pre.name;curTrackId=pre.id;setCurrentLrc(pre);
+        curTrack=pre.name;curTrackId=pre.id;curTrackArtist=pre.artist||'';setCurrentLrc(pre);
       }
     }
     const cfg=mzCfg();
@@ -25077,7 +25103,7 @@ renderDeck(body,v,tracks,cfg){
   const tl=body.querySelector('#sp_tolib')||body.querySelector('#sp_tolib2');
   if(tl)tl.onclick=()=>{self.tab='lib';self.render(v);};
   const sp=body.querySelector('#sp_stop');
-  if(sp)sp.onclick=()=>{player.pause();player.currentTime=0;curTrack=null;curTrackId=null;syncDeckUI(body);};
+  if(sp)sp.onclick=()=>{player.pause();player.currentTime=0;curTrack=null;curTrackId=null;curTrackArtist='';syncDeckUI(body);};
   const lv=body.querySelector('#sp_leave_room');
   if(lv)lv.onclick=()=>{ltLeave(true);toast('已退出一起听');syncDeckUI(body);};
   body.querySelector('#sp_listen').onclick=()=>self.openListenTogether(v,tracks,cfg);
@@ -25591,7 +25617,7 @@ async _endListenTogether(peer){
       player.volume=mzCfg().vol/100;
       psrEnsureAudio();
       await player.play();
-      curTrack=t.name;curTrackId=t.id;setCurrentLrc(t);
+      curTrack=t.name;curTrackId=t.id;curTrackArtist=t.artist||'';setCurrentLrc(t);
       player.onended=()=>{
         const ss=ltSession();
         if(ss&&!ss.host){player.pause();ltPost({type:'request-sync'});return;}  /* 客端不自行切歌，等房主下发状态 */
@@ -25912,8 +25938,15 @@ function detectWallpaperTone(src){
 async function applyCustomWallpaper(){
   const data=await AssetUtil.loadAsset('wallpaper');
   const el=document.querySelector('#home .wall');if(!el)return;
-  if(data){el.style.background=`url("${data}") center/cover no-repeat`;detectWallpaperTone(data);}
-  else {el.style.background='';document.body.removeAttribute('data-wall-tone');}   // 回落到主题变量
+  if(data){
+    el.style.background=`url("${data}") center/cover no-repeat`;
+    document.body.classList.add('has-custom-wall');   // 覆盖典藏档案等带 !important 的专属壁纸
+    detectWallpaperTone(data);
+  }
+  else {
+    el.style.background='';document.body.classList.remove('has-custom-wall');
+    document.body.removeAttribute('data-wall-tone');   // 回落到主题变量
+  }
 }
 
 /* 自动识别页面中的联系人名字并挂载自定义头像 */
@@ -41273,6 +41306,9 @@ function applyAppearance(){
   st.background=t.v.outer;
   st.colorScheme=t.light?'light':'dark'; /* 原生下拉/滚动条随当前预设明暗走，杜绝浅色底配浅色字 */
   document.body.classList.toggle('theme-light',!!t.light);
+  /* 界面材质：'liquid' 液态玻璃 / 其他（默认）透明·原版清透样式 */
+  document.body.classList.toggle('mat-liquid',a.material==='liquid');
+  document.body.dataset.material=a.material==='liquid'?'liquid':'clear';
   document.body.dataset.theme=id;
   try{localStorage.setItem('so_theme',t.light?'light':'dark');}catch(e){}
  const uiScale=getGlobalUiScale();
@@ -41329,7 +41365,8 @@ function applyTheme(id){
   try{ StarkMobius.refreshPalette(); }catch(e){}
   if($('#skinPanel').style.display!=='none')renderSkinPanel();
   if(currentApp==='appearance')safeRender('appearance', $('#appBody'));
-  renderGrid();if($('#skinPanel').style.display==='none')toast('外观已切换 · '+t.label);
+  renderGrid();applyCustomWallpaper();   // 切主题后仍保持玩家自定义壁纸（含典藏档案）
+  if($('#skinPanel').style.display==='none')toast('外观已切换 · '+t.label);
 }
 /* ============================================================
    v2 · 全局字号体系：基础值读取 / 写入 / 快捷调节弹窗（状态栏 Aa）
@@ -41581,7 +41618,7 @@ window.addEventListener('resize', () => {
 });
 window.addEventListener('orientationchange',()=>fsReconcile());
 function resetAppearance(){
-  store.set('appearance',{theme:'graphite',font:'elegant',size:14,uiScale:1,enDecor:true,bootCore:'expo',css:'',ui:{cardPad:12,cardGap:9,pad:11,lineH:1.78,bubPadY:6,bubPadX:11,radius:12,bubRadius:13,preset:'standard'}});
+  store.set('appearance',{theme:'graphite',font:'elegant',size:14,uiScale:1,enDecor:true,bootCore:'expo',material:'clear',css:'',ui:{cardPad:12,cardGap:9,pad:11,lineH:1.78,bubPadY:6,bubPadX:11,radius:12,bubRadius:13,preset:'standard'}});
   store.set('hiddenApps',[]);applyAppearance();renderGrid();
   if($('#skinPanel').style.display!=='none')renderSkinPanel();
   if(currentApp==='appearance')safeRender('appearance', $('#appBody'));
@@ -41632,16 +41669,17 @@ function renderSkinPanel(){
   q('#sk_full').onclick=()=>{closeSkinPanel();openApp('appearance');};
   q('#sk_reset').onclick=()=>{resetAppearance();if($('#skinPanel').style.display==='none')toast('已恢复默认外观');};
 }
-function closeSkinPanel(){$('#skinPanel').style.display='none';$('#deskSkinBar').querySelector('.ar').textContent='▾';}
+function closeSkinPanel(){const p=$('#skinPanel');if(p)p.style.display='none';const sb=$('#deskSkinBar'),ar=sb&&sb.querySelector('.ar');if(ar)ar.textContent='▾';}
 function toggleSkinPanel(){
-  const p=$('#skinPanel');
+  const p=$('#skinPanel');if(!p)return;
   if(p.style.display!=='none'){closeSkinPanel();return;}
-  const dev=document.querySelector('.device').getBoundingClientRect(),bar=$('#deskSkinBar').getBoundingClientRect();
-  p.style.top=Math.max(150,bar.bottom-dev.top+6)+'px';
+  const dev=document.querySelector('.device'),dv=dev?dev.getBoundingClientRect():{top:0};
+  const sb=$('#deskSkinBar'),bar=sb?sb.getBoundingClientRect():null;
+  p.style.top=Math.max(150,(bar?bar.bottom:110)-dv.top+6)+'px';   /* v13.0：顶部外观胶囊已移除，无锚点时贴顶展开 */
   renderSkinPanel();p.style.display='block';
-  $('#deskSkinBar').querySelector('.ar').textContent='▴';
+  const ar=sb&&sb.querySelector('.ar');if(ar)ar.textContent='▴';
 }
-$('#deskSkinBar').onclick=toggleSkinPanel;
+const __deskSkinBar=$('#deskSkinBar');if(__deskSkinBar)__deskSkinBar.onclick=toggleSkinPanel;
 apps.appearance={title:'外观',_view:'landing',
   renderLanding(v){
     const self=this;
@@ -41722,13 +41760,21 @@ apps.appearance={title:'外观',_view:'landing',
       </div>
       <div class="hint" style="margin-top:8px">换装后仍可在下方「UI 密度 / 字体 / 字号」里逐项微调；本卡片只做一键预设，不新增任何设置项。</div></div>
     <div class="card" data-sec="skin" id="ap_sec_skin"><h3>◉ 外观预设 · 一键换肤</h3>
-      <div class="hint" style="margin-bottom:9px">共 ${Object.keys(THEMES).length} 套完整预设，每套同时决定配色、桌面壁纸、图标底色、字体、字号与英文装饰。桌面顶部的「外观」条也能直接切换。🔒 标记的皮肤需高好感解锁。</div>
+      <div class="hint" style="margin-bottom:9px">共 ${Object.keys(THEMES).length} 套完整预设，每套同时决定配色、桌面壁纸、图标底色、字体、字号与英文装饰。🔒 标记的皮肤需高好感解锁。</div>
       <div class="skin-grid">${Object.entries(THEMES).map(([k,t])=>`<div class="skin-card ${k===cur?'on':''} ${themeUnlocked(k)?'':'locked'}" data-apth="${k}" title="${themeUnlocked(k)?esc(t.desc):'好感 '+t.unlock+' 解锁'}">
               <div class="sn">${themeUnlocked(k)?'':'🔒 '}${esc(t.label)}<em>${esc(t.en)}</em></div>
         <div class="sd">${esc(t.desc)}</div>
         <div class="swatches">${t.sw.map(c=>`<i style="background:${c}"></i>`).join('')}</div></div>`).join('')}</div>
       <div class="row" style="margin-top:10px"><button class="btn ghost" id="ap_desk">🖥 在桌面打开外观面板</button></div></div>
     <div class="card" data-sec="skin"><h3>◉ 快捷主题</h3><div class="row"><button class="btn ghost" id="ap_dark">🌙 石墨夜</button><button class="btn ghost" id="ap_light">☀️ 晨雾白</button></div></div>
+    <div class="card" data-sec="skin" id="ap_sec_material"><h3>◉ 界面材质</h3>
+      <div class="srow"><div><div class="t">液态玻璃</div><div class="d">桌面组件、底部常用 App 栏与对话气泡启用真折射玻璃（圆角边缘放大折射、中心通透清晰可见壁纸纹理 + 镜面高光边）；选择「透明」则回到原先的清透风格 · 即时生效</div></div>
+        <div class="seg" id="ap_material">
+          <button type="button" data-mat="clear" aria-pressed="${(a.material||'clear')!=='liquid'}" class="${(a.material||'clear')!=='liquid'?'on':''}">透明</button>
+          <button type="button" data-mat="liquid" aria-pressed="${a.material==='liquid'}" class="${a.material==='liquid'?'on':''}">液态玻璃</button>
+        </div></div>
+      <div class="hint" style="margin-top:8px">「透明」为原版清透样式；「液态玻璃」为 SDF 折射（非模糊）+ 镜面高光边 + 大圆角，能清晰看见底下的壁纸图像，随当前外观预设自动配平深浅色。</div>
+    </div>
     <div class="card" data-sec="skin"><h3>◉ 全屏沉浸模式</h3>
       <div class="srow"><div><div class="t">全屏沉浸模式</div><div class="d">开启一次即永久记住。自动隐藏手机外壳、铺满屏幕；下次打开无需重新开启。</div></div>
         <label class="switch"><input type="checkbox" id="ap_fullscreen" aria-label="全屏沉浸模式" ${store.get('fullscreen',false)?'checked':''}><span class="slider"></span></label></div>
@@ -41804,6 +41850,12 @@ apps.appearance={title:'外观',_view:'landing',
   v.querySelector('#ap_dark').onclick=()=>applyTheme('graphite');
   v.querySelector('#ap_light').onclick=()=>applyTheme('mist');
   v.querySelector('#ap_fullscreen').onchange=e=>{store.set('fullscreen',e.target.checked);fsReconcile({userGesture:e.target.checked});};
+  v.querySelectorAll('#ap_material [data-mat]').forEach(b=>b.onclick=()=>{
+    const x=store.get('appearance',{});x.material=b.dataset.mat;store.set('appearance',x);
+    applyAppearance();
+    v.querySelectorAll('#ap_material [data-mat]').forEach(o=>{const on=o===b;o.classList.toggle('on',on);o.setAttribute('aria-pressed',String(on));});
+    toast(b.dataset.mat==='liquid'?'已切换：液态玻璃':'已切换：透明风格');
+  });
   v.querySelectorAll('#ap_boot_core [data-boot-core]').forEach(b=>b.onclick=()=>{
     const x=store.get('appearance',{});x.bootCore=b.dataset.bootCore;store.set('appearance',x);
     v.querySelectorAll('#ap_boot_core [data-boot-core]').forEach(o=>{const on=o===b;o.classList.toggle('on',on);o.setAttribute('aria-pressed',String(on));});
@@ -51428,7 +51480,7 @@ body[data-theme="archive"]{
 }
 body[data-theme="archive"] *{text-shadow:none!important}
 body[data-theme="archive"] #home .wall::after{display:none!important}
-body[data-theme="archive"] #home .wall{
+body[data-theme="archive"]:not(.has-custom-wall) #home .wall{
   background:
     radial-gradient(ellipse 40% 24% at 80% 12%,rgba(223,210,223,.88),transparent 70%),
     radial-gradient(ellipse 34% 20% at 10% 76%,rgba(223,210,223,.62),transparent 72%),
@@ -53414,11 +53466,23 @@ body.theme-light #appBody.sp-deck-view{--sp-on-accent:#ffffff}
     var num=n===0?'今天':String(n),unit=n===0?'':'<small>天</small>';
     return '<span class="qb-eyebrow">COUNTDOWN · 纪念日</span><span class="qb-cd"><span class="qb-cd-l">距离「'+esc(e.n)+'」还有</span><span class="qb-cd-n">'+num+unit+'</span><span class="qb-cd-d">'+e.md.replace('-','.')+' · '+d.list.length+' 个纪念日</span>'+(_g.length?'<span class="qb-cd-gift">💍 <b>已赠信物</b></span>':'')+'<span class="qb-cd-sw">点按切换 ▸</span></span><span class="qb-edit qb-cd-edit">编辑</span>';}
   function musicState(){try{if(typeof player!=='undefined'&&player&&player.src)return {playing:!player.paused,has:true};}catch(e){}return {playing:false,has:false};}
-  function renderMusic(){var st=musicState(),title='尚未播放',artist='打开音乐 App 选择曲目';
+  /* v13.0：桌面音乐组件——播放时实时显示「歌名 / 歌手 / 当前歌词 + 下一句」；
+     暂停时保留曲目并提示点按继续；未播放时保持静态引导。 */
+  function renderMusic(){
+    var st=musicState(),title='尚未播放',artist='打开音乐 App 选择曲目',l1='',l2='',playing=st.playing;
     try{var lik=store.get('musicLiked',[]);if(lik&&lik.length){title=(lik[0].title||lik[0].name||'喜欢的音乐');artist='我喜欢的音乐 · '+lik.length+' 首';}}catch(e){}
-    if(st.has){title='正在播放';artist=st.playing?'点击暂停':'已暂停 · 点击继续';}
-    return '<span class="qb-eyebrow">NOW PLAYING · 音乐</span><span class="qb-mu'+(st.playing?' playing':'')+'"><span class="qb-disc"></span><b class="qb-mu-t">'+esc(title)+'</b><span class="qb-mu-a">'+esc(artist)+'</span>'
-      +'<span class="qb-mu-c"><span class="qb-mu-play" data-act="play"><svg viewBox="0 0 24 24">'+(st.playing?'<path d="M8 5v14M16 5v14"/>':'<path d="M7 4v16l13-8z"/>')+'</svg></span>'
+    if(st.has){
+      var np=null;try{np=(typeof musicNowPlaying==='function')?musicNowPlaying():null;}catch(e){}
+      if(np&&np.has){
+        title=np.title;artist=np.artist;playing=!!np.playing;
+        if(playing){l1=np.l1||'♪ 纯音乐 · 暂无歌词';l2=np.l2||'';}
+        else{l1='已暂停 · 点按继续播放';l2='';}
+      } else {title='正在播放';artist=st.playing?'点击暂停':'已暂停 · 点击继续';}
+    }
+    return '<span class="qb-eyebrow">NOW PLAYING · 音乐</span><span class="qb-mu'+(playing?' playing':'')+'">'
+      +'<span class="qb-mu-head"><span class="qb-disc"></span><span class="qb-mu-tx"><b class="qb-mu-t">'+esc(title)+'</b><span class="qb-mu-a">'+esc(artist)+'</span></span></span>'
+      +'<span class="qb-mu-lyr"><span class="qb-mu-l1">'+esc(l1||'轻触播放，歌词随乐句滚动')+'</span><span class="qb-mu-l2">'+esc(l2)+'</span></span>'
+      +'<span class="qb-mu-c"><span class="qb-mu-play" data-act="play"><svg viewBox="0 0 24 24">'+(playing?'<path d="M8 5v14M16 5v14"/>':'<path d="M7 4v16l13-8z"/>')+'</svg></span>'
       +'<svg data-act="open" viewBox="0 0 24 24" style="cursor:pointer"><path d="M9 18V5l11-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="17" cy="16" r="3"/></svg><span class="qb-mu-open" data-act="open">打开音乐</span></span></span>';}
   function squareHTML(w){
     w=w||{};
@@ -53769,6 +53833,28 @@ body.theme-light #appBody.sp-deck-view{--sp-on-accent:#ffffff}
     inp.click();
   }
   function rebuild(){grid.__qbBuilt=false;try{_renderGrid();}catch(e){}apply();}
+  /* v13.0：桌面音乐组件原位同步（曲目切换 / 播放暂停 / 歌词逐句推进）——
+     只改文本与状态类，不重建桌面 DOM，避免玻璃层闪烁与播放中反复重建。 */
+  function syncMusicWidget(){
+    var el=grid.querySelector('.icon.qb-w[data-w="'+T_MUSIC+'"]');if(!el)return;
+    var np=null;try{np=(typeof musicNowPlaying==='function')?musicNowPlaying():null;}catch(e){}
+    if(!np||!np.has)return;
+    var mu=el.querySelector('.qb-mu');if(!mu)return;
+    var playing=!!np.playing;
+    if(mu.classList.contains('playing')!==playing){
+      mu.classList.toggle('playing',playing);
+      var pb=el.querySelector('.qb-mu-play');
+      if(pb)pb.innerHTML='<svg viewBox="0 0 24 24">'+(playing?'<path d="M8 5v14M16 5v14"/>':'<path d="M7 4v16l13-8z"/>')+'</svg>';
+    }
+    var t=el.querySelector('.qb-mu-t'),a=el.querySelector('.qb-mu-a'),l1=el.querySelector('.qb-mu-l1'),l2=el.querySelector('.qb-mu-l2');
+    if(t&&t.textContent!==np.title)t.textContent=np.title;
+    if(a&&a.textContent!==np.artist)a.textContent=np.artist;
+    var s1=playing?(np.l1||'♪ 纯音乐 · 暂无歌词'):'已暂停 · 点按继续播放';
+    var s2=playing?(np.l2||''):'';
+    if(l1&&l1.textContent!==s1){l1.textContent=s1;l1.classList.remove('flip');void l1.offsetWidth;l1.classList.add('flip');}
+    if(l2&&l2.textContent!==s2)l2.textContent=s2;
+  }
+  setInterval(function(){if(!document.hidden){try{syncMusicWidget();}catch(e){}}},260);
   function veil(title,sub,body){var v=document.createElement('div');v.className='qb-veil';v.innerHTML='<div class="qb-modal" role="dialog"><h4>'+title+'<small>'+sub+'</small></h4>'+body+'</div>';document.body.appendChild(v);v.onclick=function(e){if(e.target===v)v.remove();};return v;}
   function imgEditor(id,kind){
     var isNew=!id,W=ls();
@@ -53926,7 +54012,7 @@ body.theme-light #appBody.sp-deck-view{--sp-on-accent:#ffffff}
     var id=w.dataset.w,act=e.target.closest('[data-act]');
     e.stopPropagation();e.preventDefault();
     if(act){if(act.dataset.act==='open'){try{openApp('music');}catch(err){}return;}
-      if(act.dataset.act==='play'){try{if(typeof player!=='undefined'&&player){if(player.paused)player.play();else player.pause();}}catch(err){}setTimeout(rebuild,120);return;}}
+      if(act.dataset.act==='play'){try{if(typeof player!=='undefined'&&player){if(player.paused)player.play();else player.pause();}}catch(err){}setTimeout(syncMusicWidget,80);setTimeout(syncMusicWidget,320);return;}}
     if(e.target.closest('.qb-edit')){if(id===T_PROFILE)profileEditor();else if(id===T_COUNT)countdownEditor();return;}
     if(id===T_PROFILE){profileEditor();return;}
     if(id===T_COUNT){var d=countdownData();d.idx=(d.idx+1)%d.list.length;save(K_CD,d);rebuild();return;}
@@ -54090,6 +54176,692 @@ body.theme-light #appBody.sp-deck-view{--sp-on-accent:#ffffff}
   if(document.readyState==='loading')document.addEventListener('DOMContentLoaded',function(){setTimeout(function(){migrateLegacyImgs();apply();},80);});else setTimeout(function(){migrateLegacyImgs();apply();},80);
 })();
 </script>
+</script>
+
+<style id="v13LiquidCss">
+/* ===== v13.0 · 底部切屏：圆点指示器（替换左右箭头 + 长条） ===== */
+#home .grid-dots .gd-nav{display:none!important}
+/* 圆点始终占 10×10 布局盒（未选中只用 scale 缩小）：
+   切屏时只做缩放过渡，不改变行高，Dock 与宫格不会跟着上下跳动 */
+#home .grid-dots{gap:9px}
+.grid-dots .gd-dot{
+  display:block;width:10px;height:10px;padding:0;margin:0;border:0;outline:none;
+  border-radius:50%!important;
+  background:color-mix(in srgb, var(--qb-ink-deep, var(--text, #333)) 30%, transparent)!important;
+  box-shadow:none!important;cursor:pointer;flex:0 0 auto;
+  transform:scale(.58);
+  transition:transform .2s ease,background .2s ease,box-shadow .2s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.grid-dots .gd-dot:active{transform:scale(.46)}
+.grid-dots .gd-dot.on{
+  transform:scale(1);border-radius:50%!important;
+  background:var(--qb-ink-deep, var(--cyan, #35d0ff))!important;
+  box-shadow:0 0 0 3px color-mix(in srgb, var(--qb-ink-deep, var(--cyan, #35d0ff)) 16%, transparent),
+             0 0 10px color-mix(in srgb, var(--qb-ink-deep, var(--cyan, #35d0ff)) 30%, transparent)!important;
+}
+.grid-dots .gd-dot.on:active{transform:scale(.86)}
+
+/* ===== v13.0 · 底部常用 App 栏（Dock）默认：透明样式（裸图标） ===== */
+.desk-dock{
+  position:relative;z-index:5;flex:0 0 auto;display:flex;align-items:center;justify-content:center;gap:10px;
+  margin:4px auto 2px;padding:4px 6px;width:max-content;max-width:calc(100% - 32px);
+  border:1px solid transparent;border-radius:28px;background:transparent;
+  transition:background .3s ease,border-color .3s ease,box-shadow .3s ease,padding .3s ease,gap .3s ease;
+}
+.dk-app{
+  width:50px;height:50px;flex:0 0 auto;display:flex;align-items:center;justify-content:center;padding:0;
+  border:1px solid transparent;border-radius:15px;background:transparent;cursor:pointer;
+  color:var(--qb-ink-deep, var(--text));
+  transition:transform .16s ease,background .2s ease,box-shadow .2s ease,border-color .2s ease;
+  -webkit-tap-highlight-color:transparent;
+}
+.dk-app svg{width:25px;height:25px;stroke:currentColor;fill:none;stroke-width:1.45;stroke-linecap:round;stroke-linejoin:round}
+.dk-app:active{transform:scale(.9)}
+
+/* ===== v13.0 · 液态玻璃材质：body.mat-liquid
+   真折射（实测修正）：Chromium 不支持 backdrop-filter:url(#svg)，旧方案整条位移链路被忽略，
+   只剩白底描边 → 泛白、不是玻璃。现改为「背景副本层 + filter:url(#feDisplacementMap)」：
+     · 宿主（组件卡 / Dock / 图标片 / 气泡）：透明底 + overflow 裁切；
+     · 副层 .lg-rf（z-index:-1）：克隆宿主背后的壁纸 / 页面背景（对齐原点与尺寸），
+       由圆角矩形 SDF 位移图做像素位移——中心近乎平直，四周倒角带沿法线向外取景放大、
+       把壁纸纹理压出折痕；::after 仅叠极淡镜面高光，不泛白；
+     · 副层 .lg-ov（z-index:-1，压在 .lg-rf 之上）：倒角暗部（放大处变暗）+ 左上（光 -140°）
+       镜面亮弧线；无外阴影、无白描边。 ===== */
+
+/* —— 宿主：透明底 + 裁切；所有明暗交给 .lg-ov —— */
+body.mat-liquid .desk-dock,
+body.mat-liquid .dk-app,
+body.mat-liquid #home .grid-page .icon.qb-w,
+body.mat-liquid #home .grid-page .icon.qb-w[data-w="__profile"],
+body.mat-liquid .bub,
+body.mat-liquid .av-tx,
+body.mat-liquid .gmsg .gtx,
+body.mat-liquid .typing-bub{
+  position:relative!important;
+  isolation:isolate;
+  overflow:hidden!important;
+  background:transparent!important;
+  border:1px solid rgba(255,255,255,.14)!important;
+  -webkit-backdrop-filter:none!important;
+  backdrop-filter:none!important;
+  box-shadow:none!important;
+}
+body.mat-liquid #home .grid-page .icon.qb-w:hover,
+body.mat-liquid #home .grid-page .icon.qb-w[data-w="__profile"]:hover,
+body.mat-liquid #home .grid-page .icon.qb-w:active,
+body.mat-liquid #home .grid-page .icon.qb-w[data-w="__profile"]:active,
+body.mat-liquid .dk-app:active{box-shadow:none!important}
+body.mat-liquid:not(.theme-light) .desk-dock,
+body.mat-liquid:not(.theme-light) .dk-app,
+body.mat-liquid:not(.theme-light) #home .grid-page .icon.qb-w,
+body.mat-liquid:not(.theme-light) #home .grid-page .icon.qb-w[data-w="__profile"],
+body.mat-liquid:not(.theme-light) .bub,
+body.mat-liquid:not(.theme-light) .av-tx,
+body.mat-liquid:not(.theme-light) .gmsg .gtx,
+body.mat-liquid:not(.theme-light) .typing-bub{
+  border-color:rgba(255,255,255,.10)!important;
+}
+
+/* —— 圆角（位移图按此取 SDF 边界，改这里需同步让引擎重建） —— */
+body.mat-liquid .desk-dock{border-radius:32px!important;padding:9px 13px;gap:12px}
+body.mat-liquid .dk-app{border-radius:15px!important}
+body.mat-liquid #home .grid-page .icon.qb-w{border-radius:30px!important}
+body.mat-liquid #home .grid-page .icon.qb-w[data-w="__profile"]{border-radius:36px!important}
+body.mat-liquid #home .grid-page .icon.qb-w[data-w="__profile"] .qb-cover{border-radius:36px 36px 0 0}
+body.mat-liquid .bub,
+body.mat-liquid .av-tx,
+body.mat-liquid .gmsg .gtx,
+body.mat-liquid .typing-bub{border-radius:22px!important}
+body.mat-liquid .bub.them.has-tail,
+body.mat-liquid .av-tx.has-tail,
+body.mat-liquid .gmsg .gtx.has-tail{border-bottom-left-radius:8px!important}
+body.mat-liquid .bub.me.has-tail,
+body.mat-liquid .av-msg.me .av-tx.has-tail{border-bottom-right-radius:8px!important}
+body.mat-liquid .bub.recalled{
+  background:transparent!important;border:1px dashed var(--line)!important;box-shadow:none!important;
+  color:var(--muted);
+}
+
+/* —— 折射副层（被 SVG 位移滤镜处理；宿主 overflow 裁出玻璃形状） —— */
+body.mat-liquid .lg-rf{
+  position:absolute;
+  inset:calc(var(--lg-pad,26px) * -1);
+  display:block;overflow:hidden;pointer-events:none;z-index:-1;
+  -webkit-filter:var(--lg-f,none) saturate(1.16)!important;  /* !important + 更高特异性：压过 soImageFidelityGuard 的 :has(data:image) 清滤镜规则 */
+  filter:var(--lg-f,none) saturate(1.16)!important;
+}
+/* 玻璃自身：极淡色调 + 顶部镜面高光（平滑渐变，随折射位移无碍） */
+body.mat-liquid .lg-rf::after{
+  content:"";position:absolute;inset:0;pointer-events:none;
+  background:
+    radial-gradient(88% 44% at 16% -10%, rgba(255,255,255,.12) 0%, rgba(255,255,255,0) 58%),
+    linear-gradient(158deg, rgba(255,255,255,.03) 0%, rgba(255,255,255,.008) 100%);
+}
+body.mat-liquid:not(.theme-light) .lg-rf::after{
+  background:
+    radial-gradient(88% 44% at 16% -10%, rgba(255,255,255,.12) 0%, rgba(255,255,255,0) 58%),
+    linear-gradient(158deg, rgba(255,255,255,.04) 0%, rgba(255,255,255,.008) 100%);
+}
+/* 背景副本：与壁纸/页面背景同尺寸、同原点对齐 */
+body.mat-liquid .lg-bg{position:absolute;display:block;pointer-events:none;}
+body.mat-liquid .lg-tex{position:absolute;inset:0;display:block;pointer-events:none;}
+
+/* —— 切屏零重算：桌面横向切屏时，副本对齐交给滚动驱动动画（合成器逐帧跟踪 scrollLeft，不经过 JS）——
+   过去靠 scroll 事件里写 left/top，主线程提交晚于合成器滚动，肉眼会看到玻璃内壁纸「滞后 → 突然跳正」。
+   现在 .lg-bg 的基准 left 按「未横滑的布局坐标」写死，动画再按 grid 的滚动进度平移 +scrollLeft（--lg-sx = 可滚距离），
+   JS 在切屏过程中一次都不算、不写；浏览器不支持滚动时间线时自动退回 JS syncOffsets。 */
+#grid{scroll-timeline-name:--lgGridX;scroll-timeline-axis:x;}
+@keyframes lgGridTrack{from{transform:translate3d(0,0,0);}to{transform:translate3d(var(--lg-sx,0px),0,0);}}
+@supports (animation-timeline: --lgGridX) and (animation-duration: auto){
+  body.mat-liquid #grid .lg-bg{
+    animation-name:lgGridTrack;
+    animation-duration:auto;
+    animation-timing-function:linear;
+    animation-fill-mode:both;
+    animation-timeline:--lgGridX;
+  }
+}
+
+/* —— 倒角明暗 + 镜面亮弧（压在折射层之上、内容之下） —— */
+body.mat-liquid .lg-ov{
+  position:absolute;inset:0;display:block;pointer-events:none;z-index:-1;
+  border-radius:inherit;
+  box-shadow:
+    inset 1.4px 1.4px 0 rgba(255,255,255,.80),                       /* 左上镜面亮弧（光 -140°） */
+    inset -1px -1px 0 rgba(255,255,255,.22),                          /* 右下回弹微光 */
+    inset 0 0 0 1px rgba(255,255,255,.10),
+    inset 0 0 calc(var(--lg-bv,16px) * .55) rgba(0,0,0,.10);          /* 倒角内暗部：放大处变暗（浅色主题从轻、收窄） */
+}
+body.mat-liquid:not(.theme-light) .lg-ov{
+  box-shadow:
+    inset 1.4px 1.4px 0 rgba(255,255,255,.46),
+    inset -1px -1px 0 rgba(255,255,255,.08),
+    inset 0 0 0 1px rgba(255,255,255,.04),
+    inset 0 0 calc(var(--lg-bv,16px) * .95) rgba(0,0,0,.42);
+}
+
+/* 气泡：稍重的通透色调保证文字可读 */
+body.mat-liquid .bub .lg-rf::after,
+body.mat-liquid .av-tx .lg-rf::after,
+body.mat-liquid .gmsg .gtx .lg-rf::after,
+body.mat-liquid .typing-bub .lg-rf::after{
+  background:
+    radial-gradient(88% 44% at 14% -10%, rgba(255,255,255,.16) 0%, rgba(255,255,255,0) 58%),
+    linear-gradient(155deg, rgba(255,255,255,.08) 0%, rgba(255,255,255,.022) 100%);
+}
+body.mat-liquid:not(.theme-light) .bub .lg-rf::after,
+body.mat-liquid:not(.theme-light) .av-tx .lg-rf::after,
+body.mat-liquid:not(.theme-light) .gmsg .gtx .lg-rf::after,
+body.mat-liquid:not(.theme-light) .typing-bub .lg-rf::after{
+  background:
+    radial-gradient(88% 44% at 14% -10%, rgba(255,255,255,.13) 0%, rgba(255,255,255,0) 58%),
+    linear-gradient(155deg, rgba(255,255,255,.065), rgba(255,255,255,.018));
+}
+body.mat-liquid .bub.me .lg-rf::after,
+body.mat-liquid .av-msg.me .av-tx .lg-rf::after{
+  background:
+    radial-gradient(88% 44% at 16% -10%, rgba(255,255,255,.20) 0%, rgba(255,255,255,0) 58%),
+    linear-gradient(150deg, rgba(42,172,232,.26), rgba(20,116,182,.40));
+}
+body.mat-liquid:not(.theme-light) .bub.me .lg-rf::after,
+body.mat-liquid:not(.theme-light) .av-msg.me .av-tx .lg-rf::after{
+  background:
+    radial-gradient(88% 44% at 16% -10%, rgba(255,255,255,.14) 0%, rgba(255,255,255,0) 58%),
+    linear-gradient(150deg, rgba(42,172,232,.22), rgba(20,116,182,.34));
+}
+
+/* ===== v13.0 · 组件卡内部底板在液态玻璃下同步透明 =====
+   此前只有宿主卡透明，封面区 / 方卡 / 长方卡 / 图片占位 / 纸色蒙版仍自带不透明底，
+   结果一张卡里「一半玻璃、一半原色」。以下全部改为透明，整张组件卡统一为玻璃，不留半块原色。 */
+body.mat-liquid #home .grid-page .icon.qb-w .qb-cover{background:transparent!important}
+body.mat-liquid #home .grid-page .icon.qb-w .qb-cover::after{opacity:.46}
+body.mat-liquid #home .grid-page .qb-sq,
+body.mat-liquid #home .grid-page .qb-wd,
+body.mat-liquid #home .grid-page .qb-sq.pink,
+body.mat-liquid #home .grid-page .qb-wd.wash{background:transparent!important}
+body.mat-liquid #home .grid-page .qb-sq::after,
+body.mat-liquid #home .grid-page .qb-wd::after{display:none!important}
+body.mat-liquid #home .grid-page .icon.qb-w .qb-fig{
+  background:transparent!important;
+  background-image:radial-gradient(circle,rgba(122,116,124,.16) 0 1px,transparent 1.6px)!important;
+  background-size:14px 14px!important;border-color:rgba(255,255,255,.16)!important;
+}
+body.mat-liquid #home .grid-page .icon.qb-w[data-kind="square"],
+body.mat-liquid #home .grid-page .icon.qb-w[data-kind="wide"],
+body.mat-liquid #home .grid-page .icon.qb-w[data-w="__square"],
+body.mat-liquid #home .grid-page .icon.qb-w[data-w="__wide"]{border-color:rgba(255,255,255,.18)!important}
+body.mat-liquid #home .grid-page .icon.qb-w[data-w="__wide"] .qb-wd-flower{opacity:.5}
+
+/* ===== v13.0 · 桌面音乐组件：歌名 · 歌手 · 实时歌词 =====
+   播放时卡片实时显示曲名 / 歌手，并按 LRC 时间轴逐句推进当前歌词与下一句；
+   暂停时提示点按继续；未播放保持静态提示。文字节点原位更新，不重建玻璃层。 */
+#home .grid-page .icon.qb-w[data-w="__music"] .qb-mu .qb-mu-head{display:flex;align-items:center;gap:8px;min-width:0;flex:none}
+#home .grid-page .icon.qb-w[data-w="__music"] .qb-mu .qb-mu-tx{display:flex;flex-direction:column;min-width:0;flex:1 1 auto}
+#home .grid-page .icon.qb-w[data-w="__music"] .qb-mu .qb-disc{
+  width:clamp(20px,calc(var(--qb-row,76px)*0.34),32px)!important;
+  height:clamp(20px,calc(var(--qb-row,76px)*0.34),32px)!important;margin:0!important;
+}
+#home .grid-page .icon.qb-w[data-w="__music"] .qb-mu .qb-mu-t{
+  display:block!important;flex:none;margin:0!important;max-width:100%;
+  font-size:clamp(11px,calc(var(--qb-row,76px)*0.18),14px)!important;line-height:1.2;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#home .grid-page .icon.qb-w[data-w="__music"] .qb-mu .qb-mu-a{
+  display:block!important;flex:none;margin-top:1px!important;max-width:100%;
+  font-size:clamp(8px,calc(var(--qb-row,76px)*0.115),10px)!important;line-height:1.25;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#home .grid-page .icon.qb-w[data-w="__music"] .qb-mu .qb-mu-lyr{
+  display:flex;flex-direction:column;justify-content:center;gap:1px;
+  flex:1 1 auto;min-height:0;overflow:hidden;margin:clamp(2px,calc(var(--qb-row,76px)*0.05),5px) 0 0;
+}
+#home .grid-page .icon.qb-w[data-w="__music"] .qb-mu .qb-mu-l1{
+  display:block;font-family:var(--font-serif);font-size:clamp(9px,calc(var(--qb-row,76px)*0.14),11.5px);
+  line-height:1.35;color:var(--qb-ink-deep,var(--arch-ink-deep));opacity:.92;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#home .grid-page .icon.qb-w[data-w="__music"] .qb-mu .qb-mu-l2{
+  display:block;font-family:var(--font-serif);font-size:clamp(8px,calc(var(--qb-row,76px)*0.12),10px);
+  line-height:1.3;color:var(--qb-muted,var(--arch-muted));opacity:.82;
+  white-space:nowrap;overflow:hidden;text-overflow:ellipsis;
+}
+#home .grid-page .icon.qb-w[data-w="__music"] .qb-mu .qb-mu-l2:empty{display:none}
+@keyframes qbLyrIn{from{opacity:.2;transform:translateY(3px)}to{opacity:.92;transform:none}}
+#home .grid-page .icon.qb-w[data-w="__music"] .qb-mu .qb-mu-l1.flip{animation:qbLyrIn .26s ease}
+</style>
+<!-- ===== v13.0 · 液态玻璃折射引擎：背景副本层 + 圆角矩形 SDF 位移滤镜 =====
+     说明：Chromium 忽略 backdrop-filter:url(#svg)，故改为给每块玻璃注入背景副本副层，
+     用普通元素支持的 filter:url(#svg) 做像素位移；滤镜定义由脚本按玻璃尺寸动态生成。 -->
+<svg id="lgRefractDefs" aria-hidden="true" width="0" height="0" style="position:absolute;width:0;height:0;overflow:hidden;pointer-events:none"></svg>
+<script>
+/* ===== v13.0 · 液态玻璃真折射引擎 =====
+   背景副本（.lg-bg，像素级对齐壁纸/页面背景）+ 圆角矩形 SDF 位移图（SVG feDisplacementMap）：
+   中心近乎平直（仅极轻微放大），四周倒角带（bevel）沿 SDF 外法线向外取景放大——取样越靠边偏移越大，
+   把壁纸纹理在边带压成折痕/弧环；倒角内暗部与左上镜面亮弧由 .lg-ov 叠在折射层之上。 */
+(function(){
+  var hostSvg=document.getElementById('lgRefractDefs');
+  if(!hostSvg) return;
+  var SVGNS='http://www.w3.org/2000/svg';
+  var XLINK='http://www.w3.org/1999/xlink';
+  var defs=document.createElementNS(SVGNS,'defs');
+  hostSvg.appendChild(defs);
+
+  var SEL='.desk-dock,.dk-app,#home .grid-page .icon.qb-w,.bub,.av-tx,.gmsg .gtx,.typing-bub';
+  var CLS_RF='lg-rf', CLS_OV='lg-ov', CLS_BG='lg-bg', CLS_TEX='lg-tex';
+  var raf=window.requestAnimationFrame?window.requestAnimationFrame.bind(window):function(fn){return setTimeout(fn,16);};
+
+  /* 折射参数（对照 hyalite playground：bevel 37 / slope 2.7 / max edge offset ≈ bevel / shade / rim 1.7）：
+     OPT_M 中心放大倍数（≈1 = 平直）；OPT_BW 倒角带宽系数；OPT_BMIN/MAX 上下限；
+     OPT_OFF 边缘最大外移（相对倒角宽）；OPT_POW 斜度（越大越贴边、折痕越锐）；OPT_RES 位移图分辨率 */
+  var OPT_M=1.05, OPT_BW=0.26, OPT_BMIN=12, OPT_BMAX=46, OPT_OFF=1.05, OPT_POW=2.4, OPT_RES=0.5;
+
+  function isLiquid(){ return !!(document.body&&document.body.classList.contains('mat-liquid')); }
+
+  /* 桌面横滑容器 + 滚动驱动动画能力探测：
+     支持时，桌面组件卡的副本对齐完全交给 CSS 滚动时间线（合成器逐帧跟随 scrollLeft），
+     切屏过程中 JS 不重算、不写任何样式；不支持则沿用 syncOffsets 兜底。 */
+  var gridEl=document.getElementById('grid');
+  var TL_OK=(function(){
+    try{
+      return !!(window.CSS&&CSS.supports&&CSS.supports('animation-timeline: --lgGridX')&&CSS.supports('animation-duration: auto'));
+    }catch(e){ return false; }
+  })();
+  function trackedBy(el){
+    return (TL_OK&&gridEl&&gridEl.contains(el)&&el.closest&&el.closest('.grid-page'))?gridEl:null;
+  }
+
+  function alphaOf(c){
+    if(!c) return 0;
+    if(c==='transparent') return 0;
+    var m=/rgba?\(([^)]+)\)/.exec(c);
+    if(!m) return 1;
+    var p=m[1].split(',');
+    return p.length>3?parseFloat(p[3]):1;
+  }
+
+  /* —— 背景源：这块玻璃下面真正被看到的层 —— */
+  function pickSource(el){
+    var home=el.closest?el.closest('#home'):null;
+    if(home){
+      var wall=home.querySelector('.wall');
+      if(wall) return wall;
+    }
+    var a=el.parentElement;
+    while(a && a!==document.body && a!==document.documentElement){
+      var cs=getComputedStyle(a);
+      if((cs.backgroundImage&&cs.backgroundImage!=='none')||alphaOf(cs.backgroundColor)>0.05) return a;
+      a=a.parentElement;
+    }
+    return null;
+  }
+
+  /* —— 背景源画布盒：副本层复刻的区域（考虑 background-attachment 与滚动） —— */
+  function surfaceBox(sEl){
+    var cs=getComputedStyle(sEl);
+    var sr=sEl.getBoundingClientRect();
+    var att=(cs.backgroundAttachment||'scroll').split(',')[0].trim();
+    var ox=sr.left+sEl.clientLeft, oy=sr.top+sEl.clientTop;
+    if(att==='local'){ ox-=sEl.scrollLeft; oy-=sEl.scrollTop; }
+    else if(att==='fixed'){ ox=0; oy=0; }
+    var w=sEl.clientWidth||Math.round(sr.width), h=sEl.clientHeight||Math.round(sr.height);
+    return {x:ox,y:oy,w:w,h:h,att:att};
+  }
+
+  /* —— 背景源信息（同一轮刷新内按源元素缓存：多块玻璃共用一块壁纸时只算一次） —— */
+  var MEMO_VER=1;
+  function srcInfo(sEl){
+    var cur=sEl.__lgInfo;
+    if(cur && cur.v===MEMO_VER) return cur;
+    var cs=getComputedStyle(sEl);
+    var img=(cs.backgroundImage&&cs.backgroundImage!=='none')?cs.backgroundImage:'';
+    var col=cs.backgroundColor||'transparent';
+    var texs=[];
+    ['::before','::after'].forEach(function(ps){
+      try{
+        var pc=getComputedStyle(sEl,ps);
+        if(pc && pc.content && pc.content!=='none' && pc.content!=='normal'
+          && pc.display!=='none' && pc.backgroundImage && pc.backgroundImage!=='none') texs.push(pc);
+      }catch(err){}
+    });
+    var s=surfaceBox(sEl);
+    /* 签名：不含完整 dataURL（可能数百 KB），只取长度 + 首尾片段 + 位置尺寸 + 伪元素参数 */
+    var sig=(sEl.id||sEl.className||sEl.tagName)+'|'+img.length+'|'+(img?img.slice(0,48)+img.slice(-48):'')+'|'+col+'|'+s.att
+      +'|'+Math.round(s.x)+','+Math.round(s.y)+','+Math.round(s.w)+','+Math.round(s.h);
+    for(var ti=0;ti<texs.length;ti++) sig+='|'+texs[ti].backgroundImage+'|'+texs[ti].backgroundSize+'|'+texs[ti].backgroundPosition+'|'+texs[ti].opacity;
+    cur={v:MEMO_VER,cs:cs,img:img,col:col,texs:texs,s:s,sig:sig};
+    try{ sEl.__lgInfo=cur; }catch(err){}
+    return cur;
+  }
+
+  /* —— 位移几何：倒角宽 B、边缘最大外移 O、中心放大 k0、外扩边距 pad ——
+     取样可用范围不再按宿主「当时的视口位置」逐屏收紧：旧实现会在切屏 / 滚动时让几何键变化，
+     触发位移图与滤镜整体重建，导致组件闪烁。现统一取最大外扩 ub（只随尺寸 / 圆角变化），
+     超出背景副本的取样由透明底透出壁纸本身，不再露出白边。 */
+  function geomFor(el,w,h,s){
+    var mn=Math.min(w,h);
+    var B=Math.max(OPT_BMIN,Math.min(OPT_BMAX,mn*OPT_BW));   /* 倒角带宽（bevel） */
+    var O=B*OPT_OFF;                                          /* 边缘最大取样外移（≈ bevel） */
+    var k0=1-1/OPT_M;
+    var ub=Math.hypot(w/2,h/2)*k0+O;
+    var pad=Math.ceil(ub)+2;
+    var a=Math.floor(ub);
+    return {pad:pad,B:Math.round(B),O:O,k0:k0,aL:a,aT:a,aR:a,aB:a};
+  }
+
+  /* —— 位移图 + 滤镜（按 宽|高|圆角|几何 缓存） —— */
+  var fxCache={}, fxSeq=0;
+  function buildFx(w,h,R,g){
+    var pad=g.pad, mw=w+pad*2, mh=h+pad*2;
+    var RES=OPT_RES;
+    var cw=Math.max(8,Math.round(mw*RES)), ch=Math.max(8,Math.round(mh*RES));
+    var sx=mw/cw, sy=mh/ch, cx=pad+w/2, cy=pad+h/2;
+    function sdf(x,y){
+      var qx=Math.abs(x)-(w/2-R), qy=Math.abs(y)-(h/2-R);
+      var ax=qx>0?qx:0, ay=qy>0?qy:0;
+      return Math.sqrt(ax*ax+ay*ay)+Math.min(Math.max(qx,qy),0)-R;
+    }
+    var N=cw*ch, vx=new Float32Array(N), vy=new Float32Array(N);
+    var maxAbs=0.001;
+    for(var y=0;y<ch;y++){
+      var py=(y+0.5)*sy-cy;
+      for(var x=0;x<cw;x++){
+        var px=(x+0.5)*sx-cx, i=y*cw+x;
+        var d=sdf(px,py);
+        if(d>=0) continue;                      /* 圆角矩形外：不位移 */
+        var ux=px*g.k0, uy=py*g.k0;             /* 中心：极轻微放大（近乎平直） */
+        var dd=-d;
+        if(dd<g.B){
+          var f=1-dd/g.B;                       /* 1(贴边) → 0(倒角内沿) */
+          var e=g.O*Math.pow(f,OPT_POW);        /* 斜度集中贴边：压出折痕/弧环 */
+          var nx=sdf(px+0.5,py)-sdf(px-0.5,py), ny=sdf(px,py+0.5)-sdf(px,py-0.5);
+          var L=Math.sqrt(nx*nx+ny*ny)||1;
+          ux+=nx/L*e; uy+=ny/L*e;
+        }
+        /* 取样点不得越出背景源边界（避免屏幕边缘取到空白） */
+        var ex=px+w/2, ey=py+h/2;
+        var loX=-g.aL-ex, hiX=w+g.aR-ex, loY=-g.aT-ey, hiY=h+g.aB-ey;
+        if(ux<loX) ux=loX; else if(ux>hiX) ux=hiX;
+        if(uy<loY) uy=loY; else if(uy>hiY) uy=hiY;
+        vx[i]=ux; vy[i]=uy;
+        var m=Math.sqrt(ux*ux+uy*uy); if(m>maxAbs) maxAbs=m;
+      }
+    }
+    var c=document.createElement('canvas'); c.width=cw; c.height=ch;
+    var ctx=c.getContext?c.getContext('2d'):null;
+    if(!ctx) return null;
+    var img=ctx.createImageData(cw,ch), D=img.data;
+    for(var j=0;j<N;j++){
+      var o=j*4;
+      D[o]  =Math.max(0,Math.min(255,Math.round(128+127*vx[j]/maxAbs)));
+      D[o+1]=Math.max(0,Math.min(255,Math.round(128+127*vy[j]/maxAbs)));
+      D[o+2]=128; D[o+3]=255;
+    }
+    ctx.putImageData(img,0,0);
+    var url;
+    try{ url=c.toDataURL('image/png'); }catch(err){ return null; }
+    var id='lgFx'+(++fxSeq);
+    var f=document.createElementNS(SVGNS,'filter');
+    f.setAttribute('id',id);
+    f.setAttribute('filterUnits','userSpaceOnUse');
+    f.setAttribute('x','0'); f.setAttribute('y','0');
+    f.setAttribute('width',String(mw)); f.setAttribute('height',String(mh));
+    f.setAttribute('color-interpolation-filters','sRGB');
+    var fe1=document.createElementNS(SVGNS,'feImage');
+    fe1.setAttribute('x','0'); fe1.setAttribute('y','0');
+    fe1.setAttribute('width',String(mw)); fe1.setAttribute('height',String(mh));
+    fe1.setAttribute('preserveAspectRatio','none'); fe1.setAttribute('result','d');
+    fe1.setAttribute('href',url);
+    try{ fe1.setAttributeNS(XLINK,'xlink:href',url); }catch(err){}
+    var fe2=document.createElementNS(SVGNS,'feDisplacementMap');
+    fe2.setAttribute('in','SourceGraphic'); fe2.setAttribute('in2','d');
+    fe2.setAttribute('scale',(2*maxAbs).toFixed(2));
+    fe2.setAttribute('xChannelSelector','R'); fe2.setAttribute('yChannelSelector','G');
+    f.appendChild(fe1); f.appendChild(fe2);
+    defs.appendChild(f);
+    return {id:id,scale:2*maxAbs};
+  }
+
+  /* —— 绘制/重绘一块玻璃的背景副本 ——
+     签名 = 源信息 + 副本相对宿主的对齐偏移：
+       · 源变化（换壁纸 / 换主题 / 源尺寸或位置变化）→ 整体重建副本与滤镜引用；
+       · 仅对齐变化（横滑翻屏 / 页面滚动 / 字体回流 / 布局迟滞）→ 只挪 .lg-bg，不重建 DOM 与位移图；
+       · 无纹理的纯色源 → 同色填充，不做无意义位移。
+     白边根因：旧实现把源位置偏移写死进签名之外，且 .lg-rf 常驻不透明源底色，
+     一旦宿主位移（翻到第 3/4 屏、滚动、字体加载后回流）副本不再对齐，就在卡片边缘露出底色带。 */
+  function paint(el){
+    var st=el.__lg; if(!st||!st.rf) return;
+    var rf=st.rf;
+    var sEl=pickSource(el);
+    var info=sEl?srcInfo(sEl):null;
+    if(!info){
+      if(st.sig!=='none'){
+        st.sig='none'; st.offKey=''; st.bg=null;
+        while(rf.firstChild) rf.removeChild(rf.firstChild);
+        rf.style.backgroundColor=''; rf.style.removeProperty('--lg-f');
+      }
+      return;
+    }
+    var img=info.img, col=info.col, texs=info.texs, s=info.s, cs=info.cs;
+    /* 以 .lg-rf 当前盒为参考系逐次重算：副本必须对齐「源」此刻在视口里的真实位置 */
+    var wr=rf.getBoundingClientRect();
+    var ox=Math.round((s.x-wr.left)*2)/2, oy=Math.round((s.y-wr.top)*2)/2;
+    /* 桌面组件卡（位于横滑容器 #grid 内）：基准偏移按「未横滑的布局坐标」写死，
+       切屏产生的 +scrollLeft 由 CSS 滚动时间线动画（lgGridTrack）逐帧补上；
+       JS 在切屏过程中不再计算、不再写样式 —— 消除滞后与突然跳正。 */
+    var gEl=trackedBy(el);
+    if(gEl){
+      ox=Math.round((s.x-(wr.left+gEl.scrollLeft))*2)/2;
+      var sxv=Math.max(0,Math.round(gEl.scrollWidth-gEl.clientWidth));
+      if(st.sx!==sxv){ st.sx=sxv; el.style.setProperty('--lg-sx',sxv+'px'); }
+      st.tl=1;
+    }else{ st.tl=0; }
+    var offKey=ox+'|'+oy;
+    if(st.sig===info.sig && st.offKey===offKey) return;
+    if(st.sig===info.sig && st.bg && st.offKey){
+      /* 仅是位置漂移：轻量挪副本（保留已生成的位移图与滤镜） */
+      st.bg.style.left=ox+'px'; st.bg.style.top=oy+'px';
+      st.offKey=offKey;
+      return;
+    }
+    st.sig=info.sig; st.offKey=offKey; st.att=s.att; st.bg=null;
+    while(rf.firstChild) rf.removeChild(rf.firstChild);
+    rf.style.backgroundColor='';
+    rf.style.removeProperty('--lg-f');
+    var hasPattern=!!img||texs.length>0;
+    if(!hasPattern){
+      /* 纯色背景（如聊天页底色）：直接用同色填充，不做无意义的位移 */
+      rf.style.backgroundColor=alphaOf(col)>0.02?col:'var(--bg)';
+      return;
+    }
+    /* 有壁纸 / 渐变 / 纹理：rf 自身不再铺任何底色，底色由副本携带——错位或贴边也不会露出奶白「白边」 */
+    if(st.fx) rf.style.setProperty('--lg-f','url(#'+st.fx+')');
+    var b=document.createElement('i');
+    b.className=CLS_BG;
+    b.style.left=ox+'px';
+    b.style.top=oy+'px';
+    b.style.width=Math.round(s.w)+'px';
+    b.style.height=Math.round(s.h)+'px';
+    if(img){
+      b.style.backgroundImage=img;
+      b.style.backgroundSize=cs.backgroundSize;
+      b.style.backgroundPosition=cs.backgroundPosition;
+      b.style.backgroundRepeat=cs.backgroundRepeat;
+      b.style.backgroundColor=col;
+    } else if(alphaOf(col)>0.02){
+      b.style.backgroundColor=col;
+    }
+    texs.forEach(function(pc){
+      var t=document.createElement('i'); t.className=CLS_TEX;
+      t.style.backgroundImage=pc.backgroundImage;
+      t.style.backgroundSize=pc.backgroundSize;
+      t.style.backgroundPosition=pc.backgroundPosition;
+      t.style.backgroundRepeat=pc.backgroundRepeat;
+      t.style.opacity=pc.opacity;
+      var mk=pc.webkitMaskImage||pc.maskImage;
+      if(mk&&mk!=='none'){ t.style.webkitMaskImage=mk; t.style.maskImage=mk; }
+      var ms=pc.webkitMaskSize||pc.maskSize;
+      if(ms&&ms!=='auto'){ t.style.webkitMaskSize=ms; t.style.maskSize=ms; }
+      b.appendChild(t);
+    });
+    st.bg=b;
+    rf.appendChild(b);
+  }
+
+  function decorate(el){
+    if(!el||el.__lg) return;
+    if(el.classList.contains('recalled')) return;
+    var cs=getComputedStyle(el);
+    if(cs.display==='none'||cs.visibility==='hidden') return;
+    var w=Math.round(el.offsetWidth), h=Math.round(el.offsetHeight);
+    if(w<8||h<8) return;
+    var R=Math.max(0,Math.min(Math.round(parseFloat(cs.borderTopLeftRadius)||0),Math.round(Math.min(w,h)/2)));
+    var sEl=pickSource(el);
+    var info=sEl?srcInfo(sEl):null;
+    var g=geomFor(el,w,h,info?info.s:null);
+    var key=w+'|'+h+'|'+R+'|'+g.pad+'|'+g.aL+','+g.aT+','+g.aR+','+g.aB;
+    if(fxCache[key]===undefined){
+      var fx=buildFx(w,h,R,g);
+      fxCache[key]=fx?fx.id:null;
+    }
+    var rf=document.createElement('i');
+    rf.className=CLS_RF; rf.setAttribute('aria-hidden','true');
+    var ov=document.createElement('i');
+    ov.className=CLS_OV; ov.setAttribute('aria-hidden','true');
+    el.classList.add('lg-host');
+    el.style.setProperty('--lg-pad',g.pad+'px');
+    el.style.setProperty('--lg-bv',g.B+'px');
+    el.__lg={rf:rf,ov:ov,w:w,h:h,R:R,key:key,fx:fxCache[key],pad:g.pad,B:g.B,sig:null};
+    el.insertBefore(rf, el.firstChild);
+    el.insertBefore(ov, rf.nextSibling);
+    paint(el);
+  }
+
+  function undecorate(el){
+    var st=el.__lg; if(!st) return;
+    if(st.rf&&st.rf.parentNode) st.rf.parentNode.removeChild(st.rf);
+    if(st.ov&&st.ov.parentNode) st.ov.parentNode.removeChild(st.ov);
+    el.classList.remove('lg-host');
+    el.style.removeProperty('--lg-pad');
+    el.style.removeProperty('--lg-bv');
+    el.style.removeProperty('--lg-sx');
+    el.__lg=null;
+  }
+
+  function scan(){
+    if(!isLiquid()) return;
+    MEMO_VER++;
+    var list=document.querySelectorAll(SEL);
+    for(var i=0;i<list.length;i++){
+      var el=list[i];
+      if(el.__lg) continue;
+      decorate(el);
+    }
+  }
+
+  /* —— 轻量对齐：只把各玻璃副本挪回「源」此刻的位置 ——
+     切屏横滑 / 列表滚动 / 布局回流时逐帧调用：只写 left/top，不重建 DOM、不重算位移图、不增删滤镜，
+     因此组件与 Dock 在切屏过程中保持稳定，无闪烁、无重排。 —— */
+  function syncOffsets(){
+    if(!isLiquid()) return;
+    var hosts=document.querySelectorAll('.lg-host');
+    for(var i=0;i<hosts.length;i++){
+      var el=hosts[i], st=el.__lg;
+      if(!st||!st.bg||!st.rf) continue;
+      if(el.offsetWidth<8||el.offsetHeight<8) continue;
+      var sEl=pickSource(el); if(!sEl) continue;
+      /* 轻量源盒（不读 getComputedStyle，沿用绘制时记录的附着方式） */
+      var sr=sEl.getBoundingClientRect();
+      var ox=sr.left+sEl.clientLeft, oy=sr.top+sEl.clientTop;
+      if(st.att==='local'){ ox-=sEl.scrollLeft; oy-=sEl.scrollTop; }
+      else if(st.att==='fixed'){ ox=0; oy=0; }
+      var wr=st.rf.getBoundingClientRect();
+      /* 受滚动时间线跟踪的桌面卡：基准 left 按未横滑的布局坐标算，横滑量由动画补，
+         所以切屏时 dx 恒定 → 直接 continue，一次样式都不写；其它宿主（气泡 / Dock）照常对齐 */
+      var baseLeft=wr.left;
+      if(st.tl&&gridEl) baseLeft+=gridEl.scrollLeft;
+      var dx=Math.round((ox-baseLeft)*2)/2, dy=Math.round((oy-wr.top)*2)/2;
+      var k=dx+'|'+dy;
+      if(st.offKey===k) continue;
+      st.offKey=k;
+      st.bg.style.left=dx+'px';
+      st.bg.style.top=dy+'px';
+    }
+  }
+
+  function refresh(){
+    if(!isLiquid()){ teardownAll(); return; }
+    MEMO_VER++;
+    var hosts=document.querySelectorAll('.lg-host');
+    for(var i=0;i<hosts.length;i++){
+      var el=hosts[i], st=el.__lg;
+      if(!st) continue;
+      if(!el.isConnected){ undecorate(el); continue; }
+      if(el.offsetWidth<8||el.offsetHeight<8) continue;         /* 所在屏隐藏：等显示后重算 */
+      if(Math.round(el.offsetWidth)!==st.w||Math.round(el.offsetHeight)!==st.h){ undecorate(el); continue; }
+      var sEl=pickSource(el);
+      var info=sEl?srcInfo(sEl):null;
+      var g=geomFor(el,st.w,st.h,info?info.s:null);
+      var key=st.w+'|'+st.h+'|'+st.R+'|'+g.pad+'|'+g.aL+','+g.aT+','+g.aR+','+g.aB;
+      if(key!==st.key){ undecorate(el); continue; }
+      if(el.style.getPropertyValue('--lg-pad')!==st.pad+'px') el.style.setProperty('--lg-pad',st.pad+'px');
+      if(el.style.getPropertyValue('--lg-bv')!==st.B+'px') el.style.setProperty('--lg-bv',st.B+'px');
+      paint(el);
+    }
+    scan();
+  }
+
+  function teardownAll(){
+    var hosts=document.querySelectorAll('.lg-host');
+    for(var i=0;i<hosts.length;i++) undecorate(hosts[i]);
+  }
+
+  /* —— 变更调度（rAF 合并） —— */
+  var rafId=0, wantRefresh=false;
+  function queue(doRefresh){
+    if(doRefresh) wantRefresh=true;
+    if(rafId) return;
+    rafId=raf(function(){
+      rafId=0;
+      var r=wantRefresh; wantRefresh=false;
+      if(r) refresh(); else scan();
+    });
+  }
+
+  var mo=new MutationObserver(function(muts){
+    for(var i=0;i<muts.length;i++){
+      var m=muts[i];
+      if(m.type==='childList'){
+        var added=m.addedNodes;
+        for(var j=0;j<added.length;j++){
+          var n=added[j];
+          if(n.nodeType!==1) continue;
+          if(n.classList&&(n.classList.contains(CLS_RF)||n.classList.contains(CLS_OV)||n.classList.contains(CLS_BG)||n.classList.contains(CLS_TEX))) continue;
+          queue(false); break;
+        }
+      } else if(m.type==='attributes'){
+        var t=m.target;
+        if(t===document.body||t===document.documentElement){ queue(true); }
+        else if(t.classList&&(t.classList.contains('wall')||t.classList.contains('screen')||t.classList.contains('chat-walled')||t.id==='thread'||t.id==='av_thread')){ queue(true); }
+      }
+    }
+  });
+  try{ mo.observe(document.documentElement,{childList:true,subtree:true,attributes:true,attributeFilter:['class','style','data-theme']}); }catch(err){}
+
+  window.addEventListener('resize',function(){ queue(true); },{passive:true});
+  window.addEventListener('orientationchange',function(){ queue(true); },{passive:true});
+  /* 横滑切屏 / 消息列表滚动 / 页面滚动：只做副本位置对齐（同步执行，无 rAF 延迟、无重建、无闪烁） */
+  document.addEventListener('scroll',function(){ syncOffsets(); },{capture:true,passive:true});
+  /* 轻量看门狗：兜住字体回流、布局迟滞等无事件位移（同样只挪副本，不重建） */
+  setInterval(function(){ if(isLiquid() && !document.hidden) syncOffsets(); },400);
+  try{ if(document.fonts&&document.fonts.ready) document.fonts.ready.then(function(){ queue(true); }); }catch(e){}
+  window.addEventListener('load',function(){ queue(true); setTimeout(function(){ queue(true); },360); },{passive:true});
+
+  /* 启动与兜底：等图标栈 / 主题 / 壁纸就绪后再补刷两轮 */
+  queue(true);
+  setTimeout(function(){ queue(true); },260);
+  setTimeout(function(){ queue(true); },900);
+})();
 </script>
 
 </body>
